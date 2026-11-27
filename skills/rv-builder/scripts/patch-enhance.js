@@ -44,16 +44,20 @@ function writeGuard(name) {
 
 /* ============ 1. 修复掌握度徽章 bug ============ */
 function ensureCmpCss() {
-  if (out.includes('.enh-cmp,.cmp-wrap{') || (out.includes('.cmp-wrap{') && out.includes('.cmp-table{'))) {
-    console.log('  ⏭ [css] cmp/enh 对比表样式已就绪')
+  /* 判据是「token 在不在」，不是「有没有 .cmp-wrap{」——
+     模板可能自带旧版对比表样式（用 --color-primary 直接当背景），此时若按
+     「样式已就绪」跳过注入，token 永远进不了产物，深色主题下亮底压近白字
+     （实测 1.48:1）无法靠 theme.css 覆盖救回来。缺 token 就补。 */
+  if (out.includes('--cmp-head-bg')) {
+    console.log('  ⏭ [css] 速览 token 已就绪')
     return
   }
-  const dual = "/* Enhance markers — support both enh-* (template) and cmp-* (patch-enhance JS) */\n.enh-cmp,.cmp-wrap{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--elev-2);background:var(--bg-card);container-type:inline-size}\n.enh-cmp-head,.cmp-head{background:linear-gradient(115deg,var(--color-primary),color-mix(in srgb,var(--color-primary) 70%,var(--color-accent)));color:var(--color-on-header);padding:9px var(--space-3);font-weight:650;font-size:.86rem;box-shadow:0 4px 14px rgba(var(--header-rgb),0.18);line-height:1.35;border-bottom:1px solid rgba(255,255,255,0.12)}\n.enh-cmp-scroll,.cmp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}\n.enh-cmp-table,.cmp-table{width:100%;min-width:100%;border-collapse:separate;border-spacing:0;font-size:.82rem;table-layout:auto;margin:0}\n.enh-cmp-table th,.cmp-table th{background:var(--bg-soft);color:var(--text-light);text-align:left;padding:8px var(--space-3);border-bottom:1px solid var(--color-border);font-weight:600;vertical-align:top;word-break:break-word;min-width:96px;position:sticky;top:0;z-index:2}\n.enh-cmp-table td,.cmp-table td,.cmp-table .cmp-cell{padding:8px var(--space-3);border-bottom:1px solid var(--color-border-soft);vertical-align:top;line-height:1.55;text-align:left;word-break:break-word;overflow-wrap:anywhere;min-width:96px}\n.enh-cmp-table tr:last-child td,.cmp-table tr:last-child td{border-bottom:none}\n.enh-cmp-table tr:nth-child(even) td,.cmp-table tr:nth-child(even) td{background:var(--bg-soft)}\n.enh-cmp-key,.cmp-key,.cmp-table .cmp-key,.cmp-table th.cmp-key{width:auto;min-width:96px;font-weight:600;color:var(--color-primary);background:var(--bg-card-hover)!important;position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--color-border-soft)}\n.enh-cmp-table th.cmp-key,.cmp-table th.cmp-key{z-index:3}\n.enh-cmp-table tr:hover td,.cmp-table tr:hover td{background:var(--hover-bg)}\n.enh-cmp-scroll::-webkit-scrollbar,.cmp-scroll::-webkit-scrollbar{height:8px}\n.enh-cmp-scroll::-webkit-scrollbar-thumb,.cmp-scroll::-webkit-scrollbar-thumb{background:rgba(var(--header-rgb),0.18);border-radius:999px}\n.enh-cmp-scroll::-webkit-scrollbar-track,.cmp-scroll::-webkit-scrollbar-track{background:transparent}\n/* 列数自适应密度：列数越多越紧凑，保证多列表格在详情面板窄容器内也能完整显示 */\n.cmp-table.cmp-cols-3 th,.cmp-table.cmp-cols-3 td{font-size:.8rem;padding:7px 9px;min-width:76px}\n.cmp-table.cmp-cols-4 th,.cmp-table.cmp-cols-4 td{font-size:.79rem;padding:7px 8px;min-width:68px}\n.cmp-table.cmp-cols-5 th,.cmp-table.cmp-cols-5 td{font-size:.755rem;padding:6px 7px;min-width:64px}\n.cmp-table.cmp-cols-6 th,.cmp-table.cmp-cols-6 td{font-size:.72rem;padding:5px 6px;min-width:56px}\n.cmp-table.cmp-cols-7 th,.cmp-table.cmp-cols-7 td,.cmp-table.cmp-cols-8 th,.cmp-table.cmp-cols-8 td{font-size:.7rem;padding:5px 5px;min-width:50px}\n.cmp-table[class*=cmp-cols-] td.cmp-key,.cmp-table[class*=cmp-cols-] th.cmp-key{min-width:60px}\n/* 窄容器：列宽按内容自适应贴合容器——min-width 归零让 auto 布局可压缩，配合 overflow-wrap 换行，表格宽 = 容器宽，既不横向滚动也不裁列 */\n@container (max-width:364px){.cmp-table th,.cmp-table td,.cmp-table[class*=cmp-cols-] th,.cmp-table[class*=cmp-cols-] td{min-width:0}}\n/* 窄容器可选开关：给表格加 .cmp-wide 类即在此宽度下转为「按属性分组的纵向列表」。渲染端默认不输出该类——面板内保持表格并横向滚动（首列冻结 + 标题钉住），纵向列表仅在移动端视口(≤560px)生效。 */\n@container (max-width:364px){.cmp-table.cmp-wide,.cmp-table.cmp-wide tbody,.cmp-table.cmp-wide tr,.cmp-table.cmp-wide td{display:block;width:auto;min-width:0}.cmp-table.cmp-wide thead{display:none}.cmp-table.cmp-wide tr{border-bottom:1px solid var(--color-border-soft);padding:var(--space-1) 0}.cmp-table.cmp-wide tr:last-child{border-bottom:none}.cmp-table.cmp-wide td{border-bottom:none;padding:0}.cmp-table.cmp-wide tr:nth-child(even) td{background:transparent}.cmp-table.cmp-wide td.cmp-key{font-weight:650;color:var(--color-primary);background:var(--bg-soft)!important;padding:5px var(--space-3);margin-bottom:2px;position:static;box-shadow:none}.cmp-table.cmp-wide td.cmp-cell{display:flex;gap:var(--space-2);padding:4px var(--space-3);font-size:.79rem}.cmp-table.cmp-wide td.cmp-cell::before{content:attr(data-col);flex:0 0 4.8em;color:var(--text-muted);font-weight:500;overflow-wrap:anywhere}.cmp-table.cmp-wide td.cmp-cell:empty{display:none}}\n@media(max-width:560px){.cmp-table,.cmp-table tbody,.cmp-table tr,.cmp-table td{display:block;width:auto;min-width:0}.cmp-table thead{display:none}.cmp-table tr{border-bottom:1px solid var(--color-border-soft);padding:var(--space-1) 0}.cmp-table tr:last-child{border-bottom:none}.cmp-table td{border-bottom:none;padding:0}.cmp-table tr:nth-child(even) td{background:transparent}.cmp-table td.cmp-key{font-weight:650;color:var(--color-primary);background:var(--bg-soft)!important;padding:5px var(--space-3);margin-bottom:2px;position:static;box-shadow:none}.cmp-table td.cmp-cell{display:flex;gap:var(--space-2);padding:4px var(--space-3);font-size:.79rem}.cmp-table td.cmp-cell::before{content:attr(data-col);flex:0 0 4.8em;color:var(--text-muted);font-weight:500;overflow-wrap:anywhere}.cmp-table td.cmp-cell:empty{display:none}}\n.enh-tree,.enh-flow,.enh-fc{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--bg-card);box-shadow:var(--elev-2),var(--inset-highlight)}\n.enh-tree-title,.enh-flow-title,.enh-fc-title{font-family:var(--font-heading);font-weight:650;font-size:.86rem;margin-bottom:var(--space-2);color:var(--color-primary)}\n.enh-tree-row{padding-top:2px;font-size:.82rem;line-height:1.5}\n.enh-tree-row.lvl-1{font-weight:600}\n.enh-flow-steps{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center}\n.enh-flow-step{background:var(--bg-soft);padding:var(--space-1) var(--space-3);border-radius:999px;font-size:.76rem;border:1px solid var(--color-border-soft);box-shadow:var(--elev-1);transition:background var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast)}\n.enh-flow-step:hover{background:var(--hover-bg);border-color:rgba(var(--accent-rgb),0.28);box-shadow:var(--elev-2)}\n.enh-fc-card,.fc-card{border:1px solid var(--color-border-soft);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);margin-bottom:var(--space-1);cursor:pointer;font-size:.82rem;background:var(--bg-card);box-shadow:var(--elev-1);transition:box-shadow var(--transition-fast),border-color var(--transition-fast),transform var(--transition-fast)}\n.enh-fc-card:hover,.fc-card:hover{box-shadow:var(--elev-2);border-color:rgba(var(--accent-rgb),0.22);transform:translateY(-1px)}\n.enh-fc-q,.fc-q{font-weight:600}\n.enh-fc-a,.fc-a{display:none;margin-top:var(--space-1);color:var(--color-primary);padding-top:var(--space-1);border-top:1px dashed var(--color-border-soft);animation:reveal-in var(--duration-fast) var(--ease) both}\n.enh-fc-card.open .enh-fc-a,.fc-card.open .fc-a{display:block}"
+  const dual = "/* 速览面板 token：主题覆盖这组即可整体换色 */\n:root{--cmp-head-bg:linear-gradient(115deg,var(--color-primary),color-mix(in srgb,var(--color-primary) 70%,var(--color-accent)));--cmp-head-fg:var(--color-on-header);--cmp-head-line:rgba(255,255,255,0.12);--cmp-th-bg:var(--bg-soft);--cmp-th-fg:var(--text-light);--cmp-key-bg:var(--bg-card-hover);--cmp-key-fg:var(--color-primary);--cmp-alt-bg:var(--bg-soft);--cmp-hover-bg:var(--hover-bg);--cmp-panel-bg:var(--bg-card);--cmp-flow-bg:var(--bg-soft);--cmp-flow-fg:var(--text-main);--cmp-fc-a-fg:var(--color-primary)}\n/* Enhance markers — support both enh-* (template) and cmp-* (patch-enhance JS) */\n.enh-cmp,.cmp-wrap{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--elev-2);background:var(--bg-card);container-type:inline-size}\n.enh-cmp-head,.cmp-head{background:var(--cmp-head-bg);color:var(--cmp-head-fg);padding:9px var(--space-3);font-weight:650;font-size:.86rem;box-shadow:0 4px 14px rgba(var(--header-rgb),0.18);line-height:1.35;border-bottom:1px solid var(--cmp-head-line)}\n.enh-cmp-scroll,.cmp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}\n.enh-cmp-table,.cmp-table{width:100%;min-width:100%;border-collapse:separate;border-spacing:0;font-size:.82rem;table-layout:auto;margin:0}\n.enh-cmp-table th,.cmp-table th{background:var(--cmp-th-bg);color:var(--cmp-th-fg);text-align:left;padding:8px var(--space-3);border-bottom:1px solid var(--color-border);font-weight:600;vertical-align:top;word-break:break-word;min-width:96px;position:sticky;top:0;z-index:2}\n.enh-cmp-table td,.cmp-table td,.cmp-table .cmp-cell{padding:8px var(--space-3);border-bottom:1px solid var(--color-border-soft);vertical-align:top;line-height:1.55;text-align:left;word-break:break-word;overflow-wrap:anywhere;min-width:96px}\n.enh-cmp-table tr:last-child td,.cmp-table tr:last-child td{border-bottom:none}\n.enh-cmp-table tr:nth-child(even) td,.cmp-table tr:nth-child(even) td{background:var(--cmp-alt-bg)}\n.enh-cmp-key,.cmp-key,.cmp-table .cmp-key,.cmp-table th.cmp-key{width:auto;min-width:96px;font-weight:600;color:var(--cmp-key-fg);background:var(--cmp-key-bg)!important;position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--color-border-soft)}\n.enh-cmp-table th.cmp-key,.cmp-table th.cmp-key{z-index:3}\n.enh-cmp-table tr:hover td,.cmp-table tr:hover td{background:var(--cmp-hover-bg)}\n.enh-cmp-scroll::-webkit-scrollbar,.cmp-scroll::-webkit-scrollbar{height:8px}\n.enh-cmp-scroll::-webkit-scrollbar-thumb,.cmp-scroll::-webkit-scrollbar-thumb{background:rgba(var(--header-rgb),0.18);border-radius:999px}\n.enh-cmp-scroll::-webkit-scrollbar-track,.cmp-scroll::-webkit-scrollbar-track{background:transparent}\n/* 列数自适应密度：列数越多越紧凑，保证多列表格在详情面板窄容器内也能完整显示 */\n.cmp-table.cmp-cols-3 th,.cmp-table.cmp-cols-3 td{font-size:.8rem;padding:7px 9px;min-width:76px}\n.cmp-table.cmp-cols-4 th,.cmp-table.cmp-cols-4 td{font-size:.79rem;padding:7px 8px;min-width:68px}\n.cmp-table.cmp-cols-5 th,.cmp-table.cmp-cols-5 td{font-size:.755rem;padding:6px 7px;min-width:64px}\n.cmp-table.cmp-cols-6 th,.cmp-table.cmp-cols-6 td{font-size:.72rem;padding:5px 6px;min-width:56px}\n.cmp-table.cmp-cols-7 th,.cmp-table.cmp-cols-7 td,.cmp-table.cmp-cols-8 th,.cmp-table.cmp-cols-8 td{font-size:.7rem;padding:5px 5px;min-width:50px}\n.cmp-table[class*=cmp-cols-] td.cmp-key,.cmp-table[class*=cmp-cols-] th.cmp-key{min-width:60px}\n/* 窄容器：列宽按内容自适应贴合容器——min-width 归零让 auto 布局可压缩，配合 overflow-wrap 换行，表格宽 = 容器宽，既不横向滚动也不裁列 */\n@container (max-width:364px){.cmp-table th,.cmp-table td,.cmp-table[class*=cmp-cols-] th,.cmp-table[class*=cmp-cols-] td{min-width:0}}\n/* 窄容器可选开关：给表格加 .cmp-wide 类即在此宽度下转为「按属性分组的纵向列表」。渲染端默认不输出该类——面板内保持表格并横向滚动（首列冻结 + 标题钉住），纵向列表仅在移动端视口(≤560px)生效。 */\n@container (max-width:364px){.cmp-table.cmp-wide,.cmp-table.cmp-wide tbody,.cmp-table.cmp-wide tr,.cmp-table.cmp-wide td{display:block;width:auto;min-width:0}.cmp-table.cmp-wide thead{display:none}.cmp-table.cmp-wide tr{border-bottom:1px solid var(--color-border-soft);padding:var(--space-1) 0}.cmp-table.cmp-wide tr:last-child{border-bottom:none}.cmp-table.cmp-wide td{border-bottom:none;padding:0}.cmp-table.cmp-wide tr:nth-child(even) td{background:transparent}.cmp-table.cmp-wide td.cmp-key{font-weight:650;color:var(--color-primary);background:var(--cmp-key-bg)!important;padding:5px var(--space-3);margin-bottom:2px;position:static;box-shadow:none}.cmp-table.cmp-wide td.cmp-cell{display:flex;gap:var(--space-2);padding:4px var(--space-3);font-size:.79rem}.cmp-table.cmp-wide td.cmp-cell::before{content:attr(data-col);flex:0 0 4.8em;color:var(--text-muted);font-weight:500;overflow-wrap:anywhere}.cmp-table.cmp-wide td.cmp-cell:empty{display:none}}\n@media(max-width:560px){.cmp-table,.cmp-table tbody,.cmp-table tr,.cmp-table td{display:block;width:auto;min-width:0}.cmp-table thead{display:none}.cmp-table tr{border-bottom:1px solid var(--color-border-soft);padding:var(--space-1) 0}.cmp-table tr:last-child{border-bottom:none}.cmp-table td{border-bottom:none;padding:0}.cmp-table tr:nth-child(even) td{background:transparent}.cmp-table td.cmp-key{font-weight:650;color:var(--color-primary);background:var(--cmp-key-bg)!important;padding:5px var(--space-3);margin-bottom:2px;position:static;box-shadow:none}.cmp-table td.cmp-cell{display:flex;gap:var(--space-2);padding:4px var(--space-3);font-size:.79rem}.cmp-table td.cmp-cell::before{content:attr(data-col);flex:0 0 4.8em;color:var(--text-muted);font-weight:500;overflow-wrap:anywhere}.cmp-table td.cmp-cell:empty{display:none}}\n.enh-tree,.enh-flow,.enh-fc{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--bg-card);box-shadow:var(--elev-2),var(--inset-highlight)}\n.enh-tree-title,.enh-flow-title,.enh-fc-title{font-family:var(--font-heading);font-weight:650;font-size:.86rem;margin-bottom:var(--space-2);color:var(--color-primary)}\n.enh-tree-row{padding-top:3px;font-size:.85rem;line-height:1.5}\n.enh-tree-mark{color:var(--text-muted);margin-right:6px}\n.enh-flow-arrow{color:var(--text-muted);margin:0 2px}\n.enh-tree-row.lvl-1{font-weight:600}\n.enh-flow-steps{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center}\n.enh-flow-step{background:var(--cmp-flow-bg);color:var(--cmp-flow-fg);padding:var(--space-1) var(--space-3);border-radius:999px;font-size:.76rem;border:1px solid var(--color-border-soft);box-shadow:var(--elev-1);transition:background var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast)}\n.enh-flow-step:hover{background:var(--hover-bg);border-color:rgba(var(--accent-rgb),0.28);box-shadow:var(--elev-2)}\n.enh-fc-card,.fc-card{border:1px solid var(--color-border-soft);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);margin-bottom:var(--space-1);cursor:pointer;font-size:.82rem;background:var(--bg-card);box-shadow:var(--elev-1);transition:box-shadow var(--transition-fast),border-color var(--transition-fast),transform var(--transition-fast)}\n.enh-fc-card:hover,.fc-card:hover{box-shadow:var(--elev-2);border-color:rgba(var(--accent-rgb),0.22);transform:translateY(-1px)}\n.enh-fc-q,.fc-q{font-weight:600}\n.enh-fc-a,.fc-a{display:none;margin-top:var(--space-1);color:var(--cmp-fc-a-fg);padding-top:var(--space-1);border-top:1px dashed var(--color-border-soft);animation:reveal-in var(--duration-fast) var(--ease) both}\n.enh-fc-card.open .enh-fc-a,.fc-card.open .fc-a{display:block}"
   const mark = '</style>'
   const i = out.lastIndexOf(mark)
   if (i < 0) { console.log('  ⚠ [css] 未找到 </style>，跳过对比表样式'); return }
   out = out.slice(0, i) + '\n' + dual + '\n' + out.slice(i)
-  console.log('  ✅ [css] 已挂载 cmp/enh 对比表双选择器样式')
+  console.log('  ✅ [css] 已挂载速览 token + cmp/enh 对比表样式')
 }
 
 function fixBadge() {
@@ -212,14 +216,14 @@ function parseContentEnhancements(content) {
   var tm = treeRe.exec(text)
   if (tm) {
     var treeLines = tm[2].split('\\n').map(function (s) { return s.trim() }).filter(Boolean)
-    var treeHtml = '<div style="margin-top:14px;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:10px 12px;">' +
-      '<div style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem;margin-bottom:6px;">🌳 ' + escHtml(tm[1].trim()) + '</div>'
+    var treeHtml = '<div class="enh-tree">' +
+      '<div class="enh-tree-title">🌳 ' + escHtml(tm[1].trim()) + '</div>'
     treeLines.forEach(function (line) {
       var mm = /^(-+)\\s*(.+)$/.exec(line)
       if (!mm) return
       var depth = mm[1].length
-      treeHtml += '<div style="padding-left:' + (depth * 16) + 'px;padding-top:3px;font-size:0.85rem;' + (depth === 1 ? 'font-weight:600;' : '') + '">' +
-        '<span style="color:var(--text-muted);margin-right:6px;">' + (depth > 1 ? '└' : '▸') + '</span>' + escHtml(mm[2].trim()) + '</div>'
+      treeHtml += '<div class="enh-tree-row lvl-' + Math.min(depth, 3) + '" style="padding-left:' + (depth * 16) + 'px">' +
+        '<span class="enh-tree-mark">' + (depth > 1 ? '└' : '▸') + '</span>' + escHtml(mm[2].trim()) + '</div>'
     })
     treeHtml += '</div>'
     html += treeHtml
@@ -232,9 +236,9 @@ function parseContentEnhancements(content) {
     var steps = body.indexOf('→') >= 0 ? body.split('→').map(function (s) { return s.trim() }).filter(Boolean)
       : body.split('\\n').map(function (s) { return s.trim().replace(/^[①②③④⑤⑥⑦⑧⑨⑩]+\\s*/, '') }).filter(Boolean)
     if (steps.length) {
-      html += '<div style="margin-top:14px;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:10px 12px;">' +
-        '<div style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem;margin-bottom:6px;">🔀 ' + escHtml(fm[1].trim()) + '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' + steps.map(function (s) { return '<span style="background:var(--bg-soft);padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;">' + escHtml(s) + '</span>' }).join('<span style="color:var(--text-muted);">→</span>') + '</div></div>'
+      html += '<div class="enh-flow">' +
+        '<div class="enh-flow-title">🔀 ' + escHtml(fm[1].trim()) + '</div>' +
+        '<div class="enh-flow-steps">' + steps.map(function (s) { return '<span class="enh-flow-step">' + escHtml(s) + '</span>' }).join('<span class="enh-flow-arrow">→</span>') + '</div></div>'
     }
   }
   /* 速记卡 */
@@ -249,11 +253,11 @@ function parseContentEnhancements(content) {
       return null
     }).filter(Boolean)
     if (cards.length) {
-      html += '<div style="margin-top:14px;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:10px 12px;">' +
-        '<div style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem;margin-bottom:8px;">🎴 ' + escHtml(fm2[1].trim()) + '</div>' +
-        cards.map(function (c, i) { return '<div class="fc-card" data-fc="' + i + '" style="border:1px solid var(--color-border-soft);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:6px;cursor:pointer;font-size:0.85rem;background:var(--bg-card);transition:box-shadow .15s;">' +
-          '<div class="fc-q" style="font-weight:600;">' + escHtml(c.q) + '</div>' +
-          '<div class="fc-a" style="display:none;margin-top:4px;color:var(--color-primary);">' + escHtml(c.a) + '</div></div>' }).join('') + '</div>'
+      html += '<div class="enh-fc">' +
+        '<div class="enh-fc-title">🎴 ' + escHtml(fm2[1].trim()) + '</div>' +
+        cards.map(function (c, i) { return '<div class="fc-card" data-fc="' + i + '">' +
+          '<div class="fc-q">' + escHtml(c.q) + '</div>' +
+          '<div class="fc-a" style="display:none">' + escHtml(c.a) + '</div></div>' }).join('') + '</div>'
     }
   }
   /* 结构卡（多栏面板） */
@@ -494,6 +498,35 @@ function patchA11y() {
   console.log('  ✅ [8] 可访问性补齐（' + (changed ? changed + ' 处新修' : '模板已就绪') + '）')
 }
 
+/* 把主题 :root 的声明逐条写入模板 :root：同名覆盖，新增追加，模板独有键原样保留 */
+function mergeRoot(tplRoot, themeRoot) {
+  const decls = []
+  /* 先剥注释再按 ; 切分：注释与紧随其后的声明会落在同一段，
+     若按「段内出现注释就跳过」处理，紧跟在注释后的变量会被整条丢掉。 */
+  const body = themeRoot
+    .replace(/^:root\s*\{/, '')
+    .replace(/\}\s*$/, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  body.split(';').forEach(seg => {
+    if (!seg.trim()) return
+    const i = seg.indexOf(':')
+    if (i < 0) return
+    const k = seg.slice(0, i).trim()
+    const v = seg.slice(i + 1).trim()
+    if (k.startsWith('--') && v) decls.push([k, v])
+  })
+  let out = tplRoot
+  for (const [k, v] of decls) {
+    const re = new RegExp('(^|[\\s;{])' + k.replace(/-/g, '\\-') + '\\s*:[^;]*;')
+    if (re.test(out)) {
+      out = out.replace(re, (m0, p1) => p1 + k + ':' + v + ';')
+    } else {
+      out = out.replace(/\s*\}\s*$/, ';\n  ' + k + ':' + v + ';\n}')
+    }
+  }
+  return out
+}
+
 /* ============ 7. 主题覆盖（可选） ============ */
 function patchTheme() {
   if (!themePath) return
@@ -503,7 +536,10 @@ function patchTheme() {
   const rootM = css.match(/:root\s*\{[\s\S]*?\}/)
   if (!rootM) { console.log('  ⚠ [7] 主题 CSS 无 :root 段，跳过'); return }
   const tplRoot = out.match(/:root\s*\{[\s\S]*?\}/)
-  if (tplRoot) out = out.replace(tplRoot[0], rootM[0])
+  /* 逐条 upsert，而非整体替换：主题只声明部分变量时，模板其余默认值必须保留。
+     整体替换会让模板新增的变量（例如速览面板 token）在产物里凭空消失，
+     使用处变成 var(<未定义>) → 透明背景。 */
+  if (tplRoot) out = out.replace(tplRoot[0], mergeRoot(tplRoot[0], rootM[0]))
   /* 追加主题额外规则（:root 之后的部分）：定位最后一个 </style> 注入 */
   const extra = css.replace(/:root\s*\{[\s\S]*?\}/, '')
   const idx = out.lastIndexOf('</style>')

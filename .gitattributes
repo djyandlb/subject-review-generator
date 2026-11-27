@@ -22,3 +22,6 @@
 *.otf   binary
 *.pdf   binary
 *.zip   binary
+*.whl   binary
+*.gz    binary
+*.7z    binary

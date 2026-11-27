@@ -1,6 +1,6 @@
 ---
 name: rv-data-builder
-description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的资料，AI 通读 `*_clean.txt` 归类为知识（categories）与习题（questions），概念卡提取（识别信号/粒度锚点/密度自查）→去重→章节编号→质量校验，产出 data.json。本工位只读清洗后的文本，不做提取。
+description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的资料，AI 通读 `*_clean.txt` 归类为知识（categories）与习题（questions），概念卡提取（识别信号/粒度锚点/密度自查）→去重→章节编号→公式与化学式标记→质量校验，产出 data.json。本工位只读清洗后的文本，不做提取。
 ---
 > **护栏必读**：执行前读家族根护栏 `<review-page-skill>/docs/GUARDRAILS.md`（13 条必守，向上逐级查找），不读会重蹈历史错误
 
@@ -22,8 +22,9 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 
 ## 输出
 
-- `xxx/data/processed/data.json`：通用数据模型（分类→子分类→概念 + 统一题库）
-- `xxx/data/temporary/parse-report.md`（追加建模统计：概念数/题数/章节数）
+- `xxx/data/processed/data.json`：通用数据模型（分类→子分类→概念 + 统一题库 + 公式/化学式索引 `formulas`）
+- `xxx/data/temporary/parse-report.md`（追加建模统计：概念数/题数/章节数/公式数/化学式数/占位数）
+- `xxx/data/temporary/formula-candidates.json`（第 5.5 步扫描报告，供 AI 逐条判定）
 - **模板兼容**：`categories` 结构即模板 `KNOWLEDGE_CATEGORIES`（id/name/icon/subcategories/concepts）；`questions` 按 type 六类全映射（single→choice、multi→multi、tf→truefalse、fill→fill、terminology→terminology、essay→essay）
 
 ## 工作流程（每步必做 + 验收）
@@ -75,8 +76,67 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 - **isKey 判定（内部出题覆盖字段，非分级标签）**：必背/必考标注 → `mastery=掌握` 且 `isKey=true`；高频率考点 → `isKey=true`；界面**禁止显示**第四种「必背」标签；凡「必背/必考」标注必须归掌握档
 - **概念卡数量铁律**：从资料裁定，不设「每章 N 张」上限/下限；不注水凑数；**卡数对照清洗文本量自查为准**（见第 3 步密度自查 + 第 10 步总自查）
 
+### 第 5.5 步 · 公式与化学式标记（🔴 必做，建模即标记，不留到下游猜）
+
+> **为什么在建模阶段做**：建模时 AI 刚通读完原文，最清楚「这句话里那个 C6H12O6 是化学式还是随手一写的缩写」「这个等式是本学科的核心公式还是叙述性举例」。留到内容结构化阶段再回头找，一定漏。
+>
+> **判定权归 AI，不归正则**：公式与化学式的识别是语义判断，不是字符串匹配——`x=1`、`F=ma`、`ε=0.05`、`α 螺旋`、`ATP` 这几种形态在文本里长得几乎一样，正则分不出来。**本步由读完全文的 AI 逐卡标记**；脚本只做两件事：① 校验标出来的结构是否合法（`check-formulas.js`，必跑）；② 想核对有没有整片漏掉时跑一次可选的候选扫描（`scan-formulas.js`，仅供参考）。
+>
+> **本步只标记、不渲染、不联网**——联网校验与出图是 rv-content-refiner 的事。
+>
+> **结构本体不许由你生成**：这一步你只做两件事——判「这里该不该配图」、把名字填准。**不填 `smiles`**，留空即可，结构由下游 `build-formulas.py` 从权威库取。凭记忆写出来的 SMILES 一律视为幻觉。
+
+**动作**：跟着第 3 步建模的同一遍通读，边提取概念卡边判：这段正文里有没有需要独立排版的公式、或需要配结构图的化合物？有就写进该卡的 `formulas`，并在正文对应位置插占位符。**不额外起一遍扫描、不依赖关键词表**——你已经在读这段话，顺手判掉。
+
+判定口径（AI 自己拿捏）：
+
+| 应该标记 | 不该标记 |
+|---|---|
+| 需要独立成行才读得懂的式子：受迫振动方程、频率方程、虚功表达式、递推式、矩阵展开 | 行文里的量纲说明、单位符号（`m²`、`kN·m`） |
+| 教材/试卷会配结构图的化合物：给了名称或俗名、且有确定单一结构 | 泛指类别词（「糖类」「蛋白质」）、无确定结构的混合物 |
+| 原文给了数值代入过程的算式 | 随手写的近似关系（「ξ 越大衰减越快」） |
+| 定义式、判据式、平衡方程 | 表格对比数据、速记卡的问答对 |
+
+**产物**：概念卡新增可选字段 `formulas`（只标有公式/化学式的卡）：
+```json
+"formulas": {
+  "math": [{ "id": "k12-m1", "latex": "\\ddot{q}_n+2\\xi_n\\omega_n\\dot{q}_n+\\omega_n^2q_n=\\frac{P_{0n}}{M_n}\\sin(\\omega t)", "note": "第 n 阶模态受迫振动方程" }],
+  "chem": [{ "id": "k12-h1", "name": "次黄嘌呤", "nameEn": "hypoxanthine",
+             "style": "blue", "note": "原文 3.1 节配图：嘌呤类碱基" }]
+}
+```
+正文里用占位符标出**该公式/结构式出现的位置**：`[[math:k12-m1]]` / `[[chem:k12-h1]]`。
+
+**标记规则（逐条执行）**：
+- **id 命名**：`<概念id>-m<n>` / `<概念id>-h<n>`，全局唯一（跨概念不许重名，页面按 id 全局替换占位符）
+- **math.latex**：写成标准 LaTeX，**不带 `$` 定界符**；希腊字母、上下标、分式、根号、求和、积分一律 LaTeX 表达；`\boldsymbol{\phi}` 出粗体向量、`^{\mathrm{T}}` 出正体转置
+- **chem.name**：中文名必填；有英文名填 `nameEn`（PubChem 检索优先用英文名，命中率高得多）
+- **chem.smiles**：**一律留空**。结构由下游从权威库取值并校验后写入，建模阶段填了也算「待验证主张」，会被逐个比对（不一致报 `E_LOCAL_MISMATCH`）。**禁止凭记忆补全**
+- **chem.salt**：结构是盐/水合物（含 `·HCl`、`·H2O`）时置 `true`，否则下游的片段数检查会把它判成非法
+- **chem.style**：`default`（元素配色）| `blue`（教材单色蓝）| `mono`（黑白）。试卷/教材单色插图用 `blue`
+- **正文占位符不可省**：只写 `formulas` 不在 content 里标 `[[chem:xxx]]`，页面就不知道结构式该插在哪一句后面，等于没标
+
+**占位铁律（原文该有化学式但资料没给结构时）**：
+- 例：原文写「该物质为嘌呤衍生物」但没配图、也没给俗名 → 标占位，**不许猜 SMILES**
+```json
+{ "id": "k30-h1", "name": "嘌呤衍生物（原文未具名）", "placeholder": true,
+  "note": "原文 3.2 节提到该物质为嘌呤衍生物，未给名称与结构；待结构化阶段按上下文联网确认具体化合物" }
+```
+- 占位必须写清 **`note`：原文哪一节提到、提到的是什么、待补什么**——下游靠这句话去检索，写「待补」两个字等于没写
+- 占位允许 `smiles` 留空；**禁止用「看起来像」的分子凑数**，错结构比没结构危害大
+- **原文配图与你的化学常识冲突时不要动手改**：在 `note` 里写清「原文配图疑似有误，待下游与权威库比对」。本步不做裁决，裁决权在 `build-formulas.py` 的两库比对
+
+**验收**：`node ./scripts/check-formulas.js xxx/data/processed/data.json` 退出码 0（结构合法、id 不重、占位有 note、非占位必须有完整 `inchi`）
+**铁律**：**公式与化学式在建模这一遍就标完**——下游 rv-content-refiner 只负责校验与出图，不再承担「从正文里找公式」的活；漏标了它只能重读一遍全文，成本翻倍
+
+**可选自查（非必经关卡）**：交付前想核对有没有整片漏掉时，可跑
+```bash
+node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temporary/formula-candidates.json
+```
+它按等式形态、强数学符号、化学式字面量给候选，**只供回看是否漏卡**。误报直接忽略，不为它改数据，不当关卡、不进退出码。
+
 ### 第 6 步 · 习题字段规格 + 检索分类（🔴 必做）
-**命令**：`id / chapter(挂分类id) / type(single|multi|tf|fill|terminology|essay) / stem / options / answer / explanation`；按检索特征分型｜**产物**：questions[]｜**依赖**：第5步
+**命令**：`id / chapter(挂分类id) / type(single|multi|tf|fill|terminology|essay) / stem / options / answer / explanation`；按检索特征分型｜**产物**：questions[]｜**依赖**：第5.5步
 - **检索分类（AI 手动分类，勿混类）**：挖空题（题干含 `____`）→ `fill`（填空）；术语定义（「名词解释：X」）→ `terminology`（名词解释）；四选一 → `single`；多选 → `multi`；对错判断 → `tf`；简答/论述（试述/简述/谈谈/分析）→ `essay`（简答）。**六类独立题型、各自独立入口**——禁止把填空并进名词解释、把简答并进填空
 - `answer` 取值按题型：`single`/`multi` = 正确选项索引(number)或索引数组；`fill` = 填空原词文本；`terminology` = 定义要点文本（stem 为术语名）；`essay` = 要点文本；`tf` = `对|错`
 
@@ -93,7 +153,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 **验收**：退出码 0 才可产出；FAIL 打回补正（子分类名从资料小节提取）｜**铁律**：防「子分类 name=id」类 bug
 
 ### 第 10 步 · 卡数合理性总自查 + 产出（🔴 必做）
-**命令**：汇总清洗文本总量 vs 卡数——总卡数 vs 全部清洗文本行数：**清洗总行数 ÷ 总卡数 > 150** → 疑似整体并卡过度，回查重拆；单章「清洗行数 ÷ 卡数」异常大的逐个回查；记录 `data/temporary/parse-report.md`（章节数/概念数/题数/各章卡数）｜**产物**：`data/processed/data.json` 定稿 + parse-report.md 统计｜**依赖**：第9步
+**命令**：汇总清洗文本总量 vs 卡数——总卡数 vs 全部清洗文本行数：**清洗总行数 ÷ 总卡数 > 150** → 疑似整体并卡过度，回查重拆；单章「清洗行数 ÷ 卡数」异常大的逐个回查；记录 `data/temporary/parse-report.md`（章节数/概念数/题数/各章卡数/**math 条数 / chem 条数 / chem 占位数**）｜**产物**：`data/processed/data.json` 定稿 + parse-report.md 统计｜**依赖**：第9步
 **验收**：卡数与清洗文本量匹配（无「厚教材 42 卡」类遗漏）；校验全过｜**铁律**：**卡数偏少是错误**——文本量大的资料卡数必须大，这是「提取/建模是否完整」的最终体检
 
 ## 接口契约
@@ -104,17 +164,26 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
   "categories": [{ "id": "c1", "name": "章节名", "icon": "📖",
     "subcategories": [{ "id": "s1", "name": "小节名" }],
     "concepts": [{ "id": "k1", "title": "知识点", "subcategory": "s1",
-      "mastery": "掌握", "summary": "摘要", "content": "正文", "tags": [], "isKey": true }] }],
+      "mastery": "掌握", "summary": "摘要", "content": "正文，可含 [[chem:k1-h1]] / [[math:k1-m1]] 占位符",
+      "tags": [], "isKey": true,
+      "formulas": {
+        "math": [{ "id": "k1-m1", "latex": "\\omega_n=\\sqrt{k_n/m_n}", "note": "自振频率" }],
+        "chem": [{ "id": "k1-h1", "name": "苯", "nameEn": "benzene", "smiles": "c1ccccc1", "style": "blue", "note": "原文配图" }]
+      } }] }],
   "questions": [{ "id": "q1", "chapter": "c1", "type": "single",
     "stem": "题干", "options": ["A","B"], "answer": 0, "explanation": "解析" }]
 }
 ```
+
+**formulas 可选**：无公式/化学式的概念不写该字段。`formulas.chem[]` 占位形态 = `{ "id", "name", "placeholder": true, "note" }`（无 smiles、无 verified）。完整字段契约见第 5.5 步与 `check-formulas.js`。
 
 **增量模式**：接收旧 data.json 时可只重抽变化的章节/知识点——按 `categories[].id`、`concept.id`、`question.id` 与旧数据合并（合并契约见 rv-updater「增量合并契约」），未变部分原样复用；缺省为全量建模。
 
 ## 阶段自检（流程末尾必做，PASS 才交付 rv-content-refiner）
 
 - **分类校验**：`node ./scripts/check-categories.js xxx/data/processed/data.json` 退出码 0
+- **公式/化学式结构**：`node ./scripts/check-formulas.js xxx/data/processed/data.json` 退出码 0（允许 placeholder，但占位必须有 note）
+- **公式/化学式完整性**：逐卡回看 concept 正文——有式子/结构式的卡是否都有 `formulas` 且正文插了占位符（AI 自查，不做机器关卡；需要辅助时跑 `scan-formulas.js` 看候选）
 - **标记格式**：`node ./scripts/check-enhance.js xxx/data/processed/data.json` 退出码 0（含增强标记时）
 - **卡数自查**：清洗总行数 ÷ 总卡数 > 150 → 回查重拆；与 parse-report 行数对得上
 - **对账**：id 唯一 / subcategory·chapter 引用完整 / mastery 三档 / type 六类
@@ -126,6 +195,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 - 概念字段不得含学科专属术语作字段名；`id` 全局唯一；`subcategory` 引用存在；`summary` 非空一句话；`chapter` 引用存在
 - 掌握度三档仅取 掌握/熟悉/了解；`type` 仅取 single/multi/tf/fill/terminology/essay（六类独立）
 - 习题答案须来自资料原文，禁止凭空捏造
+- **公式与化学式**：扫描候选逐条裁决；`formulas` 里的 id 全局唯一；正文用 `[[chem:id]]` / `[[math:id]]` 标出位置；不确定结构一律占位并在 note 写明待补内容，**禁止凭相似性猜 SMILES**
 
 ## 协作
 

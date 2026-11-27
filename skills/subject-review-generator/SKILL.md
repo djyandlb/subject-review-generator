@@ -21,6 +21,7 @@ description: 学科复习网页生成器（主编排）。输入 /生成复习�
   - `answer-audit.md`（答案审查报告）
   - `polish-report.md`（rv-polisher 优化报告，必做步骤产出）
   - `theme.css`（rv-builder 产出主题变量覆盖段，模板模式亦可用）
+- 页面内公式与化学结构式均为**构建期内联**（KaTeX MathML + 矢量 SVG），无外部资源请求
 - 中间产物按工作目录契约存放（见下）
 
 ## 工作目录契约（资料文件夹 xxx 内部结构）
@@ -70,7 +71,7 @@ xxx/
 > **阶段自检（绝对铁律，防带错交付）**：每步「验收」是执行时核对点（**不逐行自检烧 token**）；**每个子 skill 流程末尾做一次阶段自检**——按该 skill 文末「阶段自检」小节核验产物（能跑脚本的跑脚本看退出码，不能的人工抽查）；**阶段自检全部 PASS 才进入下一步/交付**；任一项 FAIL → 返回返工，禁止带错交付。
 
 ### 第 0 步 · 读护栏（🔴必做）
-**命令**：读 `./docs/GUARDRAILS.md`（13 条）｜**依赖**：—
+**命令**：读 `./docs/GUARDRAILS.md`（52 条，按主题分段：模板/流程/数据/题型/公式/结构式）｜**依赖**：—
 **验收**：能复述核心约束（三档分级/增强标记/模板唯一主方式/卡片数量）｜**铁律**：不读=重蹈历史错误（EVOLUTION 不需每次全读）
 
 ### 第 1 步 · 确定资料路径 + 学科名 + 初始化 + 模板预置（🔴必做）
@@ -85,9 +86,9 @@ xxx/
 **命令**：**先通读第 2 步产出的 data.json / `*_clean.txt`**（基于资料**实际内容**审视高频结构/易混点/学科特殊需求）→ `node ./scripts/list-modules.js` 拉清单 → AI 提候选（**引用资料具体章节/概念**）、用户确认 → **同时收集风格偏好**（配色/布局等自由文本，向用户确认一次，写入 `config.theme`）｜**产物**：`config.modules` + `config.theme`（风格偏好）写入 data.json｜**依赖**：第2步 data.json（**未产出则不可脑暴**）
 **验收**：候选每项含「资料哪块（引用具体章节/概念）+为何现有不够+做成啥样」；**风格偏好已收集（用户确认过）**｜**铁律**：AI 主动提（禁推给用户）；**必须先读完资料再脑暴，禁止资料未读时凭空提候选**；库里有直接启用；新模块 check-module+gen-manifest 入库；**风格偏好与模块决策同属头脑风暴，一并在第 3 步问清，后续构建直接采用不再重复问**
 
-### 第 4 步 · rv-content-refiner（内容结构化，🔴必做，不可跳过后补）
-**命令**：`export-content.js` 导出 → AI **按章分批**重构（子 agent 固定提示词，每章写 `refine-part-N.json`）→ `--import` 合并｜**产物**：data.json 全部 content → **三段结构**「概念名标题段 + 空行 + `概述：`一句话 + 分点正文」（考点保真、表达重构）+ 增强标记｜**依赖**：第2步
-**验收**：N卡→N份重构；标记格式过解析器契约｜**铁律**：出题前完成；先优化后标记；逐卡不许漏
+### 第 4 步 · rv-content-refiner（内容结构化 + 公式/结构式结构化，🔴必做，不可跳过后补）
+**命令**：`export-content.js` 导出 → AI **按章分批**重构（子 agent 固定提示词，每章写 `refine-part-N.json`）→ `--import` 合并 → **`build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核，InChIKey 与完整 InChI 双判，RDKit 出 SVG）**｜**产物**：data.json 全部 content → **三段结构**「概念名标题段 + 空行 + `概述：`一句话 + 分点正文」（考点保真、表达重构）+ 增强标记 + **`formulas` 全部校验通过并出图**｜**依赖**：第2步
+**验收**：N卡→N份重构；标记格式过解析器契约；`build-formulas.py` 退出码 0；`check-formula-coverage.js` 退出码 0（定义↔引用闭环）｜**铁律**：出题前完成；先优化后标记；逐卡不许漏；**化学结构式未经四级校验（语法/化学/InChIKey/完整 InChI）与两库交叉确认一律不出图；出图结构只从权威库返回的 SMILES 里挑，不接受外部喂入**
 
 ### 第 5 步 · rv-quiz-designer（出题，🔴必做）
 **命令**：AI 逐概念生成（isKey 全覆盖，**按章分批**写回）｜**产物**：data.json questions[] 完整｜**依赖**：第4步
@@ -107,7 +108,7 @@ xxx/
 
 ### 第 9 步 · 生成网页（🔴必做）
 **命令**：`node ./scripts/fill-template.js xxx/data/sample/基础模板-复习页-v3.html xxx/data/processed/data.json xxx/<学科名>/index.html`（若第8步已在副本上 patch，则填**增强后的副本路径**）｜**产物**：`<学科名>/index.html`｜**依赖**：第2步+第8步
-**验收**：无占位符残留（无 `{{`）；`QUESTION_BANK` 六键在；填充报告含 `[v3 Soft UI]`｜**铁律**：用 data/sample/ v3 副本，禁手搓；禁回填 v1 骨架
+**验收**：无占位符残留（无 `{{`、无 `[[chem:` / `[[math:`）；`QUESTION_BANK` 六键在；填充报告含 `[v3 Soft UI]`，且「未解析占位符: 无」｜**铁律**：用 data/sample/ v3 副本，禁手搓；禁回填 v1 骨架；**公式与结构式由本步统一渲染**——`chem` 内联 SVG、`math` 出 KaTeX MathML，页面零外部字体与 CDN 依赖
 
 ### 第 10 步 · rv-verifier 阶段②（页面验收，🔴必做）
 **命令**：`test-boot.js` + `render-compare.js` + **`check-theme.js`（暗色主题必跑）** 跑 AC1-15｜**产物**：`data/temporary/verify-report.md`｜**依赖**：第9步

@@ -36,6 +36,24 @@
   --transition-fast: 0.15s ease;
   --transition-normal: 0.25s ease;
   --transition-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---------- 速览面板 token ----------
+     深色主题必看：--color-accent 在深色配色里会从「深色文字」翻成「亮色高光」，
+     把它直接当背景填充，亮底压近白字实测只剩 1.48:1。所以带色底一律用
+     color-mix 派生、文字用 --text-main，换主题只换这一组即可整体跟随。 */
+  --cmp-head-bg: linear-gradient(115deg, color-mix(in srgb, var(--color-accent) 22%, transparent) 0%, color-mix(in srgb, var(--color-accent) 7%, transparent) 100%);
+  --cmp-head-fg: var(--text-main);
+  --cmp-head-line: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  --cmp-th-bg: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --cmp-th-fg: var(--text-main);
+  --cmp-key-bg: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  --cmp-key-fg: var(--color-accent);
+  --cmp-alt-bg: color-mix(in srgb, var(--text-main) 4%, transparent);
+  --cmp-hover-bg: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  --cmp-panel-bg: var(--bg-card);
+  --cmp-flow-bg: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --cmp-flow-fg: var(--text-main);
+  --cmp-fc-a-fg: var(--color-accent);
 }
 
 /* ---------- Reset & Base ---------- */
@@ -486,11 +504,11 @@ img, svg { display: block; }
 
 /* 模板模式对比表 class */
 .cmp-wrap { margin-top: 12px; border: 1px solid var(--color-border, rgba(0,0,0,.12)); border-radius: var(--radius-md, 8px); overflow: hidden; background: var(--bg-card); }
-.cmp-head { background: var(--bg-soft, #f5f7fa); padding: 6px 10px; font-family: var(--font-heading); font-weight: 600; font-size: .88rem; color: var(--color-primary, var(--color-accent)); text-align: left; line-height: 1.35; border-bottom: 1px solid rgba(0,0,0,.08); }
+.cmp-head { background: var(--cmp-head-bg); padding: 6px 10px; font-family: var(--font-heading); font-weight: 600; font-size: .88rem; color: var(--cmp-head-fg); text-align: left; line-height: 1.35; border-bottom: 1px solid var(--cmp-head-line); }
 .cmp-table { width: 100%; border-collapse: collapse; border-spacing: 0; font-size: .82rem; table-layout: fixed; margin: 0; }
 .cmp-table th, .cmp-table td, .cmp-table .cmp-key, .cmp-table .cmp-cell { text-align: left !important; vertical-align: top !important; padding: 4px 8px; border: 0; border-top: 1px solid rgba(0,0,0,.08); line-height: 1.35; word-break: break-word; overflow-wrap: anywhere; white-space: normal; }
-.cmp-table thead th, .cmp-table tr.cmp-header th { background: var(--bg-soft, #f5f7fa); font-weight: 700; font-size: .78rem; border-top: none; padding: 5px 8px; line-height: 1.3; }
-.cmp-key { width: 22%; font-weight: 600; color: var(--color-accent); background: rgba(0,0,0,.03); }
+.cmp-table thead th, .cmp-table tr.cmp-header th { background: var(--cmp-th-bg); color: var(--cmp-th-fg); font-weight: 700; font-size: .78rem; border-top: none; padding: 5px 8px; line-height: 1.3; }
+.cmp-key { width: 22%; font-weight: 600; color: var(--cmp-key-fg); background: var(--cmp-key-bg); }
 .cmp-cell { width: 39%; }
 
 .tree-node { padding-left: 14px; }

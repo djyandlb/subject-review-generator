@@ -4,7 +4,7 @@
 >
 > 与 `EVOLUTION.md`（历史档案，追溯用）不同：本文件是**当前生效的行为约束**，精简到极致。
 
-## 必守规则（22 条）
+## 必守规则（52 条）
 
 1. **总体模板 `samples/` 永不改且必须是空壳**——默认骨架 **`基础模板-复习页-v3.html`（v3 Soft UI）**：`KNOWLEDGE_CATEGORIES=[]`、`QUESTION_BANK` 六键皆 `[]`、无学科正文、无 `btnEnhance`（速览由 patch-enhance 注入）。侧栏须 `minmax(0,1fr)` + `.app-sidebar{overflow-y:auto}`。增强只在学科副本做。契约见 `samples/TEMPLATE-v3.md`
 
@@ -52,7 +52,67 @@
 
 21. **对比表标题只写「甲 vs 乙」**——渲染器按 `vs` / `与` 切列名，标题里带说明性括号（如「肝素 vs 华法林（给药途径 vs 起效）」）会把括号内的 `vs` 也当分隔符，表头错列；列名段数还必须等于「数据列数 − 1」。说明性文字并进正文。固化：`check-enhance.js`
 
-22. **`config.modules` 在模板模式下只有一部分真的生效**——`patch-enhance.js` 不装配 `modules/*.js`：模板内置（`favorites`/`mastery`/`card-browser`/`search`/`detail-panel`/`navigation`/`choice`/`truefalse`/`quiz`/`wrongbook`/`rv-core`）天然存在，标记驱动（`comparison`/`tree`/`flashcard`）靠 content 里的 `【】` 块，**其余（`duel`/`guess`/`selfcheck`/`lesion-card`/`stage-timeline`）必须另写 patch 脚本**。传 `--modules` 时 patch-enhance 会打印核对结果，出现「模板模式不支持」就不要当成已启用
+22. **`config.modules` 在模板模式下只有一部分真的生效**——`patch-enhance.js` 不装配 `modules/*.js`：模板内置（`favorites`/`mastery`/`card-browser`/`search`/`detail-panel`/`navigation`/`choice`/`truefalse`/`quiz`/`wrongbook`/`rv-core`）天然存在，标记驱动（`comparison`/`tree`/`flashcard`）靠 content 里的 `【】` 块，**其余（`duel`/`guess`/`selfcheck`/`lesion-card`/`stage-timeline`）必须另写 patch 脚本**。传 `--modules` 时 patch-enhance 会打印核对结果，出现「模板模式不支持」就不要当成已启用。**另：`multi`/`fill`/`terminology`/`essay` 是题库六键的题型名，不是模块，写进 modules 会被报「未知模块」——题型入口由 `QUESTION_BANK` 动态生成，不进 modules**
+
+23. **第 4 步的增强标记是「速览」视图的唯一数据源，不可省略**——`renderMainEnhance` 只认 content 里字面出现的 `【对比表`/`【树`/`【流程`/`【速记`，0 标记 = 速览整页「暂无增强内容」。**`check-enhance.js` 只校验已存在标记的格式，0 标记照样退出码 0（假通过）**，必须另跑覆盖率关卡：`rv-content-refiner/scripts/check-enhance-coverage.js <data.json> --require-all`，非 0 退出即返工。自检口径：含标记卡数 = 概念总数 + 抽出页面 `parseContentEnhancements` 实跑一遍确认渲染非空
+
+24. **深色主题下的浅色渐变容器（徽章/胶囊/tag）必须整条重写**——模板里 `.app-detail-content .badge-master` 等写成 `background:linear-gradient(180deg,#fff5f5 0%,var(--color-master-bg) 100%)`，近白起点在深底上形成「粉白胶囊 + 亮字」，实测对比度仅 2.52:1（AA 需 4.5:1）。**`check-theme.js` 的六类规则扫不到这种「渐变里的近白 hex」**，必须人工 grep `#fff5f5`/`#fffbeb`/`#eff6ff`/`#f8fafc` 等近白色，把整个 `background` 换成「本色 RGB 低透明度渐变 + 更亮的文字色」，改完算一次 WCAG 对比度（目标 ≥4.5:1）
+
+25. **`--color-primary` 是前景色，禁止当背景填充**——模板里 `.enh-cmp-head{background:linear-gradient(115deg,var(--color-primary),…)}` 在浅色主题下是深蓝底白字（正常），深色主题下 primary 翻成亮青 `#7dd3fc`，近白字压上去只剩 1.48:1。根因是把语义色当底色，换主题时语义反转。**规则：所有带色底一律用 `color-mix(in srgb, var(--color-accent) N%, transparent)` 派生，并抽成 `--cmp-*` token**（表头/表头行/首列/斑马纹/悬停/流程/速记各一枚），规则里只写 `var(--cmp-*)`，换主色即整体跟随。校验：改完复算 WCAG ≥4.5:1，并用原模板跑一次浅色对照（token 应回到原值、观感零变化）。另：`check-theme.js` 六类规则扫不到「亮底 + 浅字」同色系互撞，此项必须人工验。**「样式已就绪」的判据必须是 token 在不在，不是 `.cmp-wrap{` 在不在**——v3 模板自带旧版对比表样式，按旧样式判定跳过注入，token 就永远进不了产物，theme.css 覆盖随之失效；判定改看 `--cmp-head-bg`，缺则注入，且 `theme.css` 的 `:root` 必须同时给出这组 token 的 `color-mix` 派生值，两头齐了才闭环
+
+26. **主题注入只能逐条 upsert，不能整体替换 `:root`**——`patch-enhance.js` 原实现 `out.replace(tplRoot, themeRoot)` 会让主题未声明的变量在产物里消失，使用处变 `var(<未定义>)` → 透明背景（本轮速览 token 就这样被吞）。解析主题 `:root` 时**先剥 `/* */` 再按 `;` 切分**，否则「注释 + 紧随其后的第一条声明」会整条丢失
+
+27. **渲染端输出的类名必须与 CSS 选择器成对**——渲染用 `cmp-scroll`/`cmp-table`，CSS 若只写 `enh-cmp-scroll`/`enh-cmp-table`，三列表格在 340px 面板里被 `overflow:hidden` 裁掉右侧；树/流程/速记整块用内联 style 会让 `.enh-tree-row.lvl-*` 成为死代码。**渲染端输出语义类，样式交给 token；仅保留交互依赖的内联属性**（`fc-a` 的 `display` 靠 `style.display` 翻转，抽走会让首次点击失效）
+
+28. **判分比较必须同类型，跨类型一律先归一化**——判断题 `answer` 在数据层是 `'对'`/`'错'` 字符串，判分却写 `const chosen = parseInt(opt) === 0` 得到布尔值，再 `val === q.answer`，`true === '对'` 恒假、`chosen !== '对'` 恒真，导致**点哪个都判错**。规则：判断题判定一律走 `tfAnswerIsTrue(v)`（兼容 `'对'/'错'`、`'正确'/'错误'`、`'√'/'×'`、`'T'/'F'`、`true/false`、`1/0`），禁用裸 `=== q.answer`。校验：对每道题模拟「点正确 / 点错误」两种操作，重算 class，答对时该按钮必须是 `selected-correct` 且不带 `selected-wrong`
+
+29. **每个题型必须在「列表 / 详情 / 刷题」三处都有分支**——本轮刷题弹窗只写了 choice/truefalse/terminology，抽到 multi 只有题干、无选项无提交；fill/essay 连分支都没有。另：展示型题型（名词解释 / 填空 / 简答）的「显示答案」按钮不能带 `quiz-opt` 类掉进判分分支，否则「显示答案」会被当成选项判错。**新增题型时三处同步补，缺一处就是整类题不可用**
+
+30. **答案与解析是两个字段，不得互相覆盖；答案展示不得叠加前缀**——`fill-template.js` 曾写 `explanation: q.answer`，把完整答案塞进解析字段，页面于是把同一段文字渲染两遍；再叠加渲染层硬编码的 `<strong>答案：</strong>` 与 `fullAnswer` 自带的「答案：」前缀，就成了双前缀。规则：`explanation` 放精炼解析、`fullAnswer` 放完整答案；名词解释统一走 `formatTermAnswer()` —— 循环剥离重复前缀 → 按「答题要点：」切段 → 要点按 ①~⑩ 或 (1)(2) 拆成 `<ol>`，标签（`答案：` / `答题要点：`）各自独立成行。校验：渲染后每条「答案：」出现次数必须为 1，且 `.term-block` 结构存在
+
+31. **错题本必须按题型集合遍历，禁止硬编码三种题型**——`renderMainQuestions` 曾写 `for (const t of ['choice','truefalse','terminology'])`，多选题/填空题/简答题答错进入 `state.wrongBook` 后，列表按这三类查找全部落空，于是**侧栏徽章显示「1」而主区显示「共 0 题 · 错题本为空」**。规则：题型遍历一律走 `QUESTION_TYPE_ORDER`（六类全列）配 `getWrongBookQuestions()`，新增题型只改这一处；`getWrongBookQuestions` 内用 `seen` 去重并保留题库未登记的扩展类型。校验：预置 `wrongBook = [选择题id, 多选题id, 填空题id, 不存在的id]`，重载后徽章数字、`共 N 题`、卡片条数三者必须相等且等于 3，失效 id 被清洗
+
+32. **三条判分入口都要写错题本，漏一条就漏收**——写入口共三处：刷题弹窗（choice/truefalse/multi 分支）、主区选择题点选、主区判断题点选。产物曾只在弹窗里写，用户在主区直接点选项时只染色不入册，误以为「错题本坏了」。规则：任何判定为错的路径，紧跟 `addToWrongBook(q.id)`；`addToWrongBook` 内部追加后立刻 `renderSidebar()` 刷新徽章，不等下一次全量渲染。校验：主区点错 → 徽章 +1 → 切错题本该题可见；移除后徽章 -1 且列表同步
+
+33. **`const` 声明的作用域就是题型渲染的隐形地雷**——`showQuizQuestion` 里 `const labels` 写在 `if (q._type === 'choice') {` 内部，multi 分支引用 `labels[j]` 直接抛 `ReferenceError: labels is not defined`，抽到多选题时整个弹窗白屏。规则：多分支共用的字母表、题型表、配置表统一提到函数顶层；渲染函数内每个分支只声明自己独占的变量。校验：分别以六种题型各跑一次 `showQuizQuestion()`，控制台零异常
+
+34. **公式与化学式在建模那一遍就标完，判定权在 AI 不在正则**——`x=1`、`F=ma`、`ε=0.05`、`α 螺旋`、`ATP` 在文本里长得几乎一样，正则分不出该不该出图；反过来「受迫振动方程为 …」这种叙述式里藏着必须独立排版的式子，正则也认不出来。规则：rv-data-builder 第 5.5 步跟着建模通读顺手标记 `concept.formulas`，正文插 `[[math:id]]` / `[[chem:id]]` 占位符；`scan-formulas.js` 只作可选自查，**不当关卡、不进退出码**。校验：`check-formulas.js` 退出码 0（结构合法、id 全局唯一、占位必须有 note）
+
+35. **化学结构式只认一个定案源 + 一个否决源，不做众包投票**——结构身份是事实问题，不是意见问题。投票会把众包源的错误一起投进来，且小众化合物永远凑不够票。规则：**PubChem 定案**（美国 NLM/NIH 官方，1.24 亿结构，InChI 由结构现场计算而非人工录入）；**ChEBI 否决**（EMBL-EBI 手工精校，`stars=3` 为人工标注并审核通过，覆盖窄但质量最高）。ChEBI 有该条目而 InChI 与主源不符 → `E_AUTHORITY_CONFLICT` 拒绝出图，交人工裁决。CAS Registry 虽为公认最权威（2.9 亿物质），但收费闭源无免费 API，开放子集 CAS Common Chemistry 仅约 50 万常见物质，覆盖不足，不并入判定。校验：拿一个 PubChem 与 ChEBI 命名有歧义的化合物跑，必须报冲突而不是二选一
+
+36. **「同一物质」与「同一画法」是两件事，而画法必须由库定，不能由人猜**——InChI 对互变异构做归一化，酮式 `O=c1[nH]cnc2[nH]cnc12` 与羟基式 `Oc1ncnc2[nH]cnc12` 的 InChIKey 与完整 InChI 完全一致，但画出来不一样（一个环上 C=O，一个顶部 OH）。所以「校验通过」只等于「同一个物质」，不等于「画对了」。规则：出图结构一律取自 PubChem 的 `IsomericSMILES`，不设「原文优先」的余地；查次黄嘌呤，两库都登记酮式（6-oxo），出图就是酮式。校验：次黄嘌呤出图必须是六元环上 C=O，出现 OH 即失败
+
+37. **公式渲染走 MathML，不走 KaTeX HTML 输出**——KaTeX 的 HTML 输出依赖上百个 woff2 字体文件，单文件页面没法内联（体积爆炸），外链 CDN 又违背「双击即开、零部署」。MathML 由浏览器用系统数学字体原生渲染，产物零外部依赖。规则：`fill-template.js` 统一 `katex.renderToString(latex, {output:'mathml'})`；公式解析失败降级为 `<code class="formula-raw">` 并打警告，不让整页崩。校验：目标浏览器（Edge/Chrome 109+）打开含分式、根号、上下标、希腊字母的公式，无源码裸露、无方框乱码
+
+38. **结构式 SVG 容器禁止 `overflow-x:auto` 配 `overflow-y:hidden`**——这一组合会生成裁剪容器，把图注下半截切掉（实测咖啡因图注「咖啡因 · C8H10N4O2」被切一半）。规则：`.formula-figure` 不设 overflow，横向溢出交给内部 `svg{max-width:100%}` 处理。校验：截图放大看图注上下边缘是否完整
+
+39. **只比 InChIKey 27 位不够，必须再比完整 InChI**——InChIKey 是 InChI 的哈希压缩，理论上有碰撞；2025 年一次覆盖 PubChem + ChEMBL + eMolecules 共 1.76 亿条的大规模整合**实测到 InChIKey 碰撞**并改用完整 InChI 重建流水线。规则：`build-formulas.py` 的 L3 比 InChIKey、L4 比标准 InChI 全串，两级都过才 `verified=true`；任一不过报 `E_INCHI_MISMATCH`。校验：脚本往 data.json 写回时必须落 `inchi` 字段，`check-formulas.js` F11 / `check-formula-coverage.js` C6 都会拦住只有 Key 没有 InChI 的条目
+
+40. **出图用的结构只能从权威库取，不许外部喂；库自己给的 SMILES 也要验**——踩过两次坑。第一次：让建模阶段填「教材配图 OCR 出来的结构」并优先用它出图，结果模型按名称想象出一个互变异构体写得像真的（次黄嘌呤写成羟基式），而 InChI 对互变异构做归一化，酮式与羟基式的 InChIKey 与完整 InChI 逐字符相同，四级校验全部放行，画出来与教材不符。第二次：ChEBI 的 `default_structure.smiles` 是「代表性结构」写法，次黄嘌呤 `CHEBI:17368` 的 smiles `O=c1ncnc2ncnc12` 算出 `UYLWKSJTHLRFBX`（少两个氢），与它自己的 `standard_inchi_key` `FDGQSTZJBFJUBT` 都不是同一个分子。规则：`data.json` 的 `smiles` 只作待验证主张、不参与出图；渲染候选只从 PubChem 的 `IsomericSMILES` / `SMILES` 里挑，逐个验 Key 与 InChI，第一个真正对得上的才用；三者冲突时以完整 InChI 为准。校验：次黄嘌呤必须出酮式（六元环上 C=O），出现 OH 即失败
+
+41. **模型不许生成 SMILES，只许用库返回值**——提示词工程消不掉结构幻觉，这是化学 Agent 领域反复验证的结论；已落地的实现（ChemVision、ChemAgent 影子实验室）都是同一套分工：模型负责理解意图与翻译名称，结构本体一律来自权威库或确定性计算。规则：建模阶段 `smiles` 一律留空，由 `build-formulas.py` 从 PubChem 取值写入并回写 `inchikey` / `inchi` / `source`；模型不参与结构字符串的任何一次书写。校验：`check-formulas.js` F11 要求非占位条目必须有 `source`，F12 禁止残留 `ocrSmiles`/`sourceImage`，交付前 grep data.json 任何 `smiles` 都应能在 PubChem 复现
+
+42. **离线判定不算通过**——`--offline` 只能核对已存 `inchikey` 与本地 SMILES 是否自洽，无法与权威库比对，也无法做两库交叉确认。规则：离线模式下所有条目降级为 `offline_partial`，脚本退出码 3（非 0），`verified` 不置 true、不出图。校验：断网跑一次必须退出码 3 且报告写明「离线判定不得用于最终交付」
+
+43. **ChEBI 名称检索禁止模糊匹配**——`aspirin` 的模糊结果第一条是 `aspirin-triggered resolvin D4`（C22H32O5），拿它去比会报一个根本不存在的「两库冲突」，把好结构拦下来。ChEBI 的名字大量是学名（阿司匹林登记为 acetylsalicylic acid），俗名查不到属正常。规则：`chebi_by_name` 只接受 `ascii_name` 精确同名；查不到就走 `chebi_by_key` 按 InChIKey 反查（UniChem，精确）。校验：阿司匹林必须通过并命中 `CHEBI:15365`，不得报 `E_AUTHORITY_CONFLICT`
+
+44. **互变异构体不设「人工选画法」的余地，由库决定**——InChI 归一化让酮式与烯醇式同 Key，谁都能声称「我这是同一个物质」。规则：查次黄嘌呤，PubChem 与 ChEBI 都登记酮式（6-oxo），出图就是酮式，不因为「羟基式看着眼熟」换一种；页面需要另一种画法时，由人在正文说明，不靠自动流程猜。校验：碱基类（次黄嘌呤/黄嘌呤/尿酸）出图必须都是酮式，环上出现 OH 即失败
+
+45. **结构式「身份」由库定，「画法」要跟课件对齐，不一致就并列出图**——第 36 条定的是「画法不许人猜」，但没说清「库的画法与课件画法冲突时怎么办」。InChI 对互变异构做归一化：别嘌醇酮式 `O=C1NC=NC2=C1C=NN2` 与 4-羟基式 `OC1=NC=NC2=C1C=NN2` 的 InChIKey 与完整 InChI 逐字符相同，四级校验全放行，可画出来一个环碳 `=O`、一个环顶 `—OH`；页面出酮式、课件画羟基式，学生看到的就是「两个不同的分子」，直接判定画错。规则：**身份**以权威库为准（必须 InChI 全串相同才算同一物质），**画法**以课件为准；两者不一致时两张图并排都给——先「标准登记画法（库）」，再「教材/课件画法」，正文写明互变异构关系与判读判据（**看 H 的归属，不是只看氧**）。课件画法用 RDKit 锁死双键：`Chem.Kekulize(mol, clearAromaticFlags=True)` → `rdDepictor.Compute2DCoords(mol)` → `drawOptions().prepareMolsBeforeDrawing = False`；取向要与课件一致时对 conformer 做 `x → −x` 镜像。校验：出图后逐原子核对课件截图；该条目 InChI 全串必须与权威库条目相同。**禁止**因「四级校验通过」跳过画法比对；**禁止**为对齐画法手写未经 InChI 复核的结构。
+
+46. **多分子并排禁止继承单分子的 `prepareMolsBeforeDrawing=False`**——该开关会一并关掉 `DrawMolecules` 的坐标平移，两个结构叠在同一原点，`=O` 与 `OH` 叠成 `OOH`、图例文字压成一团，肉眼极易误判为「结构画错」。规则：只有单分子出图才关它（为锁死 Kekulé 双键位置）；多分子并排要么各自单独出图再横向拼接，要么保留默认 `prepare`（结构已 `clearAromaticFlags`，重画不会移动双键）。校验：并排图每个分子落在各自画格内，图例零重叠。
+
+47. **公式进对比表之前先寄存成占位，剥标签之后再还原**——对比表 / 分类树 / 流程 / 速记这些增强块只吃纯文本，入口第一句是 `content.replace(/<[^>]+>/g,' ')`，KaTeX 出的 `<math>` 一剥就只剩一串无格式字符，表格里 `T_n=2π√(m/k)` 于是被窄列按字拆成「Tn = 2 / π√ m / k」四行竖条。规则：进增强块之前先把 `<math>…</math>` 整段寄存、换成私用区占位（`\uE000n\uE000`），剥完标签、转义完再原样还原；`escHtml` 出口统一做一次还原，占位符不含 `& < > " '`，转义不会动它。校验：对比表含公式时 `cmp-table math` 元素数 ≥ 1，页面里看不到 `\frac` / `\sqrt` 之类源码
+
+48. **`math` 及其后代一律 nowrap，但表格宽度永远写 100%，不写 max-content**——两件事要分开看：`overflow-wrap:anywhere` + `table-layout:fixed` 是给长英文串准备的，用在 MathML 上会把每个 `mi`/`mo`/`mn` 当断点，`T_n=2π√(m/k)` 被拆成「Tn = 2 / π√ m / k」四行竖条，必须禁掉；但救它的手段不能是 `width:max-content` —— 表格会按内容铺到 430px，而容器只有 365px，凭空多出 65px 横向滚动条，可那些文字本来就能折行，用户得白滚一次才能看全右侧。规则：全局 `math,math *{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}`；含公式表格 `table-layout:auto;width:100%` 贴合容器，浏览器自己把可折的内容折掉；只有某列存在 `min-content` 就超过容器宽的公式（nowrap 不可拆）时，表格才被撑出容器、由 `.cmp-scroll` 承担滚动 —— 那种滚动才是必要的。校验：遍历全部知识点详情面板，任何 `overflow-x:auto` 容器都不得出现「内容可折行却仍溢出」的 `scrollWidth > clientWidth`
+
+49. **表示含义的下标用正体，表示变量的用斜体**——斜体大写 `I` 与斜体小写 `l` 在小字号下几乎同形，`f_I`（惯性力）被读成 `fl` 是真实发生过的误读。规则：`I`（inertia）/`D`（damping）/`s`（spring）/`P`（perturbation）/`eff`/`max` 这些**标签性下标**写 `\mathrm{}`；`n`（阶数）、`i`/`j`（质点编号）、`x`/`y`（坐标）这些**变量性下标**保持斜体。校验：生成的 MathML 里 `f_{I}` 必须是 `<mi mathvariant="normal">I</mi>`，不得是裸 `<mi>I</mi>`
+
+50. **首列行标题用 nowrap 自适应，别写死像素下限**——`table-layout:auto` 下 `.cmp-key{width:22%}` 只是建议值，22% × 365px ≈ 80px，5 个汉字加 padding 28px 装不下，「恢复力表达」会被折成「恢复力表 / 达」。但改成写死 `min-width:92px` 又过头：首列最长只有 4 个字的表（「柔度法与刚度法」那种三列）被凭空撑宽，整表 388px 撞 365px 容器，白多一条 23px 滚动条。规则：`.cmp-key` / `th.cmp-key` 用 `min-width:0;white-space:nowrap`，让它按自身文本取宽（5 字 ≈ 91px、4 字 ≈ 78px）；含公式表格的左右 padding 收到 8px，覆盖残余的 min-content 溢出。不要用 `word-break:break-all` 硬塞，那会把公式一起拆。校验：20 张对比表逐个量 `offsetWidth` 与 `closest('.cmp-scroll').clientWidth`，全部不溢出；首列每个 `td.cmp-key` 的 `offsetHeight` 等于单行行高
+
+51. **`<annotation>` 里的原始 LaTeX 要显式隐藏，保留 HTML 的转义要按标签深度配平**——两个坑都出在「摘要」这种混排 HTML 的文本字段上：(a) KaTeX 的 MathML 在 `<semantics>` 里带 `<annotation encoding="application/x-tex">`，装的是原始 LaTeX，规范上不渲染，但复制、截图、换一个渲染器都可能把它当正文吐出来，摘要里就冒出一段 `f_{\mathrm{I}}=-m\ddot u`；(b) 用非贪婪正则 `/<span class="formula-inline">[\s\S]*?<\/span>/` 去寄存公式段，而一条公式实际是 `formula-inline > katex > math` 三层嵌套 span，非贪婪在第一个 `</span>`（katex 那层）就收工，末尾的 `</span>` 落进转义变成 `&lt;/span&gt;`，摘要里飘出一段可见的 «/span» 且标签未闭合。规则：`math annotation,math annotation *{display:none!important}` 钉死；任何「保留公式 HTML、其余转义」的函数必须从 `<span` / `</span>` 计数做深度配平，归零才截断，不得依赖非贪婪正则。校验：97 个摘要的 `innerText` 里 grep `\frac|\sqrt|\mathrm|\ddot` 必须为 0，`innerHTML` 里不得出现 `&lt;/span&gt;`
+
+52. **`[[math:id]]` 要展开整棵数据树，不能只认 stem / options / explanation**——模板里大量字段是直接拼 HTML 的，术语卡和简答卡就是 `q.answer` 直插；构建期漏展开哪个字段，页面上就以原文 `[[math:c2-9-m1]]` 露出来。规则：`fill-template.js` 拿到 data 后做一次深度展开 —— `answer` / `fullAnswer` 走 plain 模式（行内 MathML，避免块级 `figure` 把卡片撑开），其余字段走 HTML 模式；跳过 `formulas` 子树（存的是 LaTeX 源）与 `id` / `cardId` / `type` / `chapter` 等纯标识字段。配套：`check-formula-coverage.js` 的引用扫描也必须覆盖 `answer`，否则只在答案里出现的公式会被 C5 判成「已定义但无人引用」。校验：填空题 11 / 名词解释 16 / 简答题 14 逐张展开后，答案区 `innerText` 里 `[[` 出现次数为 0，公式节点数大于 0
 
 ---
 
@@ -65,4 +125,6 @@
 | **主题硬编码残留 / 直角光圈** | `rv-verifier/scripts/check-theme.js <index.html>`（暗色主题必跑） |
 | 增强标记剥离 | 详情渲染前 strip（自动） |
 | **对比表标题与列数** | `rv-data-builder/scripts/check-enhance.js` |
+| **增强标记覆盖率（防速览空白）** | `rv-content-refiner/scripts/check-enhance-coverage.js <data.json> --require-all` |
+| **题型判分与渲染一致性（防判断题全错 / 多选无解析）** | `rv-verifier/scripts/check-quiz-logic.js <index.html>`（生成后必跑） |
 | 章节拉通编号 | `rv-data-builder/scripts/renumber-chapters.js`（解析后必跑） |

@@ -13,6 +13,213 @@
 
 ---
 
+## 2026-11-27 · 公式标准化只到客观题 / 速览 token 断链（结构动力学二轮）
+
+### 💥 事故
+
+1. **主观题的公式没被标准化**：填空题有公式，名词解释 16 题与简答 14 题的答案区仍是原文占位符 `[[math:c2-9-m1]]`，页面上直接露出。
+2. **不需要滚的地方出现了横向滚动条**：对比表比容器宽 65px，可那些文字本来就能折行。
+3. **摘要里飘出可见的 `/span>` 和裸 LaTeX**：`f_{\mathrm{I}}=-m\ddot u` 与一段未闭合标签同时出现在卡片摘要。
+4. **交付后发现 token 断链**：`patch-enhance.js` 已把速览面板改成 `--cmp-*` token 驱动，但 v3 模板自带旧版样式，脚本按「样式已就绪」跳过注入；`templates/theme.css` 里一个 token 也没有。两头都断，深色主题下对比表标题栏仍是 1.48:1 的风险。
+
+### 🎯 根因
+
+- 事故 1：**三处都漏 `answer` 字段**——规则替换层（`build-math.py`）只扫 `stem`/`explanation`、渲染展开层（`fill-template.js`）只认固定几个字段、覆盖率校验（`check-formula-coverage.js`）的引用扫描不看 `answer`。三层各自都对，串起来是漏的。
+- 事故 2：先试 `width:max-content` 炸出 65px，再试写死 `min-width:92px` 炸出 23px。两次都是「用固定宽度解决自适应问题」。
+- 事故 3：非贪婪正则 `/<span class="formula-inline">[\s\S]*?<\/span>/` 去寄存公式段，而一条公式是三层嵌套 span，第一个 `</span>` 就收工；KaTeX 的 `<annotation>` 又带着原始 LaTeX。
+- 事故 4：**「就绪」判据看错了对象**。判定写 `out.includes('.enh-cmp,.cmp-wrap{')`，v3 模板本来就有这行，于是永远跳过；token 只存在于脚本字符串里，从未落进产物，theme.css 也就无从覆盖。
+
+### ✏️ 处置
+
+| 处置 | 内容 |
+|---|---|
+| 补字段 | `build-math.py` 增 22 条答案专用规则并覆盖 `answer`；`fill-template.js` 改为**整棵数据树深度展开**（`answer`/`fullAnswer` 走 plain 行内模式，跳过 `formulas` 子树与标识字段）；coverage 脚本引用扫描补 `answer` |
+| 改宽度策略 | 表格 `table-layout:auto;width:100%`；首列 `.cmp-key{min-width:0;white-space:nowrap}`；含公式表格左右 padding 14→8px，实测 20 张表全部贴合 |
+| 修正则 | `<span`/`</span>` 计数做深度配平，归零才截断；`math annotation{display:none!important}` 钉死 |
+| 补 token 闭环 | v3 模板 `:root` 定义 13 个 `--cmp-*`，9 处规则改用 token；`templates/theme.css` 的 `:root` 给出 `color-mix` 派生值（深浅主题皆安全）；`patch-enhance.js` 判据改为「token 在不在」，缺则注入 |
+| slug 改派生 | 公式 id 由 LaTeX 的 md5 派生（`"f"+md5(latex)[:11]`），不再手写——手写时 `2π/ωn` 与 `2π/√(ωn²-n²)` 撞名，选项语义被串 |
+
+### 📌 沉淀的三条通用经验
+
+1. **同一语义散落多层时，必须逐层点名覆盖**。公式展开涉及「规则替换 → 渲染展开 → 覆盖率校验」三处，任何一处漏字段，症状都是「页面上露出占位符原文」。补的时候三层一起补，只补一层等于没补。
+2. **自适应问题不要用固定宽度收场**。`max-content` 与 `min-width:92px` 都在和「内容能折行」这个事实对抗。正解是让布局自己算：`auto` + `nowrap` + 收 padding，用实测 `scrollWidth > clientWidth` 为 0 收尾。
+3. **「已就绪」的判据要盯住你真正依赖的那个东西**。样式在不在 ≠ token 在不在。依赖 token 就得检测 token，否则跳过逻辑会把新能力永久锁死，而且日志还写着「已就绪」，看起来一切正常。
+
+### ✅ 验收口径
+
+- 公式：`check-formulas.js` 253 条 PASS、`check-formula-coverage.js` 定义 253 = 引用 253、答案区 `[[` 出现 0 次
+- 版面：遍历全部详情面板，`overflow-x:auto` 容器里 `scrollWidth > clientWidth` 的计数为 0
+- 摘要：97 条 `innerText` 不含 `\frac|\sqrt|\mathrm|\ddot`，`innerHTML` 不含 `&lt;/span&gt;`
+- 判分：`check-quiz-logic.js` 31 项 0 失败
+- token：模板 `:root` 有 `--cmp-head-bg`，patch 报「速览 token 已就绪」，theme.css 覆盖后深色主题对比表标题 ≥4.5:1
+
+---
+
+## 2026-11-26 · 判断题全错 / 多选无解析 / 名词解释双前缀（三连事故）
+
+### 💥 事故
+
+用户实测反馈三条，全部是「代码写了但口径错」，静态检查与主题审计都查不出来：
+
+1. **判断题选什么都判错**。`q.answer` 是 `'对'` / `'错'`，判分写 `const chosen = parseInt(opt) === 0`（布尔），再 `val === q.answer`。`true === '对'` 恒假、`chosen !== '对'` 恒真，于是点哪个都标红。刷题弹窗里反而写对了（`q.answer === '对' ? 0 : 1`），同一个语义两套写法。
+2. **多选题没有解析**。reveal 只拼了答案字符串，漏掉 `<br>📖 ' + q.explanation`；同时多选答错不写错题本。
+3. **名词解释两个「答案：」+ 一大段**。`fill-template.js` 的 `explanation: q.answer` 把完整答案塞进解析字段（与 `fullAnswer` 完全相同），渲染层再加一个 `<strong>答案：</strong>`，而 `fullAnswer` 自带「答案：」前缀。
+
+### 🎯 根因
+
+**没有一个关卡是「行为级」的。** 已有的校验都在看静态文本：主题硬编码有没有覆盖、增强标记格式对不对、占位符有没有残留。判分是否真的判对、每个题型在三处视图里是否都有分支、答案前缀叠了几层——这些只有跑起来点一下才知道。
+
+更麻烦的是同一语义存在多套写法：判断题在列表判分、详情渲染、刷题判分三处各写一遍 `'对'` 比较，改一处漏两处。
+
+### ✏️ 处置
+
+| 处置 | 内容 |
+|---|---|
+| 归一化函数 | 新增 `tfAnswerIsTrue(v)`，兼容六种答案写法；列表判分 / 列表渲染 / 详情面板 / 刷题判分四处统一调用 |
+| 补分支 | 刷题弹窗补 `multi`、`fill`、`essay` 三个分支 + 多选提交逻辑（判定、标色、结果提示、写错题本、给解析） |
+| 修归属 | `fill`/`essay` 的「显示答案」按钮带 `quiz-opt` 类，原来掉进判分分支，现统一并入自评分支 |
+| 拆字段 | `fill-template.js` 改为 `explanation: q.explanation`、`fullAnswer: q.answer`，不再互相覆盖 |
+| 重排版 | 新增 `formatTermAnswer()`：循环剥前缀 → 按「答题要点：」切段 → 要点拆 `<ol>`；标签独立成行 |
+| 机器关卡 | 新增 `rv-verifier/scripts/check-quiz-logic.js`，26 项检查；对修复前模板报 12 项失败，对修复后产物 0 失败 |
+
+### 📌 沉淀的三条通用经验
+
+1. **判分比较必须同类型**。数据层写 `'对'`、判分写布尔，是最容易被忽略的错。凡是「数据是字符串、交互产出布尔」的地方，一律先过归一化函数，禁止裸 `===`。
+2. **每个题型要在三处视图都有分支**：列表（`renderQuestionItem`）、详情（`renderDetailPanel`）、刷题（`showQuizQuestion`）。新增题型时三处同步补，缺一处就是整类题不可用。校验用正则数分支个数，比人眼可靠。
+3. **答案与解析是两个字段**。`explanation` 放精炼解析、`fullAnswer` 放完整答案，映射层禁止 `explanation: q.answer` 这种偷懒写法；渲染层不得再叠加数据里已有的前缀，前缀剥离交给格式化函数统一做。
+
+### ✅ 验收口径
+
+- 判断题：11 道 × 2 种点击 = 22 次判定，异常 0（答对时该按钮 `selected-correct` 且无 `selected-wrong`；答错时所点按钮 `selected-wrong`、正确按钮 `selected-correct`）
+- 多选题：13/13 有解析、13/13 有答案、提交后有结果提示、答错进错题本
+- 名词解释：16/16 无重复前缀、16/16 有 `.term-block` 分块、16/16 要点拆条
+- 浏览器实测：`file://` 加载 + 自动点击 + dump DOM 取 class，不靠静态推断
+
+---
+
+## 2026-11-26 · 主色不许当填充色：速览面板 token 化（结构动力学实战）
+
+### 💥 事故
+
+深色主题下对比表标题栏是「亮青底 + 近白字」，对比度 1.48:1，整条糊掉。根因是模板把 `--color-primary` 直接当背景填充：浅色主题下它是深蓝 `#1e3a5f` 配白字没问题，深色主题下它变成亮青 `#7dd3fc`，语义从「深色文字」翻成「亮色高光」，配色关系立刻反转。同类写法还有表头行、斑马纹、首列、流程胶囊、速记答案、答题解析选项（内联 `#eafaf1/#fafbfc`）。
+
+### 💡 经验
+
+1. **`--color-primary` 是前景色，不是填充色**
+   - 一律禁止 `background: var(--color-primary)` 这类把语义色当底色的写法；
+   - 需要带色底时用 `color-mix(in srgb, var(--color-accent) N%, transparent)` 派生，换主色自动跟随，不必在每个主题里重复配 token。
+
+2. **深浅主题切换要验「变量语义是否反转」**
+   - `check-theme.js` 的六条规则只扫白描边/白底/白内高光/白文字投影/冷色焦点/白色渐隐起点，扫不到「亮色底 + 浅色字」这种同色系互撞；
+   - 新增人工关口：任何 `background: var(--color-*)` 都要问一句「这个变量在深色主题下是什么亮度」，并复算 WCAG。
+
+3. **主题注入不能整体替换 `:root`**
+   - `patch-enhance.js` 原来 `out.replace(tplRoot, themeRoot)`，主题未声明的变量在产物里凭空消失，使用处变 `var(<未定义>)` → 背景透明；
+   - 改为逐条 upsert（同名覆盖 / 新增追加 / 模板独有键保留）；解析时先剥 `/* */` 再按 `;` 切分，否则「注释 + 紧随其后的声明」会整条丢失。
+
+4. **渲染端类名与 CSS 选择器必须成对**
+   - 渲染输出 `cmp-scroll`、`cmp-table`，CSS 只写了 `enh-cmp-scroll`、`enh-cmp-table` → 三列表格在 340px 面板里被 `overflow:hidden` 裁掉右侧；
+   - 树/流程/速记整块用内联 style，导致 `.enh-tree-row.lvl-*` 全是死代码，换主题只能改 JS；
+   - 处置：渲染端输出语义类，样式交给 token；仅保留交互依赖的内联属性（`fc-a` 的 `display` 靠 `style.display` 翻转，抽走会让首次点击失效）。
+
+5. **浅色回归必须跑一次**
+   - 改完 token 后用原模板（不注入 theme）生成一份对照页，确认 `--cmp-*` 回到原值、表头仍是深蓝配白字；否则容易把「深色修好了、浅色改坏了」当成修复。
+
+---
+
+
+### 💡 经验
+
+1. **纯图片 PDF 的提取备选链要按机器现状走**
+   - `workbuddy-pdf --format md-plain` 在无 PaddleOCR/Tesseract 的机器上直接报 `--ocr needs PaddleOCR or Tesseract on PATH`，不能当默认方案；
+   - 现成可用解：`pip install rapidocr-onnxruntime`（纯 ONNX，无系统引擎依赖），PyMuPDF 渲染 dpi=170 + 逐页识别，96 页 A4 扫描约 12 分钟，产出 4 万有效字符；
+   - 关键：装完先 `python -c "from rapidocr_onnxruntime import RapidOCR"` 验证再跑批量，避免白等。
+
+2. **带手写标注 / 手机截图的 PDF 不要交给 OCR**
+   - 试卷（手写答案）与「考点整理」截图（红笔下划线、粉色圆点、绿色三角）的层级信息 OCR 会全部丢失；
+   - 正确做法：PyMuPDF 渲 130~140 dpi 整页 + 关键区域 300 dpi 裁剪，逐页视觉转写；计算题数值单独放大读数（本次刚架周期题 k1=6×10⁵、k2=1.171875×10⁶、T≈0.15 s 均靠放大核对）。
+
+3. **建模阶段就按 `check-explanation.js` 的契约写题，别留给返工**
+   - 填空题空位一律 4 个半角下划线 `____`（全角「＿＿＿」必被打回）；
+   - 名词解释答案写成「答案：一句话定义 + 换行 + 答题要点：①②③」；
+   - 简答超过 100 字必须 ①②③ 或（1）（2）分点；
+   - 本次建模直接用全角占位、平铺式名解，一次性被判 42 处不规范，批量返工才通过——写作时按契约落笔可省一整轮。
+
+4. **教材章节号与「重点提纲」对得上时，用教材目录反查书名**
+   - 讲义里的 1.1.1 / 1.2.3 / 2.2.1 / 3.5.1 与扫描教材逐节对齐，据此检索确认为《结构动力学简明教程》（宋郁民，同济大学出版社 2023），章节命名、覆盖范围（第 1~3 章）一次定准，不必逐页猜。
+
+---
+
+## 2026-11-26 · 增强标记漏做 = 速览整页空白（第 4 步不可跳）
+
+### 💥 事故
+
+交付时自检「AC1–AC15 全 PASS、占位零残留、check-theme 零残留」，但用户点开「速览」看到的是「当前资料暂无增强内容」——97 张卡一张都没有。
+
+### 🧐 根因链
+
+1. **第 4 步 rv-content-refiner 只做了三段结构，第 2 步「识别增强标记」整步跳过**：内容写成了「概念名 + 概述 + 分点」，读起来完整，所以肉眼看不出缺什么。
+2. **速览视图的数据源就是 content 里的字面标记**：`renderMainEnhance` 逐卡 `txt.indexOf('【对比表')` 等 6 个字符串，命中数为 0 → `tagged.length = 0` → 直接走空态分支。它不读 categories、不读 questions，只认标记。
+3. **自检给了假通过**：`check-enhance.js` 的职责是「校验已存在标记的格式」，0 处标记 = 0 处违规 = 退出码 0。**没有标记时它比有标记时更容易通过**。
+
+### ✅ 修复动作
+
+- 逐卡判断结构特征后追加标记，97 / 97 覆盖：对比表 20 / 树 17 / 流程 17 / 速记 43；
+- 走规范通道而不手改 data.json：`export-content.js --out` → 按章写 `refine-part-N.json` → `--import` ×4；
+- 标记块统一追加在 content **最末尾**，块内真换行、无空行（解析器和 `stripEnhanceMarkers` 都以 `\n\s*\n` 为块结束锚点）；
+- 写完后抽 `parseContentEnhancements` 函数体在 node 里实跑 97 卡，确认渲染非空 97 / 97、无「对象N」列名兜底。
+
+### 🎯 固化
+
+- 新增 `rv-content-refiner/scripts/check-enhance-coverage.js`：统计含标记卡数 / 概念总数，零标记直接退出码 2 并提示回第 2 步；`--require-all` 要求逐卡覆盖；已用「剥离标记后的副本」反向验证能拦住。
+- 进 GUARDRAILS 第 23 条。
+
+### 附带两个坑
+
+- **对比表数据行里不能出现成对的竖线符号**：写 `|β| 趋于无穷` 时，`|` 被当列分隔符，`check-enhance` 报「标题 3 段、数据 6 列」。数学绝对值符号改文字表述（「β 绝对值趋于无穷」）。
+- **`config.modules` 不能塞题型名**：`multi`/`fill`/`terminology`/`essay` 是 `QUESTION_BANK` 的六键，不是模块，传 `--modules` 会报 4 项「未知模块」。题型入口本就由题库动态生成。
+
+---
+
+## 2026-11-26 · 深色主题下「浅色渐变胶囊」不在机器审计范围内
+
+### 症状
+
+详情面板右上角的「掌握」徽章是粉白渐变底 + 亮玫红字，深色底上像贴了张纸条，字几乎糊住。但 `check-theme.js --strict-rings` 报「未覆盖 0 处 / PASS」。
+
+### 根因
+
+模板原文：
+
+```css
+.app-detail-content .badge-master{
+  background:linear-gradient(180deg,#fff5f5 0%,var(--color-master-bg) 100%);
+  color:var(--color-master);border-color:rgba(185,28,28,0.18);
+}
+```
+
+`#fff5f5` 是近白色**渐变起点**。`check-theme.js` 的六类规则覆盖「白描边 / 白玻璃底 / 白内高光 / 白文字投影 / 冷色焦点 / 白色渐隐起点」，但 `#fff5f5`、`#fffbeb`、`#eff6ff` 这类「带色调的近白」不在规则集里，扫不到。实测对比度 **2.52:1**（WCAG AA 要 4.5:1）。
+
+### 处理
+
+三档徽章整条重写为「本色低透明度渐变 + 提亮文字」：
+
+```css
+.app-detail-content .badge-master{
+  background:linear-gradient(180deg,rgba(251,113,133,0.26) 0%,rgba(251,113,133,0.10) 100%);
+  color:#fecdd3;border-color:rgba(251,113,133,0.46);
+}
+```
+
+复算对比度：掌握 7.87:1、熟悉 7.43:1、了解 7.87:1，全部过 AA。同时把列表侧掌握度竖线的深红/深棕/深蓝（`185,28,28` / `180,83,9` / `37,99,235`）换成亮色梯度，否则竖线在深钢蓝底上沉没。
+
+### 固化
+
+- GUARDRAILS 第 24 条：深色主题必须人工 grep 近白色 hex（`#fff5f5`/`#fffbeb`/`#eff6ff`/`#f8fafc`），检查所有 `.badge-*`/`.pill`/`.tag` 的 `background:linear-gradient(...)`，改完算一次 WCAG。
+- 经验：**「机器 PASS」只等于「它检查过的项 PASS」**。徽章、胶囊、标签这类小容器最容易漏，交付前除了跑脚本，还要把详情面板、答题弹窗、速览三处各截一张图看。
+
+---
+
 ## 2026-09-29 · 默认骨架升级为 RV-TEMPLATE v3 Soft UI
 
 ### 💡 经验
@@ -340,6 +547,40 @@
 
 > 完整条目在**文件开头**（插入式存储，最新在上）。本索引便于从末尾快速确认更新痕迹。
 
+- 2026-11-27 · 公式标准化贯通主观题：build-math / fill-template / coverage 三处一起认 answer
+- 2026-11-27 · 速览 token 闭环：模板 :root 定义 13 个 --cmp-*、theme.css 给 color-mix 派生值、patch 判据改看 token
+- 2026-11-27 · 横向滚动条两轮返工：max-content 与写死 92px 都不如 auto + nowrap + 8px padding
+- 2026-11-26 · 纯图片教材用 rapidocr-onnxruntime（workbuddy-pdf 缺 OCR 引擎时的可用备选）
+- 2026-11-26 · 撤销图片 OCR 参与结构校验：改为只用两个权威库交叉确认，结构对就行，不再引入 OCR 误差源
+- 2026-11-26 · 事故记录：模型把次黄嘌呤「想象」成羟基式并写成 ocrSmiles，InChI 归一化互变异构后四级校验全放过，出图与教材不符（应为酮式）
+- 2026-11-26 · 出图结构一律取自 PubChem 的 IsomericSMILES/SMILES，逐个验 InChIKey 与完整 InChI；data.json 的 smiles 只作待验证主张
+- 2026-11-26 · 发现 ChEBI 的 default_structure.smiles 可能与其自身 InChI 不自洽（CHEBI:17368 少两个氢），库返回的 SMILES 也不可信
+- 2026-11-26 · 禁掉 ChEBI 名称模糊匹配：aspirin 被匹到 aspirin-triggered resolvin D4，制造假冲突；改为只认精确同名 + InChIKey 反查
+- 2026-11-26 · 错误码定稿：E_PUBCHEM_MISS / E_AUTHORITY_CONFLICT / E_LOCAL_MISMATCH / E_INCHI_MISMATCH / E_SANITIZE / E_RENDER / E_FORMULA / E_PLACEHOLDER / E_OFFLINE
+- 2026-11-26 · check-formulas.js F1-F12（+inchi 必填、+source 必填、+禁止残留 OCR 字段）；check-formula-coverage.js C1-C8 同步
+- 2026-11-26 · 权威源定型：PubChem（NLM/NIH，1.24 亿结构，InChI 现场计算）定案 + ChEBI（EBI 手工精校，stars=3）否决；CAS Registry 虽最权威但收费闭源、开放子集覆盖不足，不并入判定
+- 2026-11-26 · 放弃多源投票方案：投票会把众包源错误一起投进来，且小众化合物永远凑不够票；改为「一个定案源 + 一个否决源」
+- 2026-11-26 · 校验升级为四级：L1 RDKit 语法 / L2 化学（Sanitize/价键/片段） / L3 InChIKey / L4 完整 InChI 全串；2025 年 1.76 亿条整合实测到 InChIKey 碰撞，只比 Key 不够
+- 2026-11-26 · 离线判定降级：--offline 只核对已存 inchikey 自洽性，退出码 3，verified 不置 true 不出图
+- 2026-11-26 · 新增「公式与化学式」全链路：建模标记 → 联网 InChIKey 校验 → 矢量出图 → 构建期内联
+- 2026-11-26 · rv-data-builder 第 5.5 步：AI 通读时顺手标 formulas + 正文占位符，占位必须写清待补线索
+- 2026-11-26 · scan-formulas.js 降级为可选自查：首版正则把 → · m² 当公式信号，97 卡报出 173 个候选，等于没报
+- 2026-11-26 · rv-content-refiner 第 2.5 步：build-formulas.py 以 PubChem 为定案源、ChEBI 为否决源，InChIKey 27 位 + 完整 InChI 全串双判，差一位或差一个字符都拒收
+- 2026-11-26 · 互变异构体单独告警：InChI 归一化会让酮式/羟基式同 Key，画法仍需人工核对朝向
+- 2026-11-26 · fill-template 引入公式渲染层：chem 内联 SVG、math 出 KaTeX MathML（零字体、零 CDN）
+- 2026-11-26 · 修 .formula-figure 的 overflow 组合致图注被裁（overflow-x:auto + overflow-y:hidden）
+- 2026-11-26 · 内置 KaTeX（273 KB）与 RDKit 离线 wheel（44 MB）到 vendor/，install.sh 免配置安装
+- 2026-11-26 · 新增 docs/DEPENDENCIES.md（依赖明细与体积）与 docs/DISCLAIMER.md（免责与数据来源声明）
+- 2026-11-26 · 错题本渲染按题型集合遍历（六类）而非硬编码三类：徽章有数字列表空白的根因
+- 2026-11-26 · 错题本入口补齐三处写点（弹窗 / 主区选择 / 主区判断），答错即入册并刷新徽章
+- 2026-11-26 · 错题本加载时按题库清洗失效 id，徽章数字与卡片条数恒等
+- 2026-11-26 · 错题本卡片标来源题型（wrongbook-src），混合清单可辨认
+- 2026-11-26 · 弹窗 labels 提到函数顶层：锁在 choice 分支内会让多选题抛 ReferenceError
+- 2026-11-26 · 修复回灌模板：formatTermAnswer / tfAnswerIsTrue / 六题型分支 / token 化徽章
+- 2026-11-26 · check-quiz-logic 扩到 35 项，新增错题本完整性 7 项与 labels 作用域 1 项
+- 2026-11-26 · 手写标注/截图 PDF 走视觉逐页转写，不交 OCR
+- 2026-11-26 · 建模即按 check-explanation 契约写题（填空 ____ / 名解 答案+要点 / 简答分点）
+- 2026-11-26 · 章节号对齐即可反查教材书名与覆盖范围
 - 2026-08-01 · content-refiner 全覆盖 + 先优化后标记（标记是优化副产物）
 - 2026-08-01 · 提取粒度以考点可拆分为准（不以字数硬卡）
 - 2026-08-01 · 结构化 = 条理清晰有思路（content-refiner 子 agent 提示词）
