@@ -58,6 +58,7 @@ description: 网页构建。整合主题与架构：①调 ui-ux-pro-max 现搓�
   - **块内分隔必须真换行 `\n`，禁 `<br>`**（剥标签成空格 → 行被压成单行）；流程标题后须换行 `】\n`
   - **标记原文会被 stripEnhanceMarkers 从正文剥离**，只由增强卡渲染一次（不重复显示）
 - **章节排序在数据层完成**（解析阶段 `<同级skill:rv-data-extractor>/scripts/renumber-chapters.js` 拉通连续编号）：`categories[]` 数组顺序 = 资料章节实际顺序，前端 renderKnowledgeSidebar **直接按数组渲染，不二次排序**（sortCategoriesByOrder 已废弃移除）
+- **速览面板 token（`--cmp-*`，共 13 个）必须一起给值**：`theme.css` 的 `:root` 若只写主色，对比表标题栏会退回「`--color-primary` 直接当底色」的写法，深色主题下亮底压近白字只剩 1.48:1。13 个 token 一律用 `color-mix(in srgb, var(--color-accent) N%, transparent)` 派生，文字用 `--text-main`；`patch-enhance.js` 以 `--cmp-head-bg` 是否存在判定是否已注入，产物里 grep 不到它即为断链
 - **主题覆盖必须保留全部变量**：覆盖 `:root` 时若省掉某变量会静默失效（漏 `--transition-*` → 动画失效；漏 `--elev-*`/`--space-*` → v3 Soft UI 塌陷）。覆盖前核对模板全部 `var(--*)`；契约见 `samples/TEMPLATE-v3.md`
 - **主题覆盖 ≠ 只改 `:root`（v3 硬编码清单，换暗色主题必查）**：模板有六类写死的浅色/冷色字面量，改变量完全管不到，必须用同一选择器（或更具体选择器）在后位逐条重写——
   1. 白描边 `border:1px solid rgba(255,255,255,.9~.95)`：`.concept-card` / `.question-item` / `.terminology-item` / `.app-detail-empty` / `.app-detail-section` / `.modal` / `.mastery-filters`
