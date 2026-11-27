@@ -114,6 +114,8 @@
 
 52. **`[[math:id]]` 要展开整棵数据树，不能只认 stem / options / explanation**——模板里大量字段是直接拼 HTML 的，术语卡和简答卡就是 `q.answer` 直插；构建期漏展开哪个字段，页面上就以原文 `[[math:c2-9-m1]]` 露出来。规则：`fill-template.js` 拿到 data 后做一次深度展开 —— `answer` / `fullAnswer` 走 plain 模式（行内 MathML，避免块级 `figure` 把卡片撑开），其余字段走 HTML 模式；跳过 `formulas` 子树（存的是 LaTeX 源）与 `id` / `cardId` / `type` / `chapter` 等纯标识字段。配套：`check-formula-coverage.js` 的引用扫描也必须覆盖 `answer`，否则只在答案里出现的公式会被 C5 判成「已定义但无人引用」。校验：填空题 11 / 名词解释 16 / 简答题 14 逐张展开后，答案区 `innerText` 里 `[[` 出现次数为 0，公式节点数大于 0
 
+53. **推送/拉取的代理只认本机当前注入的那一个，两路都不通就停下来问人**——`git config --global http.proxy` 里写死的端口是上一次开代理软件的残留（例：`127.0.0.1:7897` 属于 Clash，Clash 一关就全线 `Failed to connect to github.com:443 over proxy ...`），而本机真正可用的是环境变量 `HTTP_PROXY` / `HTTPS_PROXY`。规则：① 不在 git config 里钉死代理，让它继承环境变量，没有环境变量时 git 自然走直连；② 探测顺序固定为「环境变量代理 → 直连」，任一通则执行；③ 两条都不通，终止进程并明确告知已试过哪两条通道、探测目标是谁，等确认后再说，禁止自行枚举端口盲试。固化：`scripts/net-probe.sh`（`./scripts/net-probe.sh push origin main`，退出码 `3` 即「需要人介入」）
+
 ---
 
 ## 需要机器校验的（自动化）

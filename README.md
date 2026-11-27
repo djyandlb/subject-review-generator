@@ -180,6 +180,7 @@ formulas.math: { "id": "f3a91c72e05d", "latex": "\\ddot u+2\\zeta\\omega_n\\dot 
 subject-review-generator/
 ├── README.md                        # 本文件
 ├── install.sh                       # 一键安装（含 vendor 与离线 wheel）
+├── scripts/net-probe.sh             # 网络通道探测：本机代理 → 直连 → 请人介入
 ├── .gitignore  .gitattributes
 ├── skills/                          # 12 个技能本体
 │   ├── subject-review-generator/    # 主编排
@@ -187,7 +188,7 @@ subject-review-generator/
 │   │   ├── modules/                 #   19 个模块 + manifest.json
 │   │   ├── scripts/                 #   assemble / fill-template / check-module / gen-manifest / list-modules
 │   │   ├── templates/               #   母版 frame.html + theme.css
-│   │   ├── docs/                    #   家族根数据源：GUARDRAILS(52) / EVOLUTION / DEPENDENCIES / DISCLAIMER / plans / specs
+│   │   ├── docs/                    #   家族根数据源：GUARDRAILS(53) / EVOLUTION / DEPENDENCIES / DISCLAIMER / plans / specs
 │   │   ├── samples/                 #   家族根数据源：v3 模板 + 模板契约 + 示例数据
 │   │   └── vendor/                  #   katex/katex.min.js + wheels/（rdkit·numpy·pillow 离线包）
 │   ├── rv-doc-extractor/            #   10 个解析脚本
@@ -259,6 +260,18 @@ SKILL_DIR=/path/to/skills bash install.sh
 
 卸载：删除 `~/.claude/skills/` 下的 `review-page-skill/`、12 个技能目录与 10 个依赖目录。
 
+### 网络与推送
+
+`git config` 里固定的代理端口不做数——那串数字是上一次开代理软件留下的残留，软件一关就全线报 `Failed to connect to github.com:443 over proxy`。当前机器实际注入的 `HTTP_PROXY` / `HTTPS_PROXY` 才是有效通道，所以仓库不在 `git config` 里钉代理，让它继承环境变量。
+
+```bash
+scripts/net-probe.sh                                # 只探测，打印选中通道（本机代理 / 直连）
+scripts/net-probe.sh push origin main               # 探测后带该通道执行
+scripts/net-probe.sh -- ls-remote --heads origin    # 任意 git 子命令
+```
+
+探测顺序固定「环境变量代理 → 直连」。两条都不通时退出码为 `3`，脚本会把已试的通道、探测目标、超时设置一并打出来，然后停下等人确认——不自行枚举端口盲撞。
+
 ---
 
 ## 十、使用与产物
@@ -318,7 +331,7 @@ D:\结构动力学资料\
 
 ## 十二、成长机制
 
-- **`docs/GUARDRAILS.md`**：当前生效的 **52 条**必守规则，执行前必读。按主题分段——模板契约（1-8）、流程纪律（9-14）、数据建模（15-17）、前端渲染（18-27）、题型判分与错题本（28-33）、公式标记与化学结构式（34-46）、公式排版（47-52）。
+- **`docs/GUARDRAILS.md`**：当前生效的 **53 条**必守规则，执行前必读。按主题分段——模板契约（1-8）、流程纪律（9-14）、数据建模（15-17）、前端渲染（18-27）、题型判分与错题本（28-33）、公式标记与化学结构式（34-46）、公式排版（47-52）、工程纪律与网络通道（53）。
 - **`docs/EVOLUTION.md`**：演进档案。每次事故按分层策略沉淀——能机器校验的固化进脚本，能提炼的更新护栏，其余归档；最新条目在最前。
 - **分层原则**：脚本能查的绝不写进人脑；写进护栏的必须是「看一眼能执行」的规则；学科特有的只写该学科 `polish-report.md`。
 
@@ -329,7 +342,7 @@ D:\结构动力学资料\
 | 路径 | 内容 |
 |---|---|
 | `skills/subject-review-generator/SKILL.md` | 主编排技能定义（13 步 + 验收口径） |
-| `skills/subject-review-generator/docs/GUARDRAILS.md` | 护栏清单（52 条） |
+| `skills/subject-review-generator/docs/GUARDRAILS.md` | 护栏清单（53 条） |
 | `skills/subject-review-generator/docs/EVOLUTION.md` | 演进档案 |
 | `skills/subject-review-generator/docs/DEPENDENCIES.md` | 依赖明细（版本 / 体积 / 许可证 / 自检） |
 | `skills/subject-review-generator/docs/DISCLAIMER.md` | 使用边界与准确性声明 |
