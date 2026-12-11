@@ -1,146 +1,182 @@
 ---
 name: subject-review-generator
-description: 学科复习网页生成器（主编排）。输入 /生成复习页 + 资料文件夹 + 学科名，以严谨的数据提取与双源校对为兜底底座，赋能 Agent 结合学科气质自由选择稳健模板兜底（路线 A）或学科创意构建（路线 B：魔改模板/自由定制），产出单文件复习网页。
+description: 学科复习网页生成器（主编排）。输入 /生成复习页 + 资料文件夹 + 学科名，按严格 14 步流水线编排 11 个子 skill 产出统一 v3 Soft UI 单文件复习网页；Agent 通读资料后在第 3 步头脑风暴自主评估并建议是否增加统一风格的学科互动组件，用户只需拖放文件、参与头脑风暴并等待成品交付。
 ---
 
 # 学科复习网页生成器（主编排）
 
-> **核心理念：数据底座严密兜底，模板视觉高度统一，创意在插槽上自由生长。**
+> **核心原则：流程写死严格按序，视觉模板高度统一，创意只体现在「是否多加学科互动组件」。**
 >
-> 模板已拆解为模块化结构件目录 `./template-kit/`（样式 Token、三栏布局、知识卡与掌握度三档竖线、六类题型与错题本、创意插槽运行时 `window.RV_KIT`）。**无论路线 A 还是路线 B，均沿用同一套 Soft UI 视觉基因与知识卡体系**——创意模式**不从头重造整站**，而是直接去 `./template-kit/` 查阅可用结构件，通过 `RV_KIT.registerTab` / `RV_KIT.registerDetailWidget` 在原页面内新增学科专属互动 Tab（如动态曲线实验台、抑制对比矩阵、时间轴、病例推理台）和详情微交互。
+> - **不分模式、不让用户选技术路线**：全程只有**唯一一条标准流水线**（第 0 步 → 第 13 步），所有网页一律基于 `基础模板-复习页-v3.html`（由 `./template-kit/` 组装，内置 Soft UI 三栏骨架、掌握度三档竖线、筛选轨滑块、六类题型、错题本、速览增强与 `window.RV_KIT` 组件插槽）。
+> - **用户极简体验**：用户只需要做三件事——① 拖放资料文件夹 → ② 在第 3 步参与一次头脑风暴（聊想要的学科组件和风格偏好） → ③ 等待成品交付。**严禁**让用户操心路线、脚本、模板技术选型。
+> - **创意的严格边界**：创意不是自由跳流程、不是另起炉灶重造页面，而是 **Agent 通读完真实资料后，自主判断是否需要通过 `window.RV_KIT` 多加 1～3 个学科专属互动组件**（如曲线实验台、对比矩阵、流程推演、时间轴、病例鉴别台）；且新增组件**必须 100% 挂载并复用 `./template-kit/styles/06-creative-slots.css` 与 `:root` 主题变量**，确保与原页面观感完全统一。
 
 ## 触发条件
 
-用户说「生成复习页」「/subject-review-generator」「把资料做成复习网页」或提供了资料文件夹路径/学科名时启动。优先从用户消息提取资料路径、学科名与偏好；缺什么补问什么，不机械向用户复述技能手册。
+用户说「生成复习页」「/subject-review-generator」「把资料做成复习网页」或**提供了资料文件夹路径/学科名**时启动本编排流程。**优先从用户消息提取已提供的参数**——资料路径（`C:\...`/`D:\...` 盘符路径或文件夹路径）、学科名；**用户已给的直接采用，只缺什么补问什么**。
 
-## 输入与输出
+## 输入
 
-- **输入**：资料文件夹路径（PDF / Word / PPT / Markdown / 纯文本 任一或混合）+ 学科名（可从文件夹或文档推断）
-- **输出**（默认落在资料文件夹内的 `<学科名>/` 子目录）：
-  - `index.html`：单文件复习网页（双击即开，零外部 CDN / 字体请求；公式内联 KaTeX MathML，化学结构式内联 SVG）
-  - `answer-audit.md`：题目答案双源审查报告
-  - `polish-report.md`：优化与验收摘要（记录关键改进、创意亮点与修复项）
-  - `theme.css`（可选，路线 A 或路线 B 模板魔改使用独立主题文件时保留）
+- 资料文件夹路径（必填）：含 PDF / Word / PPT / Markdown / 纯文本 任一或混合
+- 学科名（必填，优先从用户消息或文件夹/文档名推断）
 
-## 工作目录契约（资料文件夹 `xxx/` 内部）
+## 输出
 
-中间产物与最终交付统一收口在 `xxx/` 内，避免在工作目录外或 `xxx/` 根目录散落文件：
+- 最终文件生成在**资料文件夹的 `<学科名>/` 子目录**：
+  - `index.html`（单文件复习网页，双击即开，零外部 CDN/字体）
+  - `answer-audit.md`（答案双源审查报告）
+  - `polish-report.md`（`rv-polisher` 优化报告，必做步骤产出）
+  - `theme.css`（`rv-builder` 产出的主题变量覆盖文件）
+- 页面内公式与化学结构式均为**构建期内联**（KaTeX MathML + 矢量 SVG），无外部资源请求
+
+## 工作目录契约（资料文件夹 `xxx/` 内部结构）
+
+用户拖入的资料文件夹 `xxx/` 即工作根目录，skill 自动在其中创建目录，**所有 skill 严格遵循**：
 
 ```text
 xxx/
 ├── data/
-│   ├── raw/          # 清洗后文本 (*_clean.txt)
-│   ├── processed/    # 结构化数据 data.json（categories + questions + formulas + config）
-│   ├── sample/       # 模板副本（走路线 A 或基于 v3 魔改时存放，绝不直接改源 samples/）
-│   └── temporary/    # 解析报告、分批中间 JSON、校验报告、一次性临时脚本
-└── <学科名>/         # 最终交付产物（index.html、answer-audit.md、polish-report.md 等）
+│   ├── raw/                # 原始数据：清洗后的资料文本 (*_clean.txt)
+│   ├── processed/          # 处理后数据：data.json（categories + questions + formulas + config）
+│   ├── sample/             # 模板副本：第 1 步从 ./samples/ 预置的 v3 模板副本，patch/填充都在副本上做
+│   └── temporary/          # 临时文件：解析报告、分批 JSON、校验报告、扩展组件 creative/*.js|*.css
+├── script/                 # 预留，勿写入：本家族脚本一律留在各 skill 自带 scripts/ 目录靠 __dirname 定位
+└── <学科名>/               # 最终输出目录
+    ├── index.html          # 最终单文件复习网页
+    ├── theme.css           # 主题覆盖 CSS
+    ├── answer-audit.md     # 答案双源审查报告
+    └── polish-report.md    # 最终优化报告
 ```
 
-> 本家族脚本一律保留在各 skill 自带 `scripts/` 目录中通过 `__dirname` 定位资源，不要复制到工作目录。
+> **产物兜底铁律（运行全程）**：本 skill 家族产生的任何中间文件、报告、扩展组件脚本、最终网页都必须落在 `xxx/` 对应子目录内，禁止散落到 `xxx/` 根目录或工作目录外；源 `./samples/` 永不修改。
 
 ## 路径解析约定
 
 | 写法 | 含义 | 示例 |
-|---|---|---|
-| `./xxx` | 当前 skill 目录自带资源 | `./scripts/fill-template.js`、`./docs/GUARDRAILS.md`、`./samples/` |
-| `<同级skill:名称>/xxx` | 同目录兄弟 skill 资源 | `<同级skill:rv-data-builder>/scripts/renumber-chapters.js` |
-| `<review-page-skill>/xxx` | 家族根（向上查找 `review-page-skill` 目录） | `docs/GUARDRAILS.md`、`samples/` |
-| `xxx/data/sample/` | 当前学科模板副本 | `xxx/data/sample/基础模板-复习页-v3.html` |
+|------|------|------|
+| `./xxx` | 当前 skill 目录自带资源 | `./scripts/fill-template.js`、`./docs/GUARDRAILS.md`、`./template-kit/` |
+| `<同级skill:名称>/xxx` | 与当前 skill 同目录的兄弟 skill | `<同级skill:rv-data-builder>/scripts/renumber-chapters.js` |
+| `<review-page-skill>/xxx` | 家族根（向上逐级查找 `review-page-skill`） | `docs/GUARDRAILS.md`、`samples/` |
+| `xxx/data/sample/` | 当前学科工作目录内的模板副本 | `xxx/data/sample/基础模板-复习页-v3.html` |
 
 ---
 
-## 一、四条不可妥协的核心底线（所有路线通用）
+## 工作流程（唯一单线，严格按序，每步必做 + 验收）
 
-无论你直接套兜底模板，还是从头打造一个独一无二的学科学习应用，以下 4 条底线不可放松：
+> **铁律 1 · 触发即执行（防「贴说明不干活」）**：收到触发指令后**直接进入第 0 步**——**禁止向用户复述/展示本 skill 手册**；从用户消息提取资料路径与学科名，能提取到就直接开工建目录、预置模板、启动提取。
+>
+> **铁律 2 · 开场零提问（用户零负担）**：从触发到**第 3 步之前**，**禁止向用户提任何「风格偏好 / 配色 / 布局 / 选路线 / 要不要加组件」类问题**——唯一允许的提问是「学科名从文件夹/资料推断不到时补问一句」。所有偏好与组件创意**全部集中到第 3 步头脑风暴**，一次问清确认后直通交付，后续不再打断。
+>
+> **铁律 3 · 死流程防跳过**：上一步产物 = 下一步输入；**严禁以「资料薄」「创意发挥」为由跳过或合并必做步骤**；每步验收不过必须返工。
+>
+> **铁律 4 · 阶段自检（防带错交付）**：每个子 skill 流程末尾按其文末「阶段自检」逐项核验（脚本看退出码），**全 PASS 才进入下一步**；任一项 FAIL 立即返工。
 
-1. **单文件离线可用**：最终交付是自包含 `index.html`，断网双击即开，零外链 CDN/字体；公式构建期转 MathML、化学结构式内联 SVG。
-2. **资料完整、考点不删**：文档提取须过完整性检查（防 PDF/DOC 静默少提）；结构化是重组表达，**不删核心考点、不编造事实**。
-3. **事实与科学零幻觉**：
-   - 题目答案必须经过双源对比核验（资料原文必查，联网可用时追加检索）并产出 `answer-audit.md`；
-   - 化学结构式绝不凭记忆手写 SMILES，必须走 `build-formulas.py`（PubChem 定案 + ChEBI 复核 + RDKit 校验出图）。
-4. **交互零报错、可读可用**：零运行时 JS 异常、题型判分与错题本逻辑正确、对比度满足 WCAG AA（≥4.5:1）、移动端可用、无未替换占位符。
+### 第 0 步 · 读护栏（🔴必做）
+**命令**：完整读取 `./docs/GUARDRAILS.md`（全部护栏，无例外跳过）｜**依赖**：—
+**验收**：明确核心红线（三档分级 / 三段式结构化 / 增强标记格式 / 模板统一骨架 / 扩展组件 CSS 统一与挂载 / 化学式双源权威校验 / 卡片密度）｜**铁律**：不读护栏 = 重蹈历史错误。
 
-> 详细护栏见 `./docs/GUARDRAILS.md`——**第一部分（通用核心护栏）**所有路线必读；**第二部分（v3 模板避坑指南）**仅在复用 v3 模板时按需查阅。
+### 第 1 步 · 确定路径与学科名 + 初始化 + 预置 v3 模板副本（🔴必做）
+**命令**：提取资料路径与学科名（能推断就直接用，不问风格/组件）→ 创建 `xxx/data/{raw,processed,sample,temporary}` 与 `xxx/<学科名>/` → 复制 `cp ./samples/基础模板-复习页-v3.html xxx/data/sample/`｜**产物**：`xxx/data/sample/基础模板-复习页-v3.html`｜**依赖**：第 0 步
+**验收**：`xxx/data/sample/基础模板-复习页-v3.html` 存在且含 `RV-TEMPLATE`、`--elev-card`、`RV-KIT-STYLES` 与六键 `QUESTION_BANK`｜**铁律**：开场不打断；所有项目必须预置 v3 模板副本，禁止从零手搓 HTML。
 
----
+### 第 2 步 · rv-doc-extractor + rv-data-builder（提取清洗 → 建模，🔴必做）
+**命令**：
+1. **`rv-doc-extractor`**：`extract-any.py` 逐份提取（字符量低/异常补跑备选）→ `clean-text.js` 清洗为 `*_clean.txt`（成功后删未清洗原提取文件）→ 检残留页码/水印 = 0 → **`check-extraction.js` 退出码 0**。
+2. **`rv-data-builder`**：核对 `parse-report.md` 完整 → 通读全部 `*_clean.txt` 归类 → 概念卡提取（三档掌握度 + `formulas` 标记，chem 的 `smiles` 留空）→ 去重 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` → 卡数对照文本量自查。
+**产物**：`data/raw/*_clean.txt` + `data/temporary/parse-report.md` + `data/processed/data.json`｜**依赖**：第 1 步
+**验收**：`check-extraction.js` 与 `check-categories.js` 均退出码 0；卡数与文本量匹配，无静默漏提｜**铁律**：必须完整产出 `data.json` 后才能进入第 3 步头脑风暴。
 
-## 二、双轨构建路线（稳健兜底 + 创意自由）
+### 第 3 步 · 头脑风暴：组件评估 + 风格偏好（🔴必做，必须在 `data.json` 产出并通读后执行）
+**命令**：
+1. **先通读第 2 步产出的 `data.json` 与 `*_clean.txt`**（禁止未读资料凭空提议）；
+2. 运行 `node ./scripts/list-modules.js` 查看已有模块库；
+3. **Agent 自主审视学科内容并决定是否建议扩展组件**：
+   - 判断哪些章节/概念存在高频痛点（如函数/公式参数关系、多对象易混对照、分阶段演进、机制推演、病例/案例鉴别）；
+   - 若标准功能已足够，建议 **0 个额外组件**；若确有高价值教学增益，构思 **1～3 个基于 `window.RV_KIT` 插槽的学科扩展组件**（新互动 Tab 或详情联动小工具），每项说明「对应资料哪一章/哪些概念 + 解决什么痛点 + 做成什么交互」；
+   - **同时提出贴合学科气质的配色/风格建议**（浅色或暗色、主色调方向）。
+4. **一次性与用户头脑风暴确认**（通俗易懂，只聊「要加哪些实用小工具/组件」和「喜欢什么配色风格」，**严禁出现路线 A/B、脚本名、技术名词**）。用户确认或微调后，将结果写入 `data.json` 的 `config.modules`、`config.creativeComponents`、`config.theme`。
+**产物**：`data.json` 中写入已确认的 `config.modules`、`config.creativeComponents`、`config.theme`｜**依赖**：第 2 步 `data.json`
+**验收**：每项建议组件均引用具体章节/概念；用户已确认本次要加的组件清单（可为空）与配色风格；此后不再打断用户｜**铁律**：**第 3 步头脑风暴绝对不可跳过，也绝对不可提前到 `data.json` 之前执行！**
 
-完成数据底座并通读资料后，由 Agent 结合学科特质、资料体量与用户偏好在两条路线中选择：
+### 第 4 步 · rv-content-refiner（内容三段式结构化 + 增强标记 + 公式权威校验，🔴必做）
+**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为标准三段式（「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」，考点 100% 保真、关键术语加粗）→ 按内容特征追加 `【对比表】/【树】/【流程】/【速记】` 增强标记 → `check-enhance.js` 校验 → `--import` 写回 → 含公式/化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）+ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成结构化与权威校验｜**依赖**：第 3 步
+**验收**：N 卡 → N 份重构无遗漏；`check-enhance.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许凭记忆手写 SMILES。
 
-| 路线 | 定位 | 做法与自由度 | 适用场景 |
-|---|---|---|---|
-| **路线 A · 稳健兜底（Fallback）** | 高下限安全网 | 直接使用 `基础模板-复习页-v3.html` + `patch-enhance.js` + `fill-template.js`，配套 `render-compare.js` + `check-theme.js` 把关 | 超厚教材求稳、时间紧、用户指定经典三栏 Soft UI、或创意方案出现风险时随时回退 |
-| **路线 B · 原模板创意扩展（Creative Kit）** | 在原模板上做插件式创意扩展 | **不从头搭建网页，观感 100% 统一**：<br>① 直接查阅 `./template-kit/KIT-README.md` 与 `styles/01-tokens.css` / `06-creative-slots.css`；<br>② 保留全部知识卡、掌握度三档竖线、筛选轨、六类题型与错题本；<br>③ 编写学科专属创意插件（`xxx/data/temporary/creative/*.js|*.css`），用 `RV_KIT.registerTab()` 新增互动 Tab（如曲线图/对照台/流程演示）、用 `RV_KIT.registerDetailWidget()` 增强知识卡详情；<br>④ 一行 `node ./scripts/build-from-kit.js --data ... --theme ... --creative ... --out index.html` 打包成单文件 | **默认鼓励优先采用**：既保住全学科复习页观感统一，又能按学科痛点做出真正好用的互动实验与视觉亮点 |
+### 第 5 步 · rv-quiz-designer（出题，🔴必做）
+**命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题，每题配实质解析）→ 跑 `check-explanation.js` + `dedup-questions.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步
+**验收**：`isKey` 覆盖率 100%，`check-explanation.js` 退出码 0，无重复题｜**铁律**：解析禁止「答案：X」空转。
 
-> **兜底承诺**：路线 B 若在复杂交互中出现难以收敛的缺陷，随时可无损退回**路线 A**——因为两条路线共享同一份严格校验过的 `data.json`。
+### 第 6 步 · rv-answer-verifier（答案双源审查，🔴必做）
+**命令**：逐题对照资料原文（联网可用时追加检索）做双源核验 + 题干-答案匹配校验，错误当场修正 `data.json`｜**产物**：修正后的 `data.json` + `<学科名>/answer-audit.md`｜**依赖**：第 5 步
+**验收**：N 题 → N 条审查记录，每题标注证据来源，零错位｜**铁律**：全部题目零漏网。
 
----
+### 第 7 步 · rv-verifier 阶段①（数据校验，🔴必做）
+**命令**：运行全部数据校验脚本（`check-categories.js` / `check-explanation.js` / `check-enhance.js` / `check-formulas.js` / `check-formula-coverage.js`）并核查 `isKey` 覆盖率与章节引用｜**产物**：`data/temporary/check-report.md`｜**依赖**：第 6 步
+**验收**：全部检查项 PASS 才进入构建；任一项 FAIL 退回第 2/4/5 步返工｜**铁律**：FAIL 禁止放行。
 
-## 三、柔性工作流（四大阶段，按资料体量自适应）
+### 第 8 步 · rv-builder（主题定制 + 模板增强 + 可选扩展组件编写，🔴必做）
+**命令**：
+1. 直接采用第 3 步确认的 `config.theme`（不再重复问用户），编写 `xxx/<学科名>/theme.css`（保留 `--elev-*` / `--space-*` / `--cmp-*`，暗色主题按护栏逐选择器覆写浅色硬编码）。
+2. 运行增强补丁：
+   ```bash
+   node <同级skill:rv-builder>/scripts/patch-enhance.js xxx/data/sample/基础模板-复习页-v3.html --theme xxx/<学科名>/theme.css --modules "<config.modules>"
+   ```
+   确认全部补丁项 ✅（含自动同步 `--accent-rgb` / `--header-rgb`、对比表/树/流程/速记解析、`🎯速览` 入口、触控与无障碍补齐）。
+3. **如第 3 步确认了学科扩展组件**（`config.creativeComponents` 非空）：
+   - 先读 `./template-kit/KIT-README.md` 与 `./template-kit/styles/06-creative-slots.css`；
+   - 在 `xxx/data/temporary/creative/` 下编写 `.js` 插件（调用 `window.RV_KIT.registerTab()` / `window.RV_KIT.registerDetailWidget()`）；
+   - **样式统一硬约束**：DOM 结构直接复用 `06-creative-slots.css` 预置类（`.rv-lab-grid` / `.rv-lab-card` / `.rv-slider-row` / `.rv-chip-group` / `.rv-kpi-row` / `.rv-svg-stage` / `.rv-table-wrap` / `.rv-table` / `.rv-link-btn` / `.rv-detail-widget`）；若确需额外 `.css`，100% 使用 `01-tokens.css` 的 CSS 变量，**禁止硬编码脱离主题的色值、禁止手写丑陋原生控件或破坏侧栏/卡片对齐**。
+**产物**：`<学科名>/theme.css` + 增强后的 `xxx/data/sample/基础模板-复习页-v3.html` + （如有）`xxx/data/temporary/creative/*`｜**依赖**：第 1 步副本 + 第 3 步确认 + 第 7 步 PASS
+**验收**：`patch-enhance.js` 关键项全 ✅；若写了扩展组件，代码严格走 `RV_KIT` 与统一 CSS 类｜**铁律**：禁止手搓整页 HTML、禁止跳过 `patch-enhance.js`、禁止破坏 v3 骨架与视觉统一。
 
-> **轻量自适应原则**：
-> - **厚教材 / 多文档**：按章节分批执行，善用脚本与子代理防截断。
-> - **薄资料 / 讲义 / 轻量复习单**：允许在同一上下文内顺滑合并相邻步骤（例如提取清洗与建模连贯完成），不搞形式主义重复交接，但**提取校验、公式权威校验与答案双源核对不可省**。
-> - **先做底座、读懂资料再聊创意**：路径和学科名就绪后直接启动阶段 1，读完真实资料后再向用户对齐创意方向（若用户明确说“你自由发挥/直接做好”，Agent 自主选最优方案直通交付）。
+### 第 9 步 · 生成单文件网页（🔴必做）
+**命令**：统一运行 `fill-template.js`（有扩展组件时追加 `--creative xxx/data/temporary/creative`）：
+```bash
+node ./scripts/fill-template.js \
+  xxx/data/sample/基础模板-复习页-v3.html \
+  xxx/data/processed/data.json \
+  xxx/<学科名>/index.html \
+  [--creative xxx/data/temporary/creative]
+```
+**产物**：`<学科名>/index.html`｜**依赖**：第 7 步 + 第 8 步
+**验收**：填充报告显示 `[v3 Soft UI]`、「未解析占位符: 无」；有扩展组件时确认显示「统一样式已挂载」；页面无 `{{`、`[[math:`、`[[chem:` 残留，公式已转 MathML、化学式已内联 SVG｜**铁律**：`fill-template.js` 为唯一标准出页入口（`build-from-kit.js` 仅用于上游维护重建 `samples/基础模板-复习页-v3.html`）。
 
-### 阶段 1 · 资料提取与数据底座（硬底座）
+### 第 10 步 · rv-verifier 阶段②（全量页面与 CSS 统一验收，🔴必做）
+**命令**：全部四道脚本**无条件全跑**：
+1. `node <同级skill:rv-verifier>/scripts/test-boot.js xxx/<学科名>/index.html`（启动 + DOM 交互 + 全部 `RV_KIT` 扩展 Tab 切换冒烟）
+2. `node <同级skill:rv-verifier>/scripts/check-quiz-logic.js xxx/<学科名>/index.html`（六类题型判分 + 错题本 + 占位符 + **扩展组件 CSS 挂载与统一校验**）
+3. `node <同级skill:rv-verifier>/scripts/render-compare.js xxx/<学科名>/index.html ./samples/基础模板-复习页-v3.html`（v3 骨架与关键样式完整性对比）
+4. `node <同级skill:rv-verifier>/scripts/check-theme.js xxx/<学科名>/index.html`（主题变量覆盖、浅色硬编码与直角光圈审计）
+**产物**：`data/temporary/verify-report.md`｜**依赖**：第 9 步
+**验收**：上述全部脚本退出码 0、全项 PASS；扩展组件若存在，确认样式已挂载、侧栏/卡片/表格/滑块视觉统一、无对比度缺陷｜**铁律**：**禁止任何跳过或豁免**；FAIL 立即退回第 8 步或交第 11 步修复后复验。
 
-1. **快速过通用护栏**：读 `./docs/GUARDRAILS.md` 第一部分；若走路线 A 再看第二部分。
-2. **初始化工作目录**：创建 `xxx/data/{raw,processed,sample,temporary}` 与 `xxx/<学科名>/`。需参考或魔改模板时，复制 `cp ./samples/基础模板-复习页-v3.html xxx/data/sample/`（**绝不修改源 `samples/`**）。
-3. **提取与清洗（`rv-doc-extractor`）**：`extract-any.py` 提取 → `clean-text.js` 清洗为 `*_clean.txt` → 跑 `check-extraction.js` 防静默少提（PDF/DOC 异常补跑备选）。
-4. **知识与习题建模（`rv-data-builder`）**：通读全部 `*_clean.txt`，建立 `categories[]`、`questions[]` 与 `formulas`（math/chem 语义标记，chem 的 `smiles` 留空）；用 `renumber-chapters.js`、`check-categories.js`、`check-formulas.js` 校验。
+### 第 11 步 · rv-polisher（最终打磨与回归，🔴必做）
+**命令**：站在真实学习者视角彻查视觉观感、组件对齐、表格排版、微交互与边界 bug（可调 `recheck` / `de-slop` / `emil-design-eng`）→ 修复（必须走 CSS 变量，不破坏骨架）→ 重跑第 10 步全部验收脚本全 PASS｜**产物**：优化后的 `index.html` + `<学科名>/polish-report.md`｜**依赖**：第 10 步
+**验收**：`polish-report.md` 完整且回归全 PASS｜**铁律**：打磨非推倒重来，不改三栏 Soft UI 骨架。
 
-### 阶段 2 · 学科洞察与创意构思（赋予灵魂）
+### 第 12 步 · rv-bundle-export（⚪可选）
+**命令**：多学科合集导航或错题本/知识点打印导出；交付末尾提醒后续资料更新可走 `rv-updater`｜**依赖**：第 11 步
 
-5. **学科学习体验设计**（必须基于已通读的真实资料，引用具体章节/概念）：
-   - 诊断这门学科的**核心痛点与记忆结构**：是易混对比？公式推演？空间/解剖结构？时间因果？流程状态？还是实战案例？
-   - 参考 `node ./scripts/list-modules.js` 查看已有模块库，同时构思 **1~2 个贴合本学科的创意交互或视觉亮点**（例如：互动公式参数滑块、病例/实验对照工作台、可缩放时间轴、机制分步演示、盲测速记翻牌等）。
-   - **确认路线与风格**：若尚未授权自动执行，向用户一次性简明呈现「推荐路线（A 兜底 / B 创意）+ 视觉气质 + 特色交互构想」确认后即写入 `config` 并继续。
-
-### 阶段 3 · 内容深化、题库与科学核验（硬品质）
-
-6. **内容结构化与公式出图（`rv-content-refiner`）**：
-   - 逐卡重组表达，**考点 100% 保真**。路线 A 按 v3 三段式与 4 种增强标记格式输出；路线 B 可按学科特点自由采用更具教学感染力的结构化排版（并允许扩展概念卡专属字段）。
-   - 含化学结构式时，必跑 `build-formulas.py <data.json> --write` 完成 PubChem 定案 + ChEBI 复核 + RDKit 出矢量 SVG，并跑 `check-formula-coverage.js`。
-7. **出题与双源审题（`rv-quiz-designer` + `rv-answer-verifier`）**：
-   - 确保 `isKey: true` 必背考点全覆盖，题型依学科特点灵活搭配，每题配实质解析（`check-explanation.js` + `dedup-questions.js`）。
-   - 逐题完成双源核验（资料原文必查，联网可用时追加检索）并输出 `<学科名>/answer-audit.md`。
-8. **数据校验（`rv-verifier` 阶段①）**：校验 `data.json` 结构、引用完整性、题库规范与必背覆盖。
-
-### 阶段 4 · 网页构建、分层验收与打磨
-
-9. **构建网页（`rv-builder` + `build-from-kit.js`）**：
-   - **路线 A（稳健兜底）**：`rv-builder` 生成主题 `theme.css` → 运行 `node ./scripts/build-from-kit.js --data xxx/data/processed/data.json --theme xxx/<学科名>/theme.css --out xxx/<学科名>/index.html`（或用 `patch-enhance.js` + `fill-template.js`）直接输出单文件网页。
-   - **路线 B（原模板创意扩展）**：
-     - 先读 `./template-kit/KIT-README.md` 与 `./template-kit/styles/01-tokens.css`、`06-creative-slots.css`，**直接复用原模板全部 CSS Token、知识卡与掌握度体系**；
-     - 在 `xxx/data/temporary/creative/` 下编写学科专属创意插件（如 `01-curve-lab.js` 用 `RV_KIT.registerTab()` 注册互动曲线 Tab、`RV_KIT.registerDetailWidget()` 在知识卡详情下加联动小工具）；
-     - 运行 `node ./scripts/build-from-kit.js --data xxx/data/processed/data.json --theme xxx/<学科名>/theme.css --creative xxx/data/temporary/creative --out xxx/<学科名>/index.html` 一步编译并展开全部 MathML 与化学 SVG。
-   - 若诞生了可跨学科复用的通用好组件，可经 `rv-module-developer` 沉淀入库；若为学科专属创意插件，随本次构建内联进页面即可。
-10. **分层验收（`rv-verifier` 阶段②）**：
-    - **所有路线必过（通用核心验收）**：零运行时报错、全部章节与概念无遗漏且无 `{{`/`[[` 占位残留、公式与化学结构式正确渲染、题库各题型判分与错题本正常、WCAG 对比度达标、移动端可用、`answer-audit.md` 完整。
-    - **仅路线 A 追加**：`render-compare.js` + `check-theme.js`（v3 模板一致性与浅色硬编码审计）。
-11. **体验打磨（`rv-polisher`）**：站在真实学习者视角审视视觉质感、信息层级、微交互与边界 bug（可调 `recheck` / `de-slop` / `emil-design-eng`），修后回归核心验收，产出 `<学科名>/polish-report.md`。
-12. **可选拓展**：多学科合集/打印导出走 `rv-bundle-export`；后续资料变更或二次改版走 `rv-updater`。
-
-### 阶段 5 · 成长复盘（🔴必做，双维沉淀不注水）
-
-本家族是**持续进化的成长型 skill**，每轮交付末尾花 30 秒做一次双维复盘：
-
-1. **新坑固化（防重犯）**：本次若踩到跨学科通用新坑，按原永久编号顺延追加至 `./docs/GUARDRAILS.md`（通用坑入第一部分、v3 模板坑入第二部分，从 `#54` 顺延永不断号），详细来龙去脉记入 `./docs/EVOLUTION.md`；能写进校验脚本的优先固化进脚本。
-2. **好创意沉淀（可复用）**：本次在路线 B 若诞生了体验极佳的通用交互或视觉范式——可复用 JS 组件通过 `rv-module-developer` 审查登记入 `modules/manifest.json`；可复用设计/教学范式顺延追加至 `GUARDRAILS.md` 第三部分（`P4`, `P5`…）。
-3. **诚实不注水**：若本轮平稳顺畅、确实无新通用坑或新范式，直接在交付汇报里简记一句「成长复盘：本轮无新增通用护栏/范式」，不强行凑字数。
+### 第 13 步 · 演进记录（🔴必做，成长闭环）
+**命令**：回顾本轮踩到的通用问题或新组件范式，分层固化到脚本自检 / `./docs/GUARDRAILS.md`（从现有最大编号顺延，永不改写旧编号） / `./docs/EVOLUTION.md`；如本轮无新增通用问题，诚实记一句无新增，不注水｜**依赖**：全程
 
 ---
 
 ## 数据契约速览
 
-- **核心字段**：`{ subject, categories: [{ id, name, icon, subcategories: [{ id, name }], concepts: [{ id, title, subcategory, mastery("掌握"|"熟悉"|"了解"), summary, content, tags, isKey, formulas? }] }], questions: [{ id, chapter, type("single"|"multi"|"tf"|"fill"|"terminology"|"essay"), stem, options, answer, explanation }], config }`
-- **公式占位符**：正文、选项、答案、解析中的 `[[math:id]]` / `[[chem:id]]` 在构建期统一展开为 KaTeX MathML 与内联 SVG，成品 `index.html` 不得残留源码或占位符。
-- **创意扩展字段（路线 B 允许）**：在不破坏上述核心字段的前提下，可在 `concept`、`category`、`question` 或 `config` 上按需增加学科专属字段（如 `timelineYear`、`caseStudy`、`derivationSteps`、`codeExample`、`interactiveParams` 等），供定制界面渲染。
+- **核心字段**：`{ subject, categories: [{ id, name, icon, subcategories: [{ id, name }], concepts: [{ id, title, subcategory, mastery("掌握"|"熟悉"|"了解"), summary, content, tags, isKey, formulas? }] }], questions: [{ id, chapter, type("single"|"multi"|"tf"|"fill"|"terminology"|"essay"), stem, options, answer, explanation }], config: { modules, creativeComponents, theme } }`
+- **公式占位符**：`[[math:id]]` / `[[chem:id]]` 在第 9 步由 `fill-template.js` 统一展开为内联 KaTeX MathML 与矢量 SVG。
+- **扩展组件接口**：`window.RV_KIT.registerTab(...)`、`window.RV_KIT.registerDetailWidget(...)`、`window.RV_KIT.registerHeaderAction(...)`，详见 `./template-kit/KIT-README.md`。
 
-## 协作技能
+## 阶段自检（交付前最终闸门）
 
-- **数据与核验底座**：`rv-doc-extractor`、`rv-data-builder`、`rv-content-refiner`、`rv-quiz-designer`、`rv-answer-verifier`、`rv-verifier`
-- **构建、创意与打磨**：`rv-builder`、`rv-polisher`、`rv-module-developer`、`ui-ux-pro-max`、`emil-design-eng`、`de-slop`、`web-animations`、`recheck`
-- **维护与导出**：`rv-updater`、`rv-bundle-export`
+- [ ] 第 0–11 步 + 第 13 步全部按序完成，无跳过
+- [ ] 第 3 步头脑风暴在 `data.json` 产出并通读后执行，且仅此一轮打扰用户
+- [ ] `test-boot.js`、`check-quiz-logic.js`、`render-compare.js`、`check-theme.js` 全部退出码 0
+- [ ] 如含扩展组件：已确认 `RV-KIT-STYLES` 样式块挂载且组件外观与原模板完全统一
+- [ ] `<学科名>/index.html`、`theme.css`、`answer-audit.md`、`polish-report.md` 齐全且无占位残留
+
+## 协作子技能
+
+- 必调：`rv-doc-extractor`、`rv-data-builder`、`rv-content-refiner`、`rv-quiz-designer`、`rv-answer-verifier`、`rv-builder`、`rv-verifier`、`rv-polisher`
+- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`、`rv-updater`、`ui-ux-pro-max`、`emil-design-eng`、`de-slop`、`recheck`

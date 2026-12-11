@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* fill-template.js — 模板填充器：识别 RV-TEMPLATE 单文件基础模板，注入 data.json 数据，输出成品网页
- * 用法: node fill-template.js <模板.html> <data.json> <输出.html>
+/* fill-template.js — 模板填充器：识别 RV-TEMPLATE 单文件基础模板，注入 data.json 与可选扩展组件，输出成品网页
+ * 用法: node fill-template.js <模板.html> <data.json> <输出.html> [--creative <目录或文件> ...]
  *
  * 数据映射（data.json → 模板数据结构）：
  *   categories[] → KNOWLEDGE_CATEGORIES[]（结构已兼容，保留扩展字段）
@@ -19,12 +19,50 @@ const path = require('path')
 const { expandData } = require('./lib/formula-renderer')
 
 if (process.argv.length < 5) {
-  console.error('用法: node fill-template.js <模板.html> <data.json> <输出.html>')
+  console.error('用法: node fill-template.js <模板.html> <data.json> <输出.html> [--creative <目录或文件> ...]')
   process.exit(1)
 }
 const tplPath = process.argv[2]
 const dataPath = process.argv[3]
 const outPath = process.argv[4]
+const creativeInputs = []
+for (let i = 5; i < process.argv.length; i++) {
+  if (process.argv[i] === '--creative' && process.argv[i + 1]) {
+    creativeInputs.push(process.argv[++i])
+  }
+}
+
+function collectCreatives(inputs) {
+  const cssList = []
+  const jsList = []
+  const seen = new Set()
+  function addFile(fp) {
+    const abs = path.resolve(fp)
+    if (seen.has(abs) || !fs.existsSync(abs)) return
+    seen.add(abs)
+    const ext = path.extname(abs).toLowerCase()
+    const rel = path.basename(abs)
+    if (ext === '.css') cssList.push('/* creative: ' + rel + ' */\n' + fs.readFileSync(abs, 'utf8'))
+    else if (ext === '.js') jsList.push('// creative: ' + rel + '\n' + fs.readFileSync(abs, 'utf8'))
+  }
+  for (const raw of inputs) {
+    const abs = path.resolve(raw)
+    if (!fs.existsSync(abs)) {
+      console.warn('警告: 扩展组件路径不存在，已跳过 — ' + raw)
+      continue
+    }
+    const st = fs.statSync(abs)
+    if (st.isDirectory()) {
+      for (const f of fs.readdirSync(abs).sort()) {
+        const full = path.join(abs, f)
+        if (fs.statSync(full).isFile()) addFile(full)
+      }
+    } else {
+      addFile(abs)
+    }
+  }
+  return { css: cssList.join('\n\n'), js: jsList.join('\n\n'), cssCount: cssList.length, jsCount: jsList.length }
+}
 
 if (!fs.existsSync(tplPath) || !fs.existsSync(dataPath)) {
   console.error('找不到模板或数据: ' + tplPath + ' / ' + dataPath + '（相对路径基于当前工作目录）')
@@ -34,7 +72,7 @@ let tpl
 let rawData
 try {
   tpl = fs.readFileSync(tplPath, 'utf8')
-  rawData = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+  rawData = JSON.parse(fs.readFileSync(dataPath, 'utf8').replace(/^\uFEFF/, ''))
 } catch (e) {
   console.error('读取/解析失败（data.json 请保存为 UTF-8 编码的 JSON）: ' + e.message)
   process.exit(1)
@@ -182,6 +220,34 @@ if (dataHits < 2) {
   process.exit(1)
 }
 
+/* ---- 挂载可选扩展组件（并双保险校验 RV-KIT 统一样式已挂载） ---- */
+const creative = collectCreatives(creativeInputs)
+const hasCreative = creative.jsCount > 0 || creative.cssCount > 0
+if (hasCreative && !tpl.includes('RV-KIT-STYLES')) {
+  const slotCssPath = path.join(__dirname, '..', 'template-kit', 'styles', '06-creative-slots.css')
+  if (fs.existsSync(slotCssPath)) {
+    const slotCss = fs.readFileSync(slotCssPath, 'utf8')
+    const stIdx = tpl.lastIndexOf('</style>')
+    if (stIdx >= 0) {
+      tpl = tpl.slice(0, stIdx) + '\n' + slotCss + '\n' + tpl.slice(stIdx)
+      console.log('ℹ️ 已自动补挂载 template-kit 统一扩展组件样式（06-creative-slots.css）')
+    }
+  }
+}
+if (tpl.includes('/*__CREATIVE_CSS__*/')) {
+  tpl = tpl.replace('/*__CREATIVE_CSS__*/', () => creative.css ? ('/* ── Creative Styles ── */\n' + creative.css) : '')
+} else if (creative.css) {
+  const stIdx = tpl.lastIndexOf('</style>')
+  if (stIdx >= 0) tpl = tpl.slice(0, stIdx) + '\n/* ── Creative Styles ── */\n' + creative.css + '\n' + tpl.slice(stIdx)
+}
+if (tpl.includes('/*__CREATIVE_JS__*/')) {
+  tpl = tpl.replace('/*__CREATIVE_JS__*/', () => creative.js ? ('// ── Creative Plugins ──\n' + creative.js) : '')
+} else if (creative.js) {
+  const bootMark = "document.addEventListener('DOMContentLoaded', init);"
+  const bIdx = tpl.lastIndexOf(bootMark)
+  if (bIdx >= 0) tpl = tpl.slice(0, bIdx) + '// ── Creative Plugins ──\n' + creative.js + '\n' + tpl.slice(bIdx)
+}
+
 fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true })
 fs.writeFileSync(outPath, tpl, 'utf8')
 
@@ -195,6 +261,7 @@ const report = [
   '数据: ' + dataPath,
   '输出: ' + outPath,
   '知识点分类: ' + categories.length + ' 章',
+  '扩展组件: JS ' + creative.jsCount + ' 个 | CSS ' + creative.cssCount + ' 个' + (hasCreative ? '（统一样式已挂载）' : ''),
   'choice: ' + toChoice.length + ' | multi: ' + toMulti.length + ' | truefalse: ' + toTruefalse.length + ' | fill: ' + toFill.length + ' | terminology: ' + toTerminology.length + ' | essay: ' + toEssay.length,
   skipped.length ? '跳过题(非模板六类): ' + skipped.join(', ') : '无跳过题',
   'localStorage 键: ' + slug + '_favorites / ' + slug + '_wrongbook' + (isV3 ? ' / ' + slug + '_progress' : ''),

@@ -68,7 +68,7 @@
 }
 .mastery-tag.mastery-lejie::before{
   width:3px;
-  background-image:linear-gradient(180deg,rgba(37,99,235,1) 0%,rgba(37,99,235,0.36) 55%,rgba(37,99,235,0) 100%);
+  background-image:linear-gradient(180deg,var(--color-understand) 0%,color-mix(in srgb,var(--color-understand) 36%,transparent) 55%,transparent 100%);
   background-size:3px 100%;
   background-position:0 0;
 }
@@ -130,12 +130,12 @@
 }
 /* Selected — border + top bar only (no fill / no title recolor) */
 .concept-card.is-selected{
-  border-color:rgba(37,99,235,0.42);
-  box-shadow:var(--elev-card),0 0 0 1px rgba(37,99,235,0.14);
+  border-color:rgba(var(--accent-rgb),0.42);
+  box-shadow:var(--elev-card),0 0 0 1px rgba(var(--accent-rgb),0.14);
 }
 .concept-card.is-selected:hover{
-  border-color:rgba(37,99,235,0.52);
-  box-shadow:var(--elev-card-hover),0 0 0 1px rgba(37,99,235,0.18);
+  border-color:rgba(var(--accent-rgb),0.52);
+  box-shadow:var(--elev-card-hover),0 0 0 1px rgba(var(--accent-rgb),0.18);
 }
 .concept-card.is-master.is-selected{
   border-color:rgba(185,28,28,0.42);
@@ -154,16 +154,16 @@
   box-shadow:var(--elev-card-hover),0 0 0 1.5px rgba(180,83,9,0.28);
 }
 .concept-card.is-understand.is-selected{
-  border-color:rgba(37,99,235,0.42);
-  box-shadow:var(--elev-card),0 0 0 1.5px rgba(37,99,235,0.20);
+  border-color:rgba(var(--accent-rgb),0.42);
+  box-shadow:var(--elev-card),0 0 0 1.5px rgba(var(--accent-rgb),0.20);
 }
 .concept-card.is-understand.is-selected:hover{
-  border-color:rgba(37,99,235,0.52);
-  box-shadow:var(--elev-card-hover),0 0 0 1.5px rgba(37,99,235,0.26);
+  border-color:rgba(var(--accent-rgb),0.52);
+  box-shadow:var(--elev-card-hover),0 0 0 1.5px rgba(var(--accent-rgb),0.26);
 }
 .concept-card.is-selected::before{
   height:3px;opacity:1;border-radius:var(--radius-md) var(--radius-md) 0 0;
-  background:linear-gradient(90deg,rgba(37,99,235,0.2),var(--color-accent) 50%,rgba(37,99,235,0.2));
+  background:linear-gradient(90deg,rgba(var(--accent-rgb),0.2),var(--color-accent) 50%,rgba(var(--accent-rgb),0.2));
   transform-origin:center top;
   animation:select-bar-in 340ms var(--ease-out) both;
 }
@@ -174,7 +174,7 @@
   background:linear-gradient(90deg,rgba(180,83,9,0.2),rgba(180,83,9,0.9) 50%,rgba(180,83,9,0.2));
 }
 .concept-card.is-understand.is-selected::before{
-  background:linear-gradient(90deg,rgba(37,99,235,0.2),rgba(37,99,235,0.85) 50%,rgba(37,99,235,0.2));
+  background:linear-gradient(90deg,rgba(var(--accent-rgb),0.2),rgba(var(--accent-rgb),0.85) 50%,rgba(var(--accent-rgb),0.2));
 }
 @keyframes select-bar-in{
   from{transform:scaleX(0.2);opacity:0}
@@ -225,7 +225,7 @@
 }
 .concept-card .badge-understand{
   width:4px;
-  background-image:linear-gradient(180deg,rgba(37,99,235,1) 0%,rgba(37,99,235,0.38) 48%,rgba(37,99,235,0) 100%);
+  background-image:linear-gradient(180deg,var(--color-understand) 0%,color-mix(in srgb,var(--color-understand) 38%,transparent) 48%,transparent 100%);
   background-size:4px 100%;
   background-position:0 0;
 }
@@ -252,10 +252,10 @@
 }
 .app-detail-content .badge-familiar::before{background:var(--color-familiar);box-shadow:0 0 0 2px rgba(180,83,9,0.12)}
 .app-detail-content .badge-understand{
-  background:linear-gradient(180deg,#eff6ff 0%,var(--color-understand-bg) 100%);
-  color:var(--color-understand);border-color:rgba(37,99,235,0.18);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--color-understand) 10%,var(--bg-card)) 0%,var(--color-understand-bg) 100%);
+  color:var(--color-understand);border-color:rgba(var(--accent-rgb),0.18);
 }
-.app-detail-content .badge-understand::before{background:var(--color-understand);box-shadow:0 0 0 2px rgba(37,99,235,0.12)}
+.app-detail-content .badge-understand::before{background:var(--color-understand);box-shadow:0 0 0 2px rgba(var(--accent-rgb),0.12)}
 .concept-card-summary{
   position:relative;
   font-size:.78rem;color:var(--text-light);line-height:1.5;margin:0 0 var(--space-2);
@@ -263,15 +263,15 @@
   overflow:hidden;
   display:block;word-break:break-word;
 }
-/* Fade only the last few glyphs on the last line — not the whole bottom row */
+/* Fade only the last few glyphs on the last line — transparent start avoids dark-theme white haze */
 .concept-card-summary::after{
   content:'';position:absolute;right:0;bottom:0;
   width:2.75em;height:1.5em;
-  background:linear-gradient(90deg,rgba(255,255,255,0),var(--bg-card) 72%);
+  background:linear-gradient(90deg,transparent,var(--bg-card) 72%);
   pointer-events:none;
 }
 .concept-card:hover .concept-card-summary::after{
-  background:linear-gradient(90deg,rgba(255,255,255,0),var(--bg-card-hover) 72%);
+  background:linear-gradient(90deg,transparent,var(--bg-card-hover) 72%);
 }
 
 

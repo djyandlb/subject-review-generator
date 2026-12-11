@@ -1,15 +1,15 @@
 # 护栏与成长清单（GUARDRAILS）
 
-> **本文件是持续成长的活文档**，按适用范围分层，兼顾「严守底线」与「不绑架创造力」：
-> - **第一部分 · 通用核心护栏（路线 A / B 全部必守）**：数据完整、科学零幻觉、判分准确与工程底线。
-> - **第二部分 · v3 兜底模板专项避坑（仅路线 A 或路线 B 复用 v3 模板/patch 时按需查阅）**：路线 B 从零定制界面不受其布局/类名约束。
-> - **第三部分 · 创意范式沉淀区（持续成长）**：记录路线 B 实践中诞生、值得跨学科复用的好交互与好结构。
+> **本文件是持续成长的活文档，全程唯一单线、全部必守（无分模式豁免）**：
+> - **第一部分 · 核心数据、科学与工程护栏**：数据完整、科学零幻觉、判分准确与工程底线。
+> - **第二部分 · v3 统一模板与扩展组件专项护栏**：三栏 Soft UI 骨架、主题变量闭环、增强标记与扩展组件 CSS 挂载/视觉统一红线。
+> - **第三部分 · 学科扩展组件设计范式（持续成长）**：记录实践中验证过、适合在原模板上通过 `RV_KIT` 挂载的高价值互动组件范式。
 >
-> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#54`** 起顺延追加至对应分区；新沉淀可复用好创意从 **`P4`** 起顺延追加至第三部分。
+> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#56`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
 
 ---
 
-## 第一部分 · 通用核心护栏（所有路线必守）
+## 第一部分 · 核心数据、科学与工程护栏（全流程必守）
 
 - **`#1`** **总体模板 `samples/` 永不改且必须是空壳**——默认骨架 **`基础模板-复习页-v3.html`（v3 Soft UI）**：`KNOWLEDGE_CATEGORIES=[]`、`QUESTION_BANK` 六键皆 `[]`、无学科正文、无 `btnEnhance`（速览由 patch-enhance 注入）。侧栏须 `minmax(0,1fr)` + `.app-sidebar{overflow-y:auto}`。增强只在学科副本做。契约见 `samples/TEMPLATE-v3.md`
 
@@ -91,9 +91,9 @@
 
 ---
 
-## 第二部分 · v3 兜底模板专项避坑（仅路线 A / 复用 v3 模板时按需查阅）
+## 第二部分 · v3 统一模板与扩展组件专项护栏（全部必守）
 
-> 走路线 B 自由定制页面架构时，以下条目仅作设计参考，不构成强制约束。
+> 所有复习页均基于 `基础模板-复习页-v3.html`，以下条目全部必守；新增学科扩展组件须通过 `window.RV_KIT` 插槽挂载并遵守本节全部视觉统一护栏。
 
 - **`#7`** **增强标记【对比表】【树】【流程】【速记】原文必须剥离**（`stripEnhanceMarkers`），否则详情页显示两遍
 
@@ -127,11 +127,15 @@
 
 - **`#50`** **首列行标题用 nowrap 自适应，别写死像素下限**——`table-layout:auto` 下 `.cmp-key{width:22%}` 只是建议值，22% × 365px ≈ 80px，5 个汉字加 padding 28px 装不下，「恢复力表达」会被折成「恢复力表 / 达」。但改成写死 `min-width:92px` 又过头：首列最长只有 4 个字的表（「柔度法与刚度法」那种三列）被凭空撑宽，整表 388px 撞 365px 容器，白多一条 23px 滚动条。规则：`.cmp-key` / `th.cmp-key` 用 `min-width:0;white-space:nowrap`，让它按自身文本取宽（5 字 ≈ 91px、4 字 ≈ 78px）；含公式表格的左右 padding 收到 8px，覆盖残余的 min-content 溢出。不要用 `word-break:break-all` 硬塞，那会把公式一起拆。校验：20 张对比表逐个量 `offsetWidth` 与 `closest('.cmp-scroll').clientWidth`，全部不溢出；首列每个 `td.cmp-key` 的 `offsetHeight` 等于单行行高
 
+- **`#54`** **扩展组件 CSS 必须完整挂载且 100% 沿用 v3 Soft UI 视觉语言**——踩过四连坑：(1) `.sidebar-creative-section` 漏掉 `padding: 0 var(--space-4) var(--space-4)` 且按钮未复刻 `.sidebar-category`/`.sidebar-qtab` 实体卡，导致侧栏扩展入口贴死左边线、与上方章节树错位割裂；(2) 滑块 `input[type="range"]` 只写 `accent-color` 未重写 `-webkit-slider-runnable-track` / `thumb`，在 Windows 下变成难看的粗黑原生条；(3) 表格未走 `.rv-table-wrap` + `.rv-table`（复用 `--cmp-*`）且首列按钮未设 `white-space:nowrap`，把文字挤成三行竖条；(4) 扩展组件跳过 `fill-template.js` 导致统一样式未挂载或丢掉 `patch-enhance.js` 速览能力。规则：一律走 `patch-enhance.js` → `fill-template.js --creative`，组件 DOM 强制使用 `06-creative-slots.css`（`RV-KIT-STYLES`）预置类名，主区标题走 `.main-header`，严禁内联硬编码脱离主题的色值。校验：`check-quiz-logic.js` 自动检查 `RV-KIT-STYLES` 挂载、侧栏 padding、自定义滑块与 `.rv-table` 规则。
+
+- **`#55`** **换 `--color-accent` / `--color-header` 必须同步更新 `--accent-rgb` / `--header-rgb`**——模板全站悬浮态、阴影、侧栏图标底色、焦点环均依赖 `rgba(var(--accent-rgb), ...)` 与 `rgba(var(--header-rgb), ...)`；若 `theme.css` 只改了 `--color-accent` 没改 `--accent-rgb`，半个页面仍残留默认蓝色阴影，出现「半蓝半青」割裂。规则：`theme.css` 尽量成对提供 `-rgb` 三元组，`patch-enhance.js` 与 `build-from-kit.js` 亦自动从 hex 推导并补写 `--accent-rgb` / `--header-rgb`；`body` 顶部渐变走 `color-mix(in srgb, var(--bg-card) 38%, var(--bg-page))`，禁止硬编码 `#e8edf5`。
+
 ---
 
-## 第三部分 · 创意范式沉淀区（Creative Patterns，持续成长）
+## 第三部分 · 学科扩展组件设计范式（持续成长）
 
-> 记录在路线 B 创意实践中验证过、对学习效率提升显著的设计与交互范式。新范式按 `P1, P2, ...` 顺延追加。
+> 记录在统一 v3 模板上通过 `window.RV_KIT` 验证过、对学习效率提升显著的扩展组件范式。新范式按 `P1, P2, ...` 顺延追加。
 
 - **`P1` 学科气质定调**：先读资料再定视觉语言——偏机理/工程类可用高精度仪器或实验室笔记感（清晰网格 + 等宽数字 + 推导折叠）；偏医学/生物类强化病例对照与特征标签；偏人文/历史类强化时间轴与因果脉络；偏法律/条文类强化要件拆分与案例适用树。
 
@@ -141,15 +145,15 @@
 
 ---
 
-## 需要机器校验的（按路线选用）
+## 需要机器校验的（全量必跑，无豁免）
 
-| 检查项 | 位置 | 适用路线 |
+| 检查项 | 位置 | 要求 |
 |---|---|---|
-| 文档提取完整性 | `rv-doc-extractor/scripts/check-extraction.js` | **全部路线** |
-| 章节拉通编号 / 习题去重 | `rv-data-builder/scripts/renumber-chapters.js` / `dedup-questions.js` | **全部路线** |
-| 分类与解析质量校验 | `rv-data-builder/scripts/check-categories.js` / `check-explanation.js` | **全部路线** |
-| 公式与化学结构式校验出图 | `rv-data-builder/scripts/check-formulas.js` + `rv-content-refiner/scripts/build-formulas.py` + `check-formula-coverage.js` | **全部路线**（含公式/化学式时） |
-| 副本 JS 语法 | 生成后跑 `node --check` / `vm.Script` | **全部路线** |
-| 题型判分与渲染一致性 | `rv-verifier/scripts/check-quiz-logic.js <index.html>` | 路线 A 必跑；路线 B 复用结构时跑，定制架构走等效校验 |
-| 增强标记剥离 / 对比表与覆盖率 | `rv-data-builder/scripts/check-enhance.js` + `rv-content-refiner/scripts/check-enhance-coverage.js` | **路线 A**（启用 v3 速览时） |
-| CSS 变量与模板完整性 / 暗色硬编码审计 | `rv-verifier/scripts/render-compare.js` + `check-theme.js <index.html>` | **仅路线 A** |
+| 文档提取完整性 | `rv-doc-extractor/scripts/check-extraction.js` | **必跑** |
+| 章节拉通编号 / 习题去重 | `rv-data-builder/scripts/renumber-chapters.js` / `dedup-questions.js` | **必跑** |
+| 分类与解析质量校验 | `rv-data-builder/scripts/check-categories.js` / `check-explanation.js` | **必跑** |
+| 增强标记格式与覆盖率 | `rv-data-builder/scripts/check-enhance.js` + `rv-content-refiner/scripts/check-enhance-coverage.js` | **必跑** |
+| 公式与化学结构式校验出图 | `rv-data-builder/scripts/check-formulas.js` + `rv-content-refiner/scripts/build-formulas.py` + `check-formula-coverage.js` | **必跑**（含公式/化学式时） |
+| 副本启动与扩展 Tab 冒烟 | `rv-verifier/scripts/test-boot.js <index.html>` | **必跑** |
+| 题型判分 + 扩展组件 CSS 挂载与统一校验 | `rv-verifier/scripts/check-quiz-logic.js <index.html>` | **必跑** |
+| v3 模板完整性 / 暗色硬编码审计 | `rv-verifier/scripts/render-compare.js` + `check-theme.js <index.html>` | **必跑** |

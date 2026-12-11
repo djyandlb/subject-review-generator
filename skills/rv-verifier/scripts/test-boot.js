@@ -276,14 +276,14 @@ if (ctx) {
   const need = ['init', 'getAllConceptsFlat', 'getConceptById', 'getQuestionBank', 'renderAll',
     'parseContentEnhancements', 'bindEnhancements', 'renderDetailPanel']
   const missing = need.filter(f => typeof sandbox[f] !== 'function')
-  if (missing.length) console.log('[路线 A · v3 模板] 未找到可选函数: ' + missing.join(', '))
-  else console.log('[路线 A · v3 模板] 核心函数 ' + need.length + ' 个全部就绪 ✅')
+  if (missing.length) console.log('[v3 统一模板] 未找到可选函数: ' + missing.join(', '))
+  else console.log('[v3 统一模板] 核心函数 ' + need.length + ' 个全部就绪 ✅')
   if (typeof sandbox.renderAll === 'function') {
     try {
       sandbox.renderAll()
-      console.log('[模板/Kit] renderAll 执行无异常 ✅')
+      console.log('[v3 统一模板] renderAll 执行无异常 ✅')
     } catch (e) {
-      console.log('[模板/Kit] renderAll 异常: ' + e.message)
+      console.log('[v3 统一模板] renderAll 异常: ' + e.message)
       process.exit(1)
     }
   }
@@ -294,26 +294,23 @@ if (ctx) {
         try {
           sandbox.RV_KIT.switchTab(ct.id)
         } catch (e) {
-          console.log('FAIL [路线 B · 创意 Tab] "' + ct.id + '" 渲染/挂载异常: ' + e.message)
+          console.log('FAIL [扩展组件 Tab] "' + ct.id + '" 渲染/挂载异常: ' + e.message)
           process.exit(1)
         }
       }
       sandbox.RV_KIT.switchTab(null)
-      console.log('[路线 B · 创意扩展] 已注册 ' + cTabs.length + ' 个互动 Tab（' + cTabs.map(t => t.id).join(', ') + '）切换冒烟全通过 ✅')
+      console.log('[扩展组件] 已注册 ' + cTabs.length + ' 个互动 Tab（' + cTabs.map(t => t.id).join(', ') + '）切换冒烟全通过 ✅')
     }
   }
   if (typeof sandbox.parseContentEnhancements === 'function') {
     try {
       const r = sandbox.parseContentEnhancements('【对比表:甲 vs 乙】\n- 键 | 左 | 右')
-      console.log('[路线 A · v3 模板] 增强解析(对比表):', r && r.indexOf('对比项') >= 0 ? '✅' : '❌')
+      console.log('[v3 统一模板] 增强解析(对比表):', r && r.indexOf('对比项') >= 0 ? '✅' : '❌')
     } catch (e) {
-      console.log('[路线 A · v3 模板] 增强解析异常: ' + e.message)
+      console.log('[v3 统一模板] 增强解析异常: ' + e.message)
     }
   }
 } else {
-  const hasMath = /<math\b/i.test(html)
-  const hasSvg = /<svg\b/i.test(html)
-  const hasLocalStorage = /localStorage/i.test(html)
-  console.log('[路线 B · 创意定制架构] 内联脚本 ' + scripts.length + ' 段执行正常 ✅')
-  console.log('[路线 B · 创意定制架构] 特征检测: MathML=' + (hasMath ? '有' : '无') + ' | 内联SVG=' + (hasSvg ? '有' : '无') + ' | 本地持久化=' + (hasLocalStorage ? '有' : '无'))
+  console.log('FAIL 未检测到 v3 统一模板骨架（RV-TEMPLATE）')
+  process.exit(1)
 }

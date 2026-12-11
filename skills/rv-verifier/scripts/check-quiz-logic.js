@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-quiz-logic.js — 题型渲染与判分一致性校验（双轨自适应：路线 A 严格源码审计 / 路线 B 通用安全与数据审计）
+ * check-quiz-logic.js — 题型判分、占位符与扩展组件 CSS 挂载统一校验（全量无豁免）
  *
  * 用法：
  *   node check-quiz-logic.js <index.html 或 模板.html>
@@ -23,8 +23,10 @@ function check(name, ok, detail) {
 }
 
 const isV3Template = src.includes('RV-TEMPLATE') || src.includes('function showQuizQuestion()');
+check('基于统一 v3 Soft UI 模板骨架', isV3Template,
+  isV3Template ? '' : '未检测到 RV-TEMPLATE / v3 模板结构，严禁脱离统一模板另起炉灶');
 
-/* ── 通用硬规则（路线 A 与路线 B 全部必查） ── */
+/* ── 通用硬规则（全部必查） ── */
 const rawTfCmp = /if\s*\(\s*val\s*===\s*q\.answer\s*\)/.test(src);
 check('判断题判分无 val === q.answer 布尔/字符串混比', !rawTfCmp,
   rawTfCmp ? '发现 val === q.answer（q.answer 可能是 "对"/"错" 字符串，须先归一化）' : '');
@@ -123,12 +125,46 @@ if (isV3Template) {
   const labelsNested = /if\s*\(\s*q\._type\s*===\s*'choice'\s*\)\s*\{\s*\n\s*const\s+labels\s*=/.test(quizFn);
   check('弹窗 labels 定义在多选题分支之前', quizFn.length > 0 && !labelsNested,
     labelsNested ? 'const labels 被锁在 choice 分支内，multi 分支引用即抛 ReferenceError' : '');
-} else {
-  /* ── 路线 B · 创意定制模式通用检查（不锁死 v3 函数名与类名） ── */
-  check('包含 localStorage 本地进度/错题持久化逻辑', /localStorage/i.test(src),
-    '复习页应保存学习进度或错题记录');
-  const hasQuizUi = /wrong|错题|question|quiz|题目|刷题/i.test(src);
-  check('包含题库/刷题或错题交互代码', hasQuizUi);
+}
+
+/* ── 主题 RGB 同步与扩展组件 CSS 挂载统一校验（护栏 #54 / #55） ── */
+const styleBlocks = [];
+{
+  const stRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+  let sm;
+  while ((sm = stRe.exec(src))) styleBlocks.push(sm[1]);
+}
+const allCss = styleBlocks.join('\n');
+const rootMatch = allCss.match(/:root\s*\{([\s\S]*?)\}/);
+if (rootMatch) {
+  const rootBody = rootMatch[1];
+  const accM = rootBody.match(/--color-accent\s*:\s*#([0-9a-f]{6})\b/i);
+  const accRgbM = rootBody.match(/--accent-rgb\s*:\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (accM && accRgbM) {
+    const h = accM[1];
+    const exp = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(',');
+    const got = [accRgbM[1], accRgbM[2], accRgbM[3]].map(Number).join(',');
+    check('--accent-rgb 与 --color-accent 一致', exp === got,
+      exp === got ? '' : '--color-accent=#' + h + '（应为 ' + exp + '），但 --accent-rgb=' + got + '，会导致页面半边残留旧色阴影');
+  }
+}
+
+const usesCreativeKit = /RV_KIT\.register(?:Tab|DetailWidget|HeaderAction)\s*\(/.test(src);
+if (usesCreativeKit || allCss.includes('RV-KIT-STYLES')) {
+  check('扩展组件统一样式块 RV-KIT-STYLES 已挂载', allCss.includes('RV-KIT-STYLES'),
+    '缺少 06-creative-slots.css 挂载标记，扩展组件 CSS 可能未挂载');
+  check('侧栏扩展区具备与章节树对齐的内边距', /\.sidebar-creative-section\s*\{[^}]*padding\s*:\s*0\s+var\(--space-4\)/.test(allCss),
+    '.sidebar-creative-section 缺少 padding: 0 var(--space-4) ...，会导致侧栏按钮贴边错位');
+  check('扩展组件滑块已挂载自定义 Soft UI 样式', /-webkit-slider-thumb/.test(allCss),
+    '缺少自定义滑块轨道/拇指样式，浏览器会渲染丑陋的原生粗黑条');
+  check('扩展组件统一表格 .rv-table 与首列防折行已挂载', /\.rv-table\s+td:first-child\s*\{[^}]*white-space\s*:\s*nowrap/.test(allCss),
+    '缺少 .rv-table 首列 nowrap 样式，表格首列按钮会被压成多行竖条');
+}
+const creativeCssBlock = allCss.match(/\/\*\s*── Creative Styles ──\s*\*\/([\s\S]*)$/);
+if (creativeCssBlock) {
+  const rawHex = (creativeCssBlock[1].replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-f]{3,8}\b/gi) || []);
+  check('扩展组件附加 CSS 无硬编码 #hex 颜色', rawHex.length === 0,
+    rawHex.length ? '发现硬编码色值: ' + [...new Set(rawHex)].slice(0, 6).join(', ') + '（请统一改用 01-tokens.css 变量）' : '');
 }
 
 /* ── 内嵌 QUESTION_BANK 数据完整性检查（路线 A 及复用 QUESTION_BANK 的路线 B 生效） ── */
@@ -162,7 +198,7 @@ if (bankMatch) {
 }
 
 /* ── 输出 ── */
-console.log('\n题型渲染与判分一致性校验 [' + (isV3Template ? '路线 A · v3 模板模式' : '路线 B · 创意定制模式') + ']: ' + path.basename(file) + '\n');
+console.log('\n题型判分与扩展组件样式一致性校验 [v3 统一模板' + (usesCreativeKit ? ' + 扩展组件' : '') + ']: ' + path.basename(file) + '\n');
 let fail = 0;
 for (const r of results) {
   if (!r.ok) fail++;

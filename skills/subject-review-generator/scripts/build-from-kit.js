@@ -51,7 +51,23 @@ function readSortedDir(dir, ext) {
     .map(f => ({ name: f, text: fs.readFileSync(path.join(dir, f), 'utf8') }))
 }
 
-// 逐条 upsert :root 变量（先剥 CSS 块注释防第一条声明被吞），其余选择器原样追加到尾部
+function hexToRgbTriplet(val) {
+  if (!val) return null
+  const s = String(val).trim()
+  const m3 = s.match(/^#([0-9a-f]{3})$/i)
+  if (m3) {
+    const h = m3[1]
+    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
+  }
+  const m6 = s.match(/^#([0-9a-f]{6})$/i)
+  if (m6) {
+    const h = m6[1]
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(', ')
+  }
+  return null
+}
+
+// 逐条 upsert :root 变量（先剥 CSS 块注释防第一条声明被吞），自动同步派生 --accent-rgb / --header-rgb
 function applyThemeCss(baseCss, themeCss) {
   if (!themeCss || !themeCss.trim()) return baseCss
   const rootRe = /:root\s*\{([\s\S]*?)\}/
@@ -63,6 +79,14 @@ function applyThemeCss(baseCss, themeCss) {
     for (const stmt of cleanBlock.split(';')) {
       const m = stmt.match(/^\s*(--[a-zA-Z0-9_-]+)\s*:\s*([\s\S]+?)\s*$/)
       if (m) themeVars.set(m[1], m[2].trim())
+    }
+    if (themeVars.has('--color-accent') && !themeVars.has('--accent-rgb')) {
+      const rgb = hexToRgbTriplet(themeVars.get('--color-accent'))
+      if (rgb) themeVars.set('--accent-rgb', rgb)
+    }
+    if (themeVars.has('--color-header') && !themeVars.has('--header-rgb')) {
+      const rgb = hexToRgbTriplet(themeVars.get('--color-header'))
+      if (rgb) themeVars.set('--header-rgb', rgb)
     }
     outCss = outCss.replace(rootRe, (_full, body) => {
       const seen = new Set()
@@ -119,7 +143,7 @@ function collectCreatives(inputs) {
   return { css: cssList.join('\n\n'), js: jsList.join('\n\n'), cssCount: cssList.length, jsCount: jsList.length }
 }
 
-function assembleBaseShell(themeCss, creative) {
+function assembleBaseShell(themeCss, creative, keepSlots) {
   const shell = fs.readFileSync(path.join(KIT_DIR, 'partials', 'shell.html'), 'utf8')
   const styles = readSortedDir(path.join(KIT_DIR, 'styles'), '.css')
   const scripts = readSortedDir(path.join(KIT_DIR, 'scripts'), '.js')
@@ -130,9 +154,15 @@ function assembleBaseShell(themeCss, creative) {
 
   let html = shell
   html = html.replace('/*__KIT_STYLES__*/', () => mergedCss)
-  html = html.replace('/*__CREATIVE_CSS__*/', () => creative.css ? ('/* ── Creative Styles ── */\n' + creative.css) : '')
+  html = html.replace('/*__CREATIVE_CSS__*/', () => {
+    if (creative.css) return '/* ── Creative Styles ── */\n' + creative.css
+    return keepSlots ? '/*__CREATIVE_CSS__*/' : ''
+  })
   html = html.replace('/*__KIT_SCRIPTS__*/', () => mergedJs)
-  html = html.replace('/*__CREATIVE_JS__*/', () => creative.js ? ('// ── Creative Plugins ──\n' + creative.js) : '')
+  html = html.replace('/*__CREATIVE_JS__*/', () => {
+    if (creative.js) return '// ── Creative Plugins ──\n' + creative.js
+    return keepSlots ? '/*__CREATIVE_JS__*/' : ''
+  })
   return html
 }
 
@@ -277,7 +307,7 @@ const themeCss = opts.theme && fs.existsSync(path.resolve(opts.theme))
   ? fs.readFileSync(path.resolve(opts.theme), 'utf8')
   : ''
 const creative = collectCreatives(opts.creatives)
-const baseHtml = assembleBaseShell(themeCss, creative)
+const baseHtml = assembleBaseShell(themeCss, creative, opts.outTemplate)
 
 if (opts.outTemplate) {
   fs.mkdirSync(path.dirname(opts.templateOut), { recursive: true })
@@ -286,7 +316,7 @@ if (opts.outTemplate) {
   process.exit(0)
 }
 
-const rawData = JSON.parse(fs.readFileSync(path.resolve(opts.data), 'utf8'))
+const rawData = JSON.parse(fs.readFileSync(path.resolve(opts.data), 'utf8').replace(/^\uFEFF/, ''))
 const { html, stats } = injectDataIntoHtml(baseHtml, rawData)
 const outPath = path.resolve(opts.out)
 fs.mkdirSync(path.dirname(outPath), { recursive: true })
@@ -295,7 +325,7 @@ fs.writeFileSync(outPath, html, 'utf8')
 const qb = stats.questionBank
 console.log([
   '--- Template Kit 构建报告 ---',
-  '模式: ' + (creative.jsCount || creative.cssCount ? '路线 B · 原模板创意扩展' : '路线 A · 稳健兜底'),
+  '结构: v3 Soft UI 统一模板' + (creative.jsCount || creative.cssCount ? ' + ' + creative.jsCount + ' 个扩展组件' : ''),
   '输出: ' + outPath + ' (' + (fs.statSync(outPath).size / 1024).toFixed(1) + ' KB)',
   '章节/概念: ' + stats.categories + ' 章 / ' + stats.concepts + ' 卡',
   '题库: choice=' + qb.choice.length + ' multi=' + qb.multi.length + ' tf=' + qb.truefalse.length + ' fill=' + qb.fill.length + ' term=' + qb.terminology.length + ' essay=' + qb.essay.length,

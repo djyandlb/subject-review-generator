@@ -1,231 +1,162 @@
-# 学科复习网页生成器 · Subject Review Generator
+# subject-review-generator
 
-把任意学科资料（PDF / Word / PPT / Markdown / 纯文本）转化为一个**双击即开的单文件离线复习网页（`index.html`）**——零部署、零 CDN、零外链字体、断网可用。
+把任意学科资料（PDF / Word / PPT / Markdown / TXT）转化为**单文件离线交互复习网页**的 Agent 技能家族。
 
-面向 Claude Code、Antigravity、DeepSeek 等支持 Skill 机制的 AI Agent，包含 **1 个主编排技能 + 11 个工位子技能 + 模块化 `template-kit/` 模板结构件 + 19 个可插拔页面模块 + 8 道自动化校验关卡**。
+**设计原则：唯一刚性流程、统一 Soft UI 视觉基因、创意克制地落在「学科扩展组件」。**
 
-> ### 🔗 [在线样品：病理学 · 期末复习](https://subject-review-demo.pages.dev)
->
-> 725 张概念卡 / 328 张必背 / 21 章 / 六类题型，知识卡、速览增强、测验、错题本、鉴别挑战全部可交互。
-
-```text
-资料文件夹  →  /subject-review-generator  →  单文件 index.html（含内联 MathML 公式与矢量化学结构式）
-```
+- **不分模式、不让用户选技术路线**：用户只需要做三件事——① 拖放资料文件夹 → ② 在 `data.json` 生成后的第 3 步参与一次简短头脑风暴（确认想要什么小工具与配色风格） → ③ 等待成品交付。
+- **Agent 严格按 14 步流水线执行**：从读护栏、文档提取与完整性校验、建模、头脑风暴、内容三段式结构化与公式双源校验、六类题型出题与双源审题，到增强构建、四道全量质检、最终打磨与成长沉淀，每步硬性依赖、不可跳过。
+- **创意只在统一模板上增添组件**：所有学科共享 `template-kit/` 编译出的统一 **v3 Soft UI** 网页骨架（三栏布局、知识卡、掌握度三档竖线、筛选轨滑块、六类题型、错题本、`🎯速览` 增强）；Agent 在第 3 步通读完资料后，自主决定是否建议通过 `window.RV_KIT` 插槽挂载 1～3 个学科专属互动组件（如实时曲线实验台、抑制对照矩阵、时间轴、病例鉴别台），且组件 100% 复用 `06-creative-slots.css` 与 `:root` 主题变量，视觉浑然一体。
+- **全量离线单文件 + 零幻觉防线**：公式构建期转 KaTeX MathML，化学结构式经 **PubChem 定案 + ChEBI 复核 + RDKit 四级校验** 内联矢量 SVG，题目答案经双源比对并输出 `answer-audit.md`，零外部 CDN/字体依赖。
 
 ---
 
-## 一、设计哲学：四条硬底线 + 统一观感下的创意扩展
+## 一、快速安装
 
-整个家族采用「**数据底座严密兜底，模板视觉高度统一，创意在插槽上自由生长**」的双轨架构：
-
-### 四条不可妥协的硬底线
-
-| 底线 | 含义 | 保障机制 |
-|---|---|---|
-| **单文件离线** | 最终产物只有单一 `index.html`，发给任何人双击即开 | 公式构建期转浏览器原生 MathML；化学结构式内联矢量 SVG；KaTeX 与 RDKit 离线打包进 `vendor/` |
-| **考点不删** | 结构化是「重组」不是「精简」，绝不遗漏核心考点 | 概念卡数量由资料密度自然裁定；`check-extraction.js` 拦截提取静默截断 |
-| **科学零幻觉** | 每道题、每个公式、每张化学图均可追溯权威来源 | 答案必经双源核对产出 `answer-audit.md`；化学结构式走 PubChem 定案 + ChEBI 否决 + RDKit 四级校验 |
-| **交互零报错** | 判分准确、错题本可靠、对比度达标（≥4.5:1）、移动端可用 | `test-boot.js`（含创意 Tab 自动冒烟）与 `check-quiz-logic.js` 把关 |
-
-### 双轨构建路线（基于 `template-kit/`）
-
-不再用僵硬的规则禁锢创造力，也不放任 Agent 从零乱画把页面风格做散——**所有路线共享同一套 Soft UI 视觉基因、知识卡、掌握度三档竖线与六类题型**：
-
-- **路线 A · 稳健兜底（Fallback）**：直接由 `template-kit/` + `theme.css` + `data.json` 拼装经典三栏 Soft UI 复习页。适合超厚教材求稳、赶时间，或作为随时回退的高下限安全网。
-- **路线 B · 原模板创意扩展（Creative Kit，推荐）**：**不从头重造网页**，直接复用 `template-kit/` 的全部样式 Token、知识卡与题库引擎，仅通过原生 `window.RV_KIT` 扩展 API 在原页面内新增学科专属互动 Tab（如实时公式曲线图、抑制剂对比盲测台、历史时间轴、病例推理台）与知识卡详情微交互挂件。
-
----
-
-## 二、模块化模板结构件（`template-kit/`）与一键构建
-
-原有的单文件大模板已彻底拆分为结构清晰的 `skills/subject-review-generator/template-kit/` 目录（同时可随时一键编译回空壳 `samples/基础模板-复习页-v3.html`）：
-
-```text
-template-kit/
-├── KIT-README.md                      # 给 Agent 看的结构件地图与 RV_KIT 创意接入速查
-├── partials/shell.html                # 三栏壳体 + 侧栏互动实验室入口 + 创意槽位
-├── styles/
-│   ├── 01-tokens.css                  # Soft UI 色板 / --elev-* / --space-* / 13 个 --cmp-* Token
-│   ├── 02-layout-shell.css            # 顶栏、搜索伸缩、三栏 Grid、侧栏章节树
-│   ├── 03-cards-mastery.css           # 知识卡网格、掌握度三档竖线与筛选轨、详情面板
-│   ├── 04-quiz-modal-responsive.css   # 六类题型、错题本、刷题弹窗、移动端断点
-│   ├── 05-enhancements-formulas.css   # 对比表/树/流程/速记卡 + MathML/SVG 排版治理
-│   └── 06-creative-slots.css          # 与 Soft UI 同源的创意组件样式基类（.rv-lab-card 等）
-└── scripts/
-    ├── 01-data-state.js               # 数据占位、学科隔离 STORAGE_* 与 state
-    ├── 02-dom-data-storage.js         # DOM 缓存、收藏/错题/进度持久化
-    ├── 03-search-filter.js            # 搜索、模糊匹配、掌握度筛选
-    ├── 04-render-sidebar.js           # 章节树、题型列表与互动实验室 Tab 导航
-    ├── 05-render-main.js              # 知识卡流、六类题型视图与创意 Tab 路由
-    ├── 06-render-detail.js            # 详情面板（全六类相关题跳转 + 创意 Detail Widget 挂载）
-    ├── 07-quiz-modal.js               # 六类题型刷题弹窗与判分
-    ├── 08-events-boot.js              # 事件监听、全局快捷键与初始化
-    └── 09-creative-kit.js             # window.RV_KIT 创意插槽运行时
-```
-
-### 创意插件示例（零侵入接入原页面）
-
-```js
-// 放到 xxx/data/temporary/creative/01-kinetics-lab.js
-RV_KIT.registerTab({
-  id: 'kinetics-lab',
-  icon: '📈',
-  label: '曲线实验室',
-  badge: '互动',
-  title: '米氏方程与抑制剂实时曲线实验室',
-  render(container, kit) { /* 复用 .rv-lab-card / .rv-slider-row / .rv-svg-stage 样式 */ },
-  onMount(container, kit) { /* 绑定滑块交互；可调 kit.openConcept(id) 在右侧滑出知识卡详情 */ }
-});
-
-RV_KIT.registerDetailWidget({
-  id: 'jump-to-lab',
-  match: (concept) => /米氏|抑制/.test(concept.title),
-  render: () => '<button class="rv-link-btn" data-go>在曲线实验室中演练 →</button>',
-  onMount: (el, _c, kit) => el.querySelector('[data-go]')?.addEventListener('click', () => kit.switchTab('kinetics-lab'))
-});
-```
-
-### 统一构建命令（`scripts/build-from-kit.js`）
+本仓库面向支持 `SKILL.md` 规范的 AI Agent（Claude Code、Antigravity、Cursor 等），按目标工具的技能根目录安装：
 
 ```bash
-# 1. 路线 A（稳健兜底：经典三栏 Soft UI）
-node skills/subject-review-generator/scripts/build-from-kit.js \
-  --data xxx/data/processed/data.json \
-  --theme xxx/<学科名>/theme.css \
-  --out xxx/<学科名>/index.html
+git clone https://github.com/djyandlb/subject-review-generator.git
+cd subject-review-generator
+bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能目录
+```
 
-# 2. 路线 B（原模板创意扩展：保留全部知识卡/题库观感 + 注入学科创意插件）
-node skills/subject-review-generator/scripts/build-from-kit.js \
-  --data xxx/data/processed/data.json \
-  --theme xxx/<学科名>/theme.css \
-  --creative xxx/data/temporary/creative \
-  --out xxx/<学科名>/index.html
+脚本会复制 `skills/` 下全部 **12 个技能**、`vendor/` 第三方技能，并在目标目录内提供 `vendor/katex` 与 `vendor/wheels`。若涉及化学结构式出图，需 Python 环境已安装 `rdkit`。
 
-# 3. 从 template-kit 重建空壳基础模板 samples/基础模板-复习页-v3.html
+### 一句话使用
+
+```text
+/subject-review-generator 资料在 E:\你的资料文件夹，学科是 药理学
+```
+
+- 开场直接启动提取与建模，不打扰用户问风格或路线。
+- `data.json` 产出并通读后，Agent 会在 **第 3 步头脑风暴** 一次性提出「基于真实资料建议新增的互动组件（可为 0 个）+ 配色风格建议」。
+- 用户确认后直通交付，最终在资料文件夹的 `<学科名>/` 子目录产出：
+  - `index.html`：单文件离线复习网页（双击即开）
+  - `theme.css`：学科主题变量覆盖文件
+  - `answer-audit.md`：全题库双源答案审查报告
+  - `polish-report.md`：最终体验打磨与回归验收报告
+
+---
+
+## 二、唯一 14 步刚性流水线（第 0 步 → 第 13 步）
+
+| 步骤 | 工位 | 核心动作与硬性闸门 |
+|---|---|---|
+| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#55` + `P1–P3`），明确全部红线 |
+| **1** | 初始化 | 提取路径与学科名 → 建 `data/{raw,processed,sample,temporary}` 与 `<学科名>/` → 预置 `基础模板-复习页-v3.html` 副本 |
+| **2** | `rv-doc-extractor` + `rv-data-builder` | 多格式提取 → 清洗去噪 → `check-extraction.js` 防静默少提 → AI 通读建模 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` |
+| **3** | **头脑风暴（必做）** | **在 `data.json` 产出并通读后执行**：Agent 查模块库并自主判断是否建议 1～3 个 `RV_KIT` 学科互动组件，连同配色偏好一次性向用户确认并写入 `config` |
+| **4** | `rv-content-refiner` | 全卡重构为标准三段式（考点 100% 保真）+ 增强标记（`check-enhance.js`）+ `build-formulas.py` 双源校验出图 + `check-formula-coverage.js` |
+| **5** | `rv-quiz-designer` | `isKey` 必背考点全覆盖 + 六类题型（`single/multi/tf/fill/terminology/essay`）+ `check-explanation.js` + `dedup-questions.js` |
+| **6** | `rv-answer-verifier` | 逐题资料原文 + 联网双源校对，修正错误并输出 `answer-audit.md` |
+| **7** | `rv-verifier` 阶段① | 数据质量、引用完整、增强标记、必背覆盖与公式闭环全检（PASS 才进构建） |
+| **8** | `rv-builder` | 生成 `theme.css` → `patch-enhance.js`（注入速览增强 + 自动同步 `--accent-rgb`/`--header-rgb`）→（若第 3 步确认了扩展组件）在 `data/temporary/creative/` 编写 `RV_KIT` 插件 |
+| **9** | 生成网页 | 统一执行 `fill-template.js <副本> <data.json> <index.html> [--creative <dir>]`（自动展开 MathML/SVG 并双保险校验 `RV-KIT-STYLES` 样式挂载） |
+| **10** | `rv-verifier` 阶段② | **四道全量验收脚本无豁免全跑**：`test-boot.js` + `check-quiz-logic.js`（含组件 CSS 挂载与统一校验）+ `render-compare.js` + `check-theme.js` |
+| **11** | `rv-polisher` | 真实学习者视角排查 Bug、对齐与视觉质感 → 修复 → 重跑阶段②全 PASS → `polish-report.md` |
+| **12** | `rv-bundle-export`（可选） | 多学科合集导航 / 错题本与知识点打印导出 |
+| **13** | 演进记录（必做） | 通用新坑按永久编号顺延写入 `GUARDRAILS.md` / `EVOLUTION.md`，可复用组件沉淀入库 |
+
+---
+
+## 三、模块化模板 `template-kit/` 与 `window.RV_KIT` 扩展组件
+
+`samples/基础模板-复习页-v3.html` 由 `skills/subject-review-generator/template-kit/` 自动组装而成，确保**原模板与扩展组件共享同一套 Soft UI 视觉系统**：
+
+```text
+skills/subject-review-generator/template-kit/
+├── KIT-README.md                      # 扩展组件开发规范与样式基类清单
+├── partials/shell.html                # 三栏壳体 + 侧栏 #sidebarCreativeTabs 槽位
+├── styles/
+│   ├── 01-tokens.css                  # 设计 Token（--elev-* / --space-* / --accent-rgb / --cmp-*）
+│   ├── 02-layout-shell.css            # 三栏 Grid、顶栏、搜索伸缩、侧栏章节树
+│   ├── 03-cards-mastery.css           # 知识卡网格、掌握度 3/2/1 竖线、筛选轨滑块、详情面板
+│   ├── 04-quiz-modal-responsive.css   # 六类题型、错题本、刷题弹窗、响应式断点
+│   ├── 05-enhancements-formulas.css   # 对比表/树/流程/速记卡 + MathML/SVG 排版治理
+│   └── 06-creative-slots.css          # RV-KIT-STYLES v2：侧栏对齐卡片、Soft UI 滑块、分段按钮、--cmp-* 统一表格、详情微组件
+└── scripts/
+    ├── 01-data-state.js ~ 08-events-boot.js   # 核心数据、检索、渲染、刷题、事件引擎
+    └── 09-creative-kit.js                     # window.RV_KIT 插件运行时
+```
+
+### 扩展组件接口
+
+在 `xxx/data/temporary/creative/*.js` 中调用 `window.RV_KIT`，DOM 直接使用 `06-creative-slots.css` 预置类（`.rv-lab-grid`、`.rv-lab-card`、`.rv-slider-row`、`.rv-chip-group`、`.rv-kpi-row`、`.rv-svg-stage`、`.rv-table-wrap`、`.rv-table`、`.rv-link-btn`、`.rv-detail-widget`）：
+
+```js
+;(function () {
+  if (!window.RV_KIT) return;
+
+  RV_KIT.registerTab({
+    id: 'kinetics-lab',
+    icon: '📈',
+    label: '曲线实验室',
+    badge: '互动',
+    title: '米氏方程与抑制剂实时曲线实验室',
+    subtitle: '拖动参数滑块观察曲线变化，点击按钮联动右侧知识卡。',
+    render(container, kit) { /* 使用 .rv-lab-card / .rv-slider-row / .rv-table-wrap 等统一基类 */ },
+    onMount(container, kit) { /* 绑定交互，可调用 kit.openConcept(id) */ }
+  });
+})();
+```
+
+### 标准构建与模板维护命令
+
+```bash
+# 1. 日常出页（唯一标准流程：patch-enhance → fill-template，有组件时追加 --creative）
+node skills/rv-builder/scripts/patch-enhance.js \
+  xxx/data/sample/基础模板-复习页-v3.html \
+  --theme xxx/<学科名>/theme.css \
+  --modules "rv-core,favorites,comparison"
+
+node skills/subject-review-generator/scripts/fill-template.js \
+  xxx/data/sample/基础模板-复习页-v3.html \
+  xxx/data/processed/data.json \
+  xxx/<学科名>/index.html \
+  [--creative xxx/data/temporary/creative]
+
+# 2. 上游修改 template-kit/ 后重建空壳基础模板
 node skills/subject-review-generator/scripts/build-from-kit.js --out-template
 ```
 
 ---
 
-## 三、五大阶段柔性工作流与技能清单
+## 四、12 个核心技能一览
 
-厚教材按章节分批稳健执行，薄讲义可轻量合并相邻步骤，但提取校验、公式校验与答案双源核对不可省：
-
-| 阶段 | 工位技能 | 核心职责 | 关键产物 / 关卡 |
-|---|---|---|---|
-| **1. 数据底座** | `rv-doc-extractor` + `rv-data-builder` | 多格式解析清洗、提取完整性校验、通读建模、公式/化学式语义标记 | `*_clean.txt` / `data.json` / `check-extraction.js` |
-| **2. 学科创意** | `subject-review-generator` | 读懂真实资料后诊断学科痛点，拍板路线（A/B）、配色气质与特色互动 Tab 构想 | `config` |
-| **3. 深化核验** | `rv-content-refiner` + `rv-quiz-designer` + `rv-answer-verifier` + `rv-verifier`① | 考点保真重组、化学式权威校验出图、必背全覆盖六类出题、逐题双源审题 | `build-formulas.py` / `check-explanation.js` / `answer-audit.md` |
-| **4. 构建打磨** | `rv-builder` + `rv-verifier`② + `rv-polisher` + `rv-module-developer` | `build-from-kit.js` 一步生成单文件 → 分层验收（Core-1~10）→ 体验打磨 | `index.html` / `polish-report.md` |
-| **5. 双维成长** | `subject-review-generator` | 新通用坑顺延固化进护栏（`#54+`）与脚本；好创意沉淀进范式区（`P4+`）或模块库 | `GUARDRAILS.md` / `EVOLUTION.md` / `manifest.json` |
-
-### 技能家族总览（1 主编排 + 11 工位）
-
-- **主编排**：`subject-review-generator`（全流程调度 + `template-kit/` + 共享公式渲染引擎 `scripts/lib/formula-renderer.js` + 19 个模块库）
-- **数据与科学工位**：`rv-doc-extractor`（多格式解析清洗）、`rv-data-builder`（建模/去重/编号/公式标记）、`rv-content-refiner`（内容重组/公式规范/PubChem+ChEBI+RDKit 校验出图）
-- **题库与核验工位**：`rv-quiz-designer`（六类题型必背全覆盖）、`rv-answer-verifier`（逐题双源审题防错位）、`rv-verifier`（阶段①数据校验 + 阶段②分层页面验收）
-- **构建与演进工位**：`rv-builder`（双轨主题与页面构建）、`rv-polisher`（体验与 Bug 深度打磨）、`rv-module-developer`（双轨通用模块入库 / 学科创意内联）、`rv-updater`（增量更新与二次定制）、`rv-bundle-export`（多学科合集与打印导出）
+| 技能 | 职责 |
+|---|---|
+| `subject-review-generator` | 主编排：14 步刚性流水线、模板结构件 `template-kit/`、`fill-template.js`、`build-from-kit.js`、公共 `lib/formula-renderer.js`、成长文档 `GUARDRAILS.md` & `EVOLUTION.md` |
+| `rv-doc-extractor` | 文档提取与清洗：`extract-any.py`、`clean-text.js`、`check-extraction.js` |
+| `rv-data-builder` | 知识与习题建模：`renumber-chapters.js`、`dedup-questions.js`、`check-categories.js`、`check-explanation.js`、`check-enhance.js`、`check-formulas.js` |
+| `rv-content-refiner` | 标准三段式内容结构化与权威公式出图：`export-content.js`、`build-formulas.py`、`check-formula-coverage.js`、`check-enhance-coverage.js` |
+| `rv-quiz-designer` | `isKey` 必背覆盖与六类独立题型出题 |
+| `rv-answer-verifier` | 逐题资料原文与联网双源答案核对，输出 `answer-audit.md` |
+| `rv-builder` | 主题定制、`patch-enhance.js`（自动同步 `--accent-rgb`/`--header-rgb`）与 `RV_KIT` 扩展组件开发 |
+| `rv-verifier` | 阶段①数据校验 + 阶段②四道全量无豁免脚本验收（含组件 CSS 挂载与视觉统一检查） |
+| `rv-polisher` | 真实学习者视角视觉、交互与 Bug 打磨及全量回归 |
+| `rv-module-developer` | 公共模块审查入库（`check-module.js` / `gen-manifest.js`）与学科扩展组件规范 |
+| `rv-bundle-export` | 多学科合集导航与错题本/知识点打印导出 |
+| `rv-updater` | 增量资料变更同步与二次定制重编 |
 
 ---
 
-## 四、公式、化学结构式与自动化校验关卡
+## 五、持续成长机制
 
-### 共享公式与化学式渲染层（`scripts/lib/formula-renderer.js`）
-
-`build-from-kit.js`、`fill-template.js`、`assemble.js` 及任意自定义脚本共用同一套渲染引擎：
-- **数学公式（MathML）**：通过内置 `vendor/katex/katex.min.js` 执行 `katex.renderToString(latex, { output: 'mathml' })` 深度展开整棵数据树（`summary`、`answer`、`fullAnswer` 自动走行内模式防撑破卡片），浏览器原生渲染、零字体依赖，全局隐藏 `<annotation>` 原始 LaTeX 并做 `nowrap` 断行治理。
-- **化学结构式（权威定案 + 否决 + 四级校验）**：模型严禁手写 SMILES；建模阶段留空，由 `rv-content-refiner/scripts/build-formulas.py` 走 **PubChem 定案 + ChEBI 精确复核否决 + RDKit 四级校验**（L1 语法 / L2 化学合法 / L3 27 位 InChIKey / L4 完整标准 InChI 全串），仅从权威库返回值验证出图，离线模式退出码 `3` 不得交付。
-
-### 自动化机器校验关卡
-
-| 关卡脚本 | 检查范围 | 适用路线 |
-|---|---|---|
-| `rv-doc-extractor/scripts/check-extraction.js` | 源文档与 `*_clean.txt` 对账（自动跳过 `data/` 与输出目录），拦截二进制少提与空文件 | 全部路线 |
-| `rv-data-builder/scripts/check-categories.js` | 章节名可读（兼容中英/专题章号）、`subcategory` ID 引用完整、`mastery` 分布检查 | 全部路线 |
-| `rv-data-builder/scripts/check-explanation.js` | 实质解析非空转、纯文本选项（不误杀 `E. coli` 等拉丁学名）、多空答案分隔与简答结构 | 全部路线 |
-| `rv-data-builder/scripts/check-formulas.js` | F1–F12 结构与指纹校验（建模阶段放行待查库 `pending`，`--require-verified` 严格把关） | 全部路线 |
-| `rv-content-refiner/scripts/check-formula-coverage.js` | C1–C8 递归全字段扫描（兼容路线 B 扩展字段），确保定义 ↔ 引用闭环与 KaTeX 可解析 | 全部路线 |
-| `rv-verifier/scripts/test-boot.js` | Core-1 现代 DOM/SVG/Canvas 沙箱零报错 + Core-2 零外链 + Core-3 零占位残留 + **自动遍历全部 `RV_KIT` 创意 Tab 冒烟** | 全部路线 |
-| `rv-verifier/scripts/check-quiz-logic.js` | 双轨自适应：v3 模板跑 33+ 项判分/错题本/分支全检；定制页跑通用判分安全与数据审计 | 全部路线 |
-| `rv-verifier/scripts/check-theme.js` & `render-compare.js` | v3 暗色主题六类浅色硬编码残留、直角光圈与模板结构完整性审计 | 路线 A 兜底模板 |
+- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#55`**（不重排、不删历史编号，新通用坑从 `#56` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
+- **`skills/subject-review-generator/docs/EVOLUTION.md`**：记录重大架构演进与踩坑根因的来龙去脉。
+- **`skills/subject-review-generator/modules/manifest.json`**：公共可复用交互模块注册表。
 
 ---
 
-## 五、持续成长机制（永不断号 + 双维沉淀）
-
-- **`docs/GUARDRAILS.md`（分层护栏与创意范式）**：
-  - 保留全部原始永久编号 **`#1`–`#53`**（含 `10b`/`10c` 共 55 条，永不重排、与 `EVOLUTION.md` 追溯零断号），科学拆分为：
-    1. **第一部分 · 通用核心护栏（39 条）**：所有构建路线必守；
-    2. **第二部分 · v3 兜底模板专项避坑（16 条）**：仅走路线 A 或复用模板补丁时查阅；
-    3. **第三部分 · 创意范式沉淀区（`P1`–`P3` 起步）**：沉淀路线 B 验证过的好交互与教学范式。
-  - 新通用坑从 `#54` 顺延追加，新好创意从 `P4` 顺延追加或经 `rv-module-developer` 审查登记进 `modules/manifest.json`（现含 19 个通用模块）。
-- **`docs/EVOLUTION.md`**：完整历史事故与架构演进档案。
-
----
-
-## 六、安装、目录结构与依赖
-
-### 一键安装
-
-```bash
-# Windows 请在 Git Bash 中运行
-bash install.sh
-
-# 指定安装目录（例如 Antigravity / 其他兼容客户端）
-SKILL_DIR=~/.gemini/config/skills bash install.sh
-```
-
-`install.sh` 自动完成：① 家族根 `review-page-skill/`（`docs/` + `samples/`）；② 12 个技能本体（含 `template-kit/`）；③ `vendor/` 第三方技能；④ 本地离线 wheel 安装 RDKit（Windows x64 + CPython 3.13，其他平台运行 `pip install rdkit` 即可）并执行 KaTeX / RDKit 自检。
-
-### 仓库目录结构
+## 六、仓库目录结构
 
 ```text
 subject-review-generator/
-├── README.md                              # 项目文档
-├── install.sh                             # 一键离线安装器
-├── scripts/net-probe.sh                   # 网络通道探测（环境变量代理 → 直连 → 停下问人）
-├── skills/                                # 12 个技能本体
-│   ├── subject-review-generator/          # 主编排
-│   │   ├── SKILL.md                       #   双轨工作流与五阶段编排
-│   │   ├── template-kit/                  #   模块化模板结构件（6 CSS + shell.html + 9 JS 含 RV_KIT）
-│   │   ├── scripts/                       #   build-from-kit / fill-template / assemble / lib/formula-renderer 等
-│   │   ├── modules/                       #   19 个可插拔模块 + manifest.json
-│   │   ├── samples/                       #   由 template-kit 编译生成的空壳 v3 模板 + test-template.js
-│   │   ├── templates/                     #   模块化母版 frame.html + theme.css
-│   │   ├── docs/                          #   GUARDRAILS / EVOLUTION / DEPENDENCIES / DISCLAIMER
-│   │   └── vendor/                        #   katex.min.js + rdkit/numpy/pillow 离线 wheel
-│   ├── rv-doc-extractor/                  #   多格式解析、清洗与提取完整性校验
-│   ├── rv-data-builder/                   #   建模校验、章节编号、题库去重与解析检查
-│   ├── rv-content-refiner/                #   内容导出/导入与 build-formulas.py 化学四级校验
-│   ├── rv-builder/                        #   双轨构建与 patch-enhance.js
-│   ├── rv-verifier/                       #   test-boot / check-quiz-logic / check-theme / render-compare
-│   └── rv-quiz-designer/ rv-answer-verifier/ rv-polisher/ \
-│       rv-module-developer/ rv-updater/ rv-bundle-export/
-└── vendor/                                # 8 个配套第三方技能（ui-ux-pro-max / recheck / research 等）
+├── README.md
+├── install.sh                                    # 一键安装脚本
+├── skills/                                       # 12 个核心技能（含 template-kit/、scripts/、docs/、modules/、samples/）
+│   ├── subject-review-generator/
+│   └── rv-{doc-extractor,data-builder,content-refiner,quiz-designer,answer-verifier,builder,verifier,polisher,module-developer,bundle-export,updater}/
+└── vendor/                                       # 8 个配套外部技能（ui-ux-pro-max / de-slop / emil-design-eng / recheck / web-animations / research / doc-writer / barry-liu-888-requirement-translator）
 ```
-
-### 运行环境与第三方依赖
-
-- **系统依赖**：Node.js ≥ 14（全部 JS 脚本零 npm 依赖）；Python ≥ 3.9（解析与化学校验，可选安装 `pymupdf`、`python-docx`、`python-pptx`、`rdkit`）。
-- **内置运行时**：KaTeX `0.19.1`（267 KB）+ RDKit `2026.9.2` / NumPy / Pillow 离线 wheel（详见 [`docs/DEPENDENCIES.md`](skills/subject-review-generator/docs/DEPENDENCIES.md)）。
-- **配套技能（`vendor/`，8 个）**：`ui-ux-pro-max`、`recheck`、`research`、`code-review`、`doc-writer`、`barry-liu-888-requirement-translator`、`superpowers-systematic-debugging`、`superpowers-writing-plans`。
-
----
-
-## 七、快速使用与边界
-
-```text
-/subject-review-generator E:\某学科资料文件夹 学科名
-```
-
-交付物默认生成在资料文件夹内的 `<学科名>/` 子目录中：
-- `index.html`：单文件离线复习网页（双击即开）
-- `answer-audit.md`：逐题双源答案核对报告
-- `polish-report.md`：体验打磨与回归报告
-- `theme.css`：学科主题变量覆盖文件
-
-### 使用边界（详见 [`docs/DISCLAIMER.md`](skills/subject-review-generator/docs/DISCLAIMER.md)）
-
-- 产出物为学习辅助工具，不替代教材与课堂教学；争议题目均在 `answer-audit.md` 如实标注。
-- 化学结构式身份严格以权威库与完整 InChI 为准，画法与课件互变异构不一致时并列出图，不做静默替换。
-- 推送 Git 时遵循环境变量代理优先、直连次之的纪律，不写死本地失效代理端口（`scripts/net-probe.sh`）。

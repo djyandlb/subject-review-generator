@@ -1,18 +1,17 @@
 ---
 name: rv-verifier
-description: 质检验收。阶段①校验 data.json 数据质量与覆盖；阶段②按构建路线分层验收页面（通用核心功能/科学渲染/可读性全路线必过，v3 模板一致性与主题审计仅路线 A 启用）。
+description: 质检验收工位（主编排第 7 步与第 10 步）。阶段①校验 data.json 数据质量、增强标记与公式闭环；阶段②对最终 index.html 执行全量无豁免验收（启动与交互、题型判分与错题本、v3 模板一致性、主题审计及扩展组件 CSS 挂载与视觉统一检查）。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏所有路线必守；第二部分仅路线 A 验收时参照）。
+> **护栏必读**：执行前必须先读 `<review-page-skill>/docs/GUARDRAILS.md` 全文。
 
 # 质检验收（rv-verifier）
 
-> **定位**：守住「内容真、覆盖全、能运行、无幻觉、好用」的底线，同时**不再用 v3 模板的外观一致性去扼杀路线 B 的创意设计**。
-> 任何一项适用验收项不通过 → 明确报 `FAIL + 原因 + 涉及 id/位置`，绝不静默通过。
+> **定位**：刚性质量守门员。**不分模式、没有任何豁免条款**——所有交付页面一律通过同一套全量脚本与检查清单。任何一项不通过，明确报 `FAIL + 原因 + 涉及 id/位置` 并退回对应工位返工，绝不带病放行。
 
 ## 触发条件
 
-- **阶段 ①（数据校验）**：主编排阶段 3 末尾（出题与答案审查之后）
-- **阶段 ②（页面验收）**：主编排阶段 4（网页生成之后、打磨之前及打磨回归）
+- **阶段 ①（数据校验）**：主编排第 7 步（出题与答案审查之后、构建之前）
+- **阶段 ②（页面验收）**：主编排第 10 步（网页生成之后、打磨之前及打磨回归）
 - 独立调用：`/rv-verifier` + `data.json` 或 `index.html`
 
 ## 输入与输出
@@ -22,49 +21,51 @@ description: 质检验收。阶段①校验 data.json 数据质量与覆盖；�
 
 ---
 
-## 阶段 ① · 数据校验（所有路线必做）
+## 阶段 ① · 数据校验（第 7 步，全项必过）
 
-逐项核验 `data.json`，全部 PASS 才进入网页构建：
+逐项核验 `data.json`，全部 PASS 才允许进入 `rv-builder`：
 
-1. **结构完整**：`subject`、`categories`、`questions` 存在且 `categories` 非空；JSON 语法合法（`JSON.parse` 无报错）。
-2. **概念质量**：`id` 全局唯一；`title` / `summary` / `content` 非空；`subcategory` 引用存在且 `subcategories[].name` 为人类可读名称（非裸 ID）；`mastery ∈ {掌握, 熟悉, 了解}` 且非全标同一档（跑 `<同级skill:rv-data-builder>/scripts/check-categories.js`）。
-3. **章节与题库规范**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`（或路线 B 声明的自定义扩展题型）；`single/multi` 的 `options` 纯文本无 `A.` 序号前缀且 `answer` 为合法索引；`explanation` 非空且为实质解析（跑 `<同级skill:rv-data-builder>/scripts/check-explanation.js`）。
-4. **必背考点覆盖**：每个 `isKey: true` 概念至少被一道题关联覆盖。
-5. **公式与化学式闭环（若含 `formulas`）**：跑 `<同级skill:rv-data-builder>/scripts/check-formulas.js` 与 `<同级skill:rv-content-refiner>/scripts/check-formula-coverage.js`，确认化学结构式均经权威库与 RDKit 校验且正文占位符全闭合。
-6. **v3 增强标记格式（仅路线 A 或启用 v3 速览时必跑）**：跑 `<同级skill:rv-data-builder>/scripts/check-enhance.js` 与 `check-enhance-coverage.js`。
+1. **结构完整**：`subject`、`categories`、`questions` 存在且 `categories` 非空；UTF-8 合法 JSON。
+2. **概念质量与三档分级**：`id` 全局唯一；`title` / `summary` / `content` 非空；`subcategory` 引用存在且 `name` 为人类可读名称；`mastery ∈ {掌握, 熟悉, 了解}` 且非全标同一档 → 跑 `<同级skill:rv-data-builder>/scripts/check-categories.js <data.json>`（退出码 0）。
+3. **题库与实质解析**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`；`options` 纯文本无 `A.` 前缀且 `answer` 合法；`explanation` 为实质解析 → 跑 `<同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>`（退出码 0）。
+4. **必背考点全覆盖**：每个 `isKey: true` 概念至少关联 1 道题。
+5. **增强标记格式校验**：跑 `<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>`（退出码 0）。
+6. **公式与化学结构式闭环（若含 `formulas`）**：跑 `<同级skill:rv-data-builder>/scripts/check-formulas.js` + `<同级skill:rv-content-refiner>/scripts/check-formula-coverage.js`（均退出码 0）。
 
 ---
 
-## 阶段 ② · 页面验收（按路线分层）
+## 阶段 ② · 页面全量验收（第 10 步，四道脚本全跑 + 人工核验，零豁免）
 
-### 通用核心验收（Core AC1–AC10，路线 A 与路线 B 全部必过）
+### 必跑自动化脚本（全部退出码 0 才算过）
+
+```bash
+node ./scripts/test-boot.js xxx/<学科名>/index.html
+node ./scripts/check-quiz-logic.js xxx/<学科名>/index.html
+node ./scripts/render-compare.js xxx/<学科名>/index.html <同级skill:subject-review-generator>/samples/基础模板-复习页-v3.html
+node ./scripts/check-theme.js xxx/<学科名>/index.html
+```
+
+### 验收清单（AC1–AC16，全部必过）
 
 | 编号 | 验收项 | 验证方式 |
 |---|---|---|
-| **Core-1** | **零启动与运行报错**：页面脚本语法合法、初始化无控制台异常、核心视图正常渲染 | 路线 A/模板魔改跑 `node ./scripts/test-boot.js <index.html>`；路线 B 自由定制跑同等 Node/vm 或浏览器无报错冒烟校验 |
-| **Core-2** | **单文件完全离线**：零外链 `<script src="http...">` / `<link href="http...">` / CDN 字体，双击即开 | 源码扫描 + 本地直接打开核验 |
-| **Core-3** | **数据全量无残留**：全部章节与概念可浏览/检索；源码与页面文本中无 `{{`、`[[math:`、`[[chem:` 等未展开占位符 | 文本扫描 + 抽查渲染结果 |
-| **Core-4** | **公式与化学结构式渲染正确**：公式以 MathML 展示（无原始 `\frac`/`\sqrt` 源码裸露，`<annotation>` 已隐藏，不竖向折断）；化学式为内联清晰 SVG（图注不被裁切） | 渲染检查 + 视觉抽查 |
-| **Core-5** | **题库与判分逻辑准确**：启用的全部题型均可作答/查看解析；判断题同类型归一化（点对判对、点错判错）；多选题错选标错、正确标绿；答案与解析不重复叠加前缀 | 路线 A 跑 `node ./scripts/check-quiz-logic.js <index.html>`；路线 B 逐题型实测判分与展示 |
-| **Core-6** | **错题本与进度持久化**：所有判错入口同步收录至错题本、移除后计数同步、刷新页面后收藏/进度/错题不丢失，且 `localStorage` 键含学科标识防串味 | 交互验证 / 源码逻辑核验 |
-| **Core-7** | **必背覆盖与答案双源审计**：`xxx/<学科名>/answer-audit.md` 存在，覆盖全部题目且有明确证据来源 | 对账 `questions.length` 与报告条数 |
-| **Core-8** | **学科专属创意/模块可用**：阶段 2 选定的已有模块或自定义创意交互功能真实可点、状态联动正常、无死按钮或空面板 | 逐功能交互核验 |
-| **Core-9** | **可读性与对比度（WCAG AA）**：正文/标签/按钮/高亮区域无浅底亮字、无亮色压白字、无直角外框光圈，对比度 ≥ 4.5:1 | 视觉检查 + 关键色值核算 |
-| **Core-10** | **响应式可用**：桌面端与移动端（<768px）均无横向溢出裁切，导航切换与触控目标顺畅 | 窄屏/宽屏切换核验 |
-
-### 路线 A 兜底模板附加验收（仅走路线 A 时追加）
-
-走路线 A（直接沿用 `基础模板-复习页-v3.html`）时，额外执行以下 3 项脚本/契约把关：
-
-- **TPL-1 · 模板完整性**：`node ./scripts/render-compare.js <成品> <xxx/data/sample/原模板副本>`（CSS/JS 完整性与变量覆盖）。
-- **TPL-2 · v3 主题硬编码审计**：`node ./scripts/check-theme.js <成品>` 报 0 处未覆盖、无直角光圈（暗色主题硬门槛）。
-- **TPL-3 · v3 详情增强与未选模块隔离**：含 `【】` 标记的概念可渲染增强卡且原文已剥离；未选模块代码未混入页面。
-
-> **重要**：走**路线 B（创意构建）**时，不强制要求三栏 Grid、不跑 `render-compare.js` 对比原模板行数、也不因主动重构了样式而触发 `check-theme.js` 的 v3 浅色选择器误报——以 **Core-1 至 Core-10** 作为唯一权威验收标准。
+| **AC1** | **零启动与运行报错**：页面初始化、章节切换、筛选、刷题弹窗、全部扩展 Tab 渲染无任何异常 | `test-boot.js` PASS |
+| **AC2** | **单文件完全离线**：零外链 `<script src="http">` / `<link href="http">` / CDN 字体，双击即开 | 源码扫描 |
+| **AC3** | **无占位残留**：源码与渲染结果无 `{{`、`[[math:`、`[[chem:`、`/*__KIT_` 残留 | `check-quiz-logic.js` + 扫描 |
+| **AC4** | **公式与化学结构式渲染正确**：公式为 MathML（隐藏 `<annotation>`，不竖折）；化学式为内联 SVG（图注不裁切） | `check-quiz-logic.js` + 抽查 |
+| **AC5** | **六类题型与判分一致**：`single/multi/tf/fill/terminology/essay` 判分、归一化、自评、解析排版全正确 | `check-quiz-logic.js` PASS |
+| **AC6** | **错题本与进度持久化**：所有判错入口同步进错题本并即时刷新徽章；`localStorage` 键含学科标识防串味 | `check-quiz-logic.js` PASS |
+| **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、`🎯速览` 增强均完好 | `render-compare.js` PASS |
+| **AC8** | **主题与 RGB 变量完整同步**：无未覆盖浅色/冷色硬编码、无直角光圈、`--accent-rgb`/`--header-rgb` 与主色一致、WCAG AA ≥ 4.5:1 | `check-theme.js` PASS |
+| **AC9** | **增强标记渲染与原文剥离**：含 `【对比表/树/流程/速记】` 概念渲染为增强卡且正文不重复显示原始标记 | 抽查详情页与 `🎯速览` |
+| **AC10** | **必背覆盖与答案双源审计**：`xxx/<学科名>/answer-audit.md` 覆盖全部题目且有证据来源 | 题数对账 |
+| **AC11** | **扩展组件 CSS 挂载校验（如有组件）**：成品 `<style>` 必含 `RV-KIT-STYLES` 统一样式块、自定义滑块样式、`.sidebar-creative-section` 左对齐留白及 `.rv-table` 样式 | `check-quiz-logic.js` 自动检 |
+| **AC12** | **扩展组件视觉统一与交互可用（如有组件）**：组件 HTML/CSS 走 `:root` 变量、无违和硬编码色值、无浏览器原生粗黑滑块、表格首列与按钮不挤压折行、全部按钮与状态联动可点 | `check-quiz-logic.js` + `test-boot.js` + 抽查 |
+| **AC13** | **响应式可用**：桌面端与移动端（<768px）无横向溢出裁切，移动端按钮触控区 ≥ 40px | 视口核验 |
 
 ---
 
 ## 阶段自检与协作
 
-- 阶段①报告 `check-report.md`、阶段②报告 `verify-report.md` 须明确标出所走路线（A 或 B）与逐项 PASS/FAIL 结论；任一项 FAIL 明确指出原因与定位，退回对应工位（数据问题 → `rv-data-builder`/`rv-quiz-designer`；页面与交互问题 → `rv-builder`/`rv-polisher`）修复并复验。
-- 脚本工具：`./scripts/test-boot.js`、`./scripts/check-quiz-logic.js`、`./scripts/render-compare.js`、`./scripts/check-theme.js`。
+- 阶段①输出 `check-report.md`、阶段②输出 `verify-report.md`，逐项列出命令结果与 PASS/FAIL；
+- 任一项 FAIL 明确指出定位与根因，退回对应工位（数据 → `rv-data-builder`/`rv-content-refiner`/`rv-quiz-designer`；页面/主题/组件 CSS → `rv-builder`/`rv-polisher`）修复并重跑全量脚本直到全 PASS。

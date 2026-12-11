@@ -1,82 +1,92 @@
 ---
 name: rv-builder
-description: 网页构建。支持双轨模式：路线 A 稳健兜底（v3 模板 + 主题覆盖 + patch-enhance），路线 B 创意构建（魔改模板或消费 data.json 按学科气质从零自由定制单文件网页）。
+description: 网页构建工位（主编排第 8–9 步）。基于统一 v3 Soft UI 模板副本生成学科主题 theme.css、执行 patch-enhance.js 增强、按第 3 步头脑风暴结果编写可选的 RV_KIT 学科扩展组件（100% 复用统一样式基类与主题变量），并经 fill-template.js 产出离线单文件复习网页。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏所有路线必守；第二部分仅复用 v3 模板时按需查阅）。
+> **护栏必读**：执行前必须先读 `<review-page-skill>/docs/GUARDRAILS.md` 全文。
 
 # 网页构建（rv-builder）
 
-> **定位**：把经过严密校验的 `data.json` 转化为美观、流畅、贴合学科气质的**单文件离线复习网页**。
-> 现有的 v3 模板与 `patch-enhance.js` 是**高下限兜底安全网**，而不是限制架构与审美的天花板。
+> **定位**：唯一标准构建工位。**严禁从零手搓 HTML、严禁破坏 v3 Soft UI 三栏骨架与卡片语言**——所有学科共享同一套精致、统一的 Soft UI 视觉系统；创意只体现在按第 3 步头脑风暴结论，通过 `window.RV_KIT` 插槽挂载风格 100% 统一的学科扩展组件。
 
 ## 触发条件
 
-- 主编排阶段 4（数据校验通过后）
-- 独立调用：`/rv-builder` + 学科名 + 风格/路线偏好 + `data.json`
+- 主编排第 8–9 步（阶段①数据校验全 PASS 后）
+- 独立调用：`/rv-builder` + 学科名 + `data.json`
 
 ## 输入与输出
 
-- **输入**：`xxx/data/processed/data.json`、学科名、路线与风格构想（来自阶段 2 或用户指令）
+- **输入**：`xxx/data/processed/data.json`（含第 3 步确认的 `config.theme`、`config.modules`、`config.creativeComponents`）+ `xxx/data/sample/基础模板-复习页-v3.html` 副本
 - **输出**：
-  - 路线 A：`xxx/<学科名>/theme.css` + 增强后的模板副本（供 `fill-template.js` 填充）
-  - 路线 B：魔改后的模板副本，或直接编译打包好的单文件 `xxx/<学科名>/index.html`（含内联 MathML 与化学 SVG）
+  - `xxx/<学科名>/theme.css`
+  - 增强后的模板副本 `xxx/data/sample/基础模板-复习页-v3.html`
+  - （若第 3 步确认增加扩展组件）`xxx/data/temporary/creative/*.js`（及可选局部 `.css`）
+  - 最终单文件网页 `xxx/<学科名>/index.html`
 
 ---
 
-## 路线 A · 稳健兜底（Fallback Template）
+## 严格按序执行（四步不可跳过）
 
-适合厚教材求稳、赶时间、用户指定经典三栏 Soft UI，或作为创意方案的随时回退基线。
+### 第 1 步 · 生成主题 `theme.css`（直接采用第 3 步 `config.theme`，不重复问用户）
 
-### ① 主题设计
-1. 结合学科气质与风格偏好（可调 `ui-ux-pro-max`）设计配色（主/辅/文字/背景/强调色）与系统字体栈。
-2. 写入 `xxx/<学科名>/theme.css`：保留模板全部 `:root` 变量（含 `--elev-*`、`--space-*`、`--transition-*` 及 13 个 `--cmp-*` 速览 token，用 `color-mix` 派生带色底），确保正文/背景对比度 ≥ 4.5:1。
-3. 若做**暗色主题**，按 `GUARDRAILS.md` 第二部分第 35 条逐选择器覆盖 v3 的六类浅色/冷色硬编码（白描边、白玻璃底、白内高光、白文字投影、冷色焦点、白色渐隐遮罩）与浅色渐变徽章，跑 `check-theme.js` 确认 0 处未覆盖。
+1. 按 `config.theme` 风格偏好（可调 `ui-ux-pro-max`）设计学科配色，写入 `xxx/<学科名>/theme.css`。
+2. **变量约束**：
+   - 只覆盖需要变更的 `:root` 颜色与字体变量（如 `--color-primary`、`--color-accent`、`--color-header`、`--bg-page`、`--bg-sidebar`、`--bg-soft`、`--bg-card`、`--text-main`、`--text-light`、`--text-muted`、`--color-border`、`--color-border-soft`），**严禁删除 `--elev-*`、`--space-*`、`--transition-*` 与 13 个 `--cmp-*` 速览 token**。
+   - 若修改了 `--color-accent` / `--color-header`，建议同步给出 `--accent-rgb` / `--header-rgb`（`patch-enhance.js` 亦会自动从 hex 派生兜底）。
+   - 若做**暗色主题**，必须按 `GUARDRAILS.md` 逐选择器覆写六类浅色/冷色硬编码（白描边、白玻璃底、白内高光、白文字投影、冷色焦点、白色渐隐遮罩）与浅色渐变徽章，确保正文/背景对比度 ≥ 4.5:1。
 
-### ② 模板增强与数据注入
-1. 确认 `xxx/data/sample/基础模板-复习页-v3.html` 副本就位（**源 `samples/` 永不改动**）。
-2. 运行增强脚本：
-   ```bash
-   node <同级skill:rv-builder>/scripts/patch-enhance.js <副本路径> --theme <theme.css> [--modules <config.modules>]
-   ```
-   - `patch-enhance.js` 幂等注入掌握度徽章修复、动态题型入口、对比表/树/流程/速记解析器、`stripEnhanceMarkers` 去重、速览入口与移动端触控优化。
-   - 若 `--modules` 提示某模块「模板模式不支持」，按需补写局部 patch 或改用路线 B / 模块化装配（`assemble.js`）。
-3. 交付 `fill-template.js` 注入 `data.json` 并统一展开 MathML/SVG 生成最终 `index.html`。
+### 第 2 步 · 应用模板增强补丁 `patch-enhance.js`（🔴必做）
 
-> **模块化兜底（可选）**：若无 v3 模板或偏好模块拼装，可使用 `<同级skill:subject-review-generator>/templates/frame.html` + `theme.css` + `scripts/assemble.js` 装配选中的 `modules/*.js`。
+确认模板副本位于 `xxx/data/sample/基础模板-复习页-v3.html`（**绝不修改源 `samples/`**），执行：
+
+```bash
+node <同级skill:rv-builder>/scripts/patch-enhance.js \
+  xxx/data/sample/基础模板-复习页-v3.html \
+  --theme xxx/<学科名>/theme.css \
+  [--modules "<config.modules>"]
+```
+
+- 核对输出：增强解析（对比表/树/流程/速记）、`🎯速览` 入口与聚合视图、触控优化、可访问性补齐、主题覆盖均显示 ✅。
+- 若 `--modules` 提示某已有模块在模板模式下未内置，按第 3 步以 `RV_KIT` 组件形式实现。
+
+### 第 3 步 · 编写学科扩展组件（仅当第 3 步头脑风暴确认了 `config.creativeComponents` 时执行）
+
+1. **先读组件样式手册**：读取 `<同级skill:subject-review-generator>/template-kit/KIT-README.md` 与 `styles/06-creative-slots.css`。
+2. **在 `xxx/data/temporary/creative/` 下编写插件文件**（按序命名如 `01-kinetics-lab.js`）：
+   - 新增互动 Tab：调用 `window.RV_KIT.registerTab({ id, icon, label, badge?, title, subtitle?, render(container, kit), onMount?(container, kit) })`；
+   - 在知识卡详情下挂载联动微交互：调用 `window.RV_KIT.registerDetailWidget({ id, match(concept), render(concept, kit), onMount?(el, concept, kit) })`。
+3. **CSS 挂载与视觉统一铁律（违反 = 验收 FAIL）**：
+   - **优先直接使用 `06-creative-slots.css` 已预置的 Soft UI 统一样式类**：
+     - 布局与卡片：`.rv-lab-grid`、`.rv-lab-card`、`.rv-lab-card-title`、`.rv-lab-desc`
+     - 滑块与分段选项：`.rv-control-group`、`.rv-slider-row`、`.rv-slider-val`、`.rv-chip-group`、`.rv-chip-btn`
+     - 数值与图形舞台：`.rv-kpi-row`、`.rv-kpi-box`、`.rv-kpi-label`、`.rv-kpi-value`、`.rv-svg-stage`
+     - 表格与联动按钮：`.rv-table-wrap`、`.rv-table`、`.rv-table-mask`、`.rv-link-btn`、`.rv-detail-widget`
+   - **禁止**在组件 HTML `style="..."` 或附加 `.css` 里硬编码脱离主题的 `#hex` 颜色（SVG 数据折线区分色除外，且也应优先使用 `var(--color-accent)` / `var(--color-master)` / `var(--color-correct)`）；
+   - **禁止**破坏 `.sidebar-creative-section`、`.sidebar-creative-tab` 的侧栏缩进与卡片外观；
+   - **禁止**让表格首列或 `.rv-link-btn` 文字被挤压折行成竖条（务必包裹在 `.rv-table-wrap` + `.rv-table` 中）。
+
+### 第 4 步 · 统一注入数据与组件生成 `index.html`（🔴必做）
+
+```bash
+node <同级skill:subject-review-generator>/scripts/fill-template.js \
+  xxx/data/sample/基础模板-复习页-v3.html \
+  xxx/data/processed/data.json \
+  xxx/<学科名>/index.html \
+  [--creative xxx/data/temporary/creative]
+```
+
+- `fill-template.js` 会一次性完成：展开全部 `[[math:id]]`（KaTeX MathML）与 `[[chem:id]]`（矢量 SVG）、注入六类题库与知识点、隔离 `localStorage` 键名、挂载 `--creative` 目录内的扩展组件（并自动校验/兜底补挂 `06-creative-slots.css` 统一样式）。
 
 ---
 
-## 路线 B · 原模板创意扩展（Creative Kit，推荐）
+## 阶段自检（交付 `rv-verifier` 阶段② 前必查）
 
-**严禁抛弃原模板的 CSS/排版从头造轮子**——始终在 `template-kit/` 统一的 Soft UI 视觉基因与知识卡/掌握度体系之上做创意扩展，确保所有学科复习页观感高度一致：
-
-1. **先读结构件目录**：查阅 `<同级skill:subject-review-generator>/template-kit/KIT-README.md`，了解 `styles/01-tokens.css`（可用变量）与 `styles/06-creative-slots.css`（现成 `.rv-creative-hero` / `.rv-lab-grid` / `.rv-lab-card` / `.rv-slider-row` / `.rv-chip-btn` / `.rv-kpi-row` / `.rv-svg-stage` / `.rv-detail-widget` 统一样式基类）。
-2. **编写创意插件（放于 `xxx/data/temporary/creative/`）**：
-   - 新增学科互动 Tab（如实时曲线图、抑制剂对比实验室、时间轴、病例推理器）：调用 `window.RV_KIT.registerTab({ id, icon, label, badge, title, subtitle, render, onMount })`；
-   - 在知识卡详情下挂载联动微交互：调用 `window.RV_KIT.registerDetailWidget({ id, match, render, onMount })`（可调用 `kit.switchTab(id)` 或 `kit.openConcept(id)` 双向联动）；
-   - 如需补充局部样式，新建 `.css` 放于同目录，**一律引用 `01-tokens.css` 变量（`--bg-card`、`--color-accent`、`--text-main` 等）**，严禁破坏整体色调与对比度。
-3. **一键编译单文件（自动展开 MathML & 化学 SVG）**：
-   ```bash
-   node <同级skill:subject-review-generator>/scripts/build-from-kit.js \
-     --data xxx/data/processed/data.json \
-     --theme xxx/<学科名>/theme.css \
-     --creative xxx/data/temporary/creative \
-     --out xxx/<学科名>/index.html
-   ```
-   - `build-from-kit.js` 内部自动调用 `scripts/lib/formula-renderer.js` 深度展开正文、摘要、选项、答案（行内模式）与解析中的全部 `[[math:id]]` 和 `[[chem:id]]`，并保持 100% 离线单文件、零外部 CDN/字体。
-   - 若同时启用了 v3 速览按钮（`【对比表/树/流程/速记】`），可先用 `patch-enhance.js` 作用在重建的副本上或直接在创意插件中提供更优雅的聚合对比 Tab。
-
----
-
-## 质量自检（构建结束前）
-
-- **单文件与零残留**：`index.html` 可离线独立打开；源码中无 `{{`、`[[math:`、`[[chem:` 占位符残留；无外部 `<script src="http...">` / `<link href="http...">`。
-- **语法与启动**：JS 语法检查通过，打开无控制台报错。
-- **视觉与可读**：配色层次清晰、无 AI 味廉价堆砌（避免无意义紫蓝霓虹渐变与 Emoji 泛滥）、正反对比度 ≥ 4.5:1。
-- **源模板洁净**：`samples/` 源目录未被修改。
+- [ ] `patch-enhance.js` 全部关键项 ✅，`samples/` 源文件未被修改
+- [ ] `fill-template.js` 退出码 0，报告显示 `[v3 Soft UI]` 且「未解析占位符: 无」
+- [ ] 若包含扩展组件：报告确认「统一样式已挂载」，成品源码中含 `RV-KIT-STYLES` 且无硬编码违和内联样式
+- [ ] 单文件完全离线，无 `<script src="http">` / `<link href="http">` 外链
 
 ## 协作
 
-- 视觉与交互打磨：按需联动 `ui-ux-pro-max`、`emil-design-eng`、`web-animations`、`de-slop`
-- 路线 A 注入脚本：`<同级skill:subject-review-generator>/scripts/fill-template.js` / `assemble.js`
-- 下游验收：交付 `rv-verifier` 阶段②（按所选路线 A/B 对应验收）
+- 上游：`rv-verifier` 阶段① PASS
+- 下游：`rv-verifier` 阶段②（全量验收）→ `rv-polisher`
+- 模板源码维护（非日常出页）：修改 `template-kit/` 后用 `node <同级skill:subject-review-generator>/scripts/build-from-kit.js --out-template` 重建 `samples/基础模板-复习页-v3.html`

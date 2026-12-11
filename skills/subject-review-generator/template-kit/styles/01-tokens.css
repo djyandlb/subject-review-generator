@@ -18,7 +18,7 @@
   --color-wrong:#dc2626;
   --color-master:#b91c1c;
   --color-familiar:#b45309;
-  --color-understand:#2563eb;
+  --color-understand:var(--color-accent);
   --font-heading:'Noto Serif SC','Source Han Serif SC','Songti SC',Georgia,serif;
   --font-body:'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Segoe UI',sans-serif;
   --sidebar-width:256px;
@@ -36,8 +36,8 @@
     0 14px 28px rgba(15,39,68,0.10);
   --elev-card-hover:
     -2px -3px 8px rgba(255,255,255,1),
-    4px 12px 24px rgba(15,39,68,0.12),
-    0 22px 44px rgba(37,99,235,0.14);
+    4px 12px 24px rgba(var(--header-rgb),0.12),
+    0 22px 44px rgba(var(--accent-rgb),0.14);
   --shadow-card:var(--elev-card);
   --shadow-card-hover:var(--elev-card-hover);
   --transition-fast:150ms var(--ease);
@@ -111,7 +111,7 @@ html{font-size:16px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:g
 body{
   font-family:var(--font-body);color:var(--text-main);line-height:1.5;min-height:100vh;letter-spacing:0.005em;
   background-color:var(--bg-page);
-  background-image:linear-gradient(180deg,#e8edf5 0%,var(--bg-page) 100%);
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--bg-card) 38%,var(--bg-page)) 0%,var(--bg-page) 100%);
   background-attachment:fixed;
 }
 ::selection{background:rgba(var(--accent-rgb),0.16);color:var(--text-main)}

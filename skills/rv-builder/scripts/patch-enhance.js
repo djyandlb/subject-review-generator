@@ -85,15 +85,17 @@ function patchDynamicTabs() {
   const oldStart = 'function renderQuestionSidebar() {'
   const idx = out.indexOf(oldStart)
   if (idx < 0) { console.log('  ⚠ [2] 未找到 renderQuestionSidebar，跳过'); return }
-  /* 找到 tabs 数组定义到第一个 for 循环前，整体替换 */
-  const tabsMark = '  const tabs = ['
-  let tIdx = out.indexOf(tabsMark, idx)
-  /* 兼容已有 typeDefs 动态版：若已应用则补标记并跳过 */
-  if (tIdx < 0 && out.includes('typeDefs') && out.includes('.filter(t => (bank[t.id] || []).length > 0)')) {
-    if (writeGuard('tabs')) console.log('  ✅ [2] 动态题型已存在，补标记')
+  /* 兼容新版 v3 模板：Object.keys(bank).filter(...) 已原生支持六类动态题型入口 */
+  const nextFnIdx = out.indexOf('\nfunction ', idx + oldStart.length)
+  const fnSlice = nextFnIdx > idx ? out.slice(idx, nextFnIdx) : out.slice(idx)
+  if (fnSlice.includes('Object.keys(bank).filter(') || (fnSlice.includes('typeDefs') && fnSlice.includes('.filter(t => (bank[t.id] || []).length > 0)'))) {
+    if (writeGuard('tabs')) console.log('  ✅ [2] 动态题型入口（模板已原生支持）')
     return
   }
-  if (tIdx < 0) { console.log('  ⚠ [2] 未找到 tabs 定义，跳过'); return }
+  /* 找到 tabs 数组定义（严格限定在 renderQuestionSidebar 函数体内，禁止跨函数误伤） */
+  const tabsMark = '  const tabs = ['
+  let tIdx = out.indexOf(tabsMark, idx)
+  if (tIdx < 0 || (nextFnIdx > idx && tIdx > nextFnIdx)) { console.log('  ⚠ [2] 未找到 tabs 定义，跳过'); return }
   /* 定位 tabs 数组结束（到 ] 后的分号）
    * 注意：arrStart 已在外层 [ 之后，depth 须从 1 起——否则内层 (bank.choice||[]) 的 [ ] 会误判为数组结束 */
   const arrStart = tIdx + tabsMark.length
@@ -405,7 +407,9 @@ function handleEnhanceClick() {
   }
   state._enhanceReturnMode = (state.sidebarMode === 'question') ? 'question' : 'knowledge';
   state.sidebarMode = 'enhance';
+  state.activeCreativeTab = null;
   state.showFavoritesOnly = false;
+  if (typeof syncModeToggleUI === 'function') syncModeToggleUI();
   if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
   if (dom.btnEnhance) dom.btnEnhance.classList.add('active');
   renderAll();
@@ -423,18 +427,22 @@ function handleEnhanceClick() {
       steps.push('4d')
     } else console.log('  ⚠ [4d] handleEnhanceClick 未注入（4e 失败），速览按钮未绑定')
   } else console.log('  ⚠ [4d] 未找到 btnQuiz 绑定行，速览按钮未绑定')
-  /* 4f. renderMain 三分支：用「极简分发结构」正则替换（代替大括号配平，避免函数体字符串内 { } 误判截断） */
-  const rmRe = /function renderMain\(\)\s*\{\s*if \(state\.sidebarMode === 'knowledge'\) \{ renderMainKnowledge\(\); \}\s*else \{ renderMainQuestions\(\); \}\s*\}/
+  /* 4f. renderMain 注入 enhance 分支（兼容原版极简结构 + 带 RV_KIT creative 分支的新版 v3 模板） */
+  const rmRe = /function renderMain\(\)\s*\{([\s\S]*?)if \(state\.sidebarMode === 'knowledge'\) \{ renderMainKnowledge\(\); \}\s*else \{ renderMainQuestions\(\); \}\s*\}/
   const rmM = out.match(rmRe)
   if (rmM) {
-    out = out.replace(rmM[0], "function renderMain() {\n  if (state.sidebarMode === 'knowledge') { renderMainKnowledge(); }\n  else if (state.sidebarMode === 'enhance') { renderMainEnhance(); }\n  else { renderMainQuestions(); }\n}")
+    const prefix = rmM[1] || '\n  '
+    out = out.replace(rmM[0], "function renderMain() {" + prefix + "if (state.sidebarMode === 'knowledge') { renderMainKnowledge(); }\n  else if (state.sidebarMode === 'enhance') { renderMainEnhance(); }\n  else { renderMainQuestions(); }\n}")
     steps.push('4f')
   } else console.log('  ⚠ [4f] renderMain 非极简分发结构（或已含 enhance 分支），跳过三分支改造')
-  /* 4g. 修复 renderSidebar：enhance 速览模式保持知识点侧边栏（正则容忍 CRLF） */
+  /* 4g. 修复 renderSidebar：enhance 速览模式保持知识点侧边栏（兼容新版 RV_KIT 侧栏渲染） */
   const rsRe = /(function renderSidebar\(\)\s*\{\s*if \(state\.sidebarMode === 'knowledge'\) \{ renderKnowledgeSidebar\(\); \}\s*)else \{ renderQuestionSidebar\(\); \}\s*\}/
   const rsM = out.match(rsRe)
   if (rsM) {
     out = out.replace(rsM[0], "function renderSidebar() {\n  if (state.sidebarMode === 'knowledge' || state.sidebarMode === 'enhance') { renderKnowledgeSidebar(); }\n  else { renderQuestionSidebar(); }\n}")
+    steps.push('4g')
+  } else if (/function renderSidebar\(\)\s*\{\s*if \(state\.sidebarMode === 'question'\)/.test(out)) {
+    /* 新版 template-kit 默认 if (question) renderQuestionSidebar else renderKnowledgeSidebar，enhance 本就走 knowledge 侧栏 */
     steps.push('4g')
   } else console.log('  ⚠ [4g] renderSidebar 结构未匹配，enhance 模式侧边栏可能异常')
   /* 汇总：关键注入点全成功才写守卫（防「部分失败仍记已注入」）；4e/4f 缺失 = 速览核心不可用，坚决不写 */
@@ -498,9 +506,26 @@ function patchA11y() {
   console.log('  ✅ [8] 可访问性补齐（' + (changed ? changed + ' 处新修' : '模板已就绪') + '）')
 }
 
-/* 把主题 :root 的声明逐条写入模板 :root：同名覆盖，新增追加，模板独有键原样保留 */
+function hexToRgbTriplet(val) {
+  if (!val) return null
+  const s = String(val).trim()
+  const m3 = s.match(/^#([0-9a-f]{3})$/i)
+  if (m3) {
+    const h = m3[1]
+    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
+  }
+  const m6 = s.match(/^#([0-9a-f]{6})$/i)
+  if (m6) {
+    const h = m6[1]
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(', ')
+  }
+  return null
+}
+
+/* 把主题 :root 的声明逐条写入模板 :root：同名覆盖，新增追加，自动同步派生 --accent-rgb / --header-rgb */
 function mergeRoot(tplRoot, themeRoot) {
   const decls = []
+  const seenKey = new Map()
   /* 先剥注释再按 ; 切分：注释与紧随其后的声明会落在同一段，
      若按「段内出现注释就跳过」处理，紧跟在注释后的变量会被整条丢掉。 */
   const body = themeRoot
@@ -513,8 +538,16 @@ function mergeRoot(tplRoot, themeRoot) {
     if (i < 0) return
     const k = seg.slice(0, i).trim()
     const v = seg.slice(i + 1).trim()
-    if (k.startsWith('--') && v) decls.push([k, v])
+    if (k.startsWith('--') && v) { decls.push([k, v]); seenKey.set(k, v) }
   })
+  if (seenKey.has('--color-accent') && !seenKey.has('--accent-rgb')) {
+    const rgb = hexToRgbTriplet(seenKey.get('--color-accent'))
+    if (rgb) decls.push(['--accent-rgb', rgb])
+  }
+  if (seenKey.has('--color-header') && !seenKey.has('--header-rgb')) {
+    const rgb = hexToRgbTriplet(seenKey.get('--color-header'))
+    if (rgb) decls.push(['--header-rgb', rgb])
+  }
   let out = tplRoot
   for (const [k, v] of decls) {
     const re = new RegExp('(^|[\\s;{])' + k.replace(/-/g, '\\-') + '\\s*:[^;]*;')

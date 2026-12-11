@@ -25,7 +25,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 - `xxx/data/processed/data.json`：通用数据模型（分类→子分类→概念 + 统一题库 + 公式/化学式索引 `formulas`）
 - `xxx/data/temporary/parse-report.md`（追加建模统计：概念数/题数/章节数/公式数/化学式数/占位数）
 - `xxx/data/temporary/formula-candidates.json`（第 5.5 步扫描报告，供 AI 逐条判定）
-- **双轨数据兼容**：`categories` 与 `questions` 核心字段保持学科中性、与路线 A 模板 100% 兼容（`single/multi/tf/fill/terminology/essay` 六类全映射）；走路线 B（创意构建）时，允许在不破坏核心字段的前提下，按学科需要增加扩展字段（如 `timelineYear`、`caseStudy`、`derivationSteps`、`codeExample` 等）供定制前端使用。
+- **统一数据兼容**：`categories` 与 `questions` 核心字段保持学科中性、与 v3 统一模板 100% 兼容（`single/multi/tf/fill/terminology/essay` 六类全映射）；在不破坏核心字段的前提下，可按学科扩展组件需要附带额外只读字段供 `RV_KIT` 组件消费。
 
 ## 工作流程（每步必做 + 验收）
 

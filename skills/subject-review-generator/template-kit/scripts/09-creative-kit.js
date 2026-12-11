@@ -7,7 +7,7 @@
 // ============================================================
 (function () {
   'use strict';
-  const tabs = [];
+  const creativeTabs = [];
   const detailWidgets = [];
   const headerActions = [];
   let headerMounted = false;
@@ -62,9 +62,9 @@
   const kitApi = {
     registerTab(spec) {
       if (!spec || !spec.id || typeof spec.render !== 'function') return;
-      const idx = tabs.findIndex(t => t.id === spec.id);
-      if (idx >= 0) tabs[idx] = spec;
-      else tabs.push(spec);
+      const idx = creativeTabs.findIndex(t => t.id === spec.id);
+      if (idx >= 0) creativeTabs[idx] = spec;
+      else creativeTabs.push(spec);
       if (dom.sidebarCreativeTabs) kitApi._renderSidebarTabs();
     },
     registerDetailWidget(spec) {
@@ -84,19 +84,19 @@
       getKitContext().switchTab(tabId);
     },
     listTabs() {
-      return tabs.map(t => ({ id: t.id, label: t.label || t.id }));
+      return creativeTabs.map(t => ({ id: t.id, label: t.label || t.id }));
     },
     getContext: getKitContext,
     _renderSidebarTabs() {
       if (!dom.sidebarCreativeTabs) return;
-      if (!tabs.length) {
+      if (!creativeTabs.length) {
         dom.sidebarCreativeTabs.classList.add('hidden');
         dom.sidebarCreativeTabs.innerHTML = '';
         return;
       }
       dom.sidebarCreativeTabs.classList.remove('hidden');
       let html = '<div class="sidebar-heading">互动实验室</div>';
-      for (const t of tabs) {
+      for (const t of creativeTabs) {
         const active = state.sidebarMode === 'creative' && state.activeCreativeTab === t.id;
         html += '<button type="button" class="sidebar-creative-tab' + (active ? ' active' : '') + '" data-creative-tab="' + escHtml(t.id) + '">';
         html += '<span class="ctab-icon" aria-hidden="true">' + (t.icon || '✨') + '</span>';
@@ -107,7 +107,7 @@
       dom.sidebarCreativeTabs.innerHTML = html;
     },
     _renderActiveTab() {
-      const tab = tabs.find(t => t.id === state.activeCreativeTab) || tabs[0];
+      const tab = creativeTabs.find(t => t.id === state.activeCreativeTab) || creativeTabs[0];
       if (!tab || !dom.mainContent) return false;
       state.activeCreativeTab = tab.id;
       const ctx = getKitContext();
@@ -116,9 +116,9 @@
       wrap.dataset.creativeView = tab.id;
       if (tab.title) {
         const hero = document.createElement('div');
-        hero.className = 'rv-creative-hero';
-        hero.innerHTML = '<div><h2>' + (tab.icon ? tab.icon + ' ' : '') + escHtml(tab.title) + '</h2>' +
-          (tab.subtitle ? '<p>' + escHtml(tab.subtitle) + '</p>' : '') + '</div>';
+        hero.className = 'main-header';
+        hero.innerHTML = '<div><div class="main-title">' + (tab.icon ? tab.icon + ' ' : '') + escHtml(tab.title) + '</div>' +
+          (tab.subtitle ? '<div class="main-subtitle">' + escHtml(tab.subtitle) + '</div>' : '') + '</div>';
         wrap.appendChild(hero);
       }
       const body = document.createElement('div');

@@ -1,14 +1,14 @@
 ---
 name: rv-module-developer
-description: 模块与交互组件开发（双轨成长型）。支持「通用模块入库」（过 check-module + manifest.json 跨学科永久复用）与「学科专属创意组件内联」（路线 B 自由发挥，不被去学科术语限制）。
+description: 模块与扩展组件开发（成长型）。支持「通用模块入库」（过 check-module + manifest.json 跨学科永久复用）与「学科扩展组件」（基于 window.RV_KIT 挂载进 v3 统一模板，100% 沿用 06-creative-slots.css 样式体系）。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
+> **护栏必读**：执行前必须先读 `<review-page-skill>/docs/GUARDRAILS.md` 全文。
 
 # 模块与交互开发（rv-module-developer）
 
-> **定位（双轨并行）**：
+> **定位（两种沉淀方式）**：
 > 1. **通用复用模块（入库沉淀）**：跨学科通用的学习能力（如翻卡、对比、自测、时间轴、闯关等），遵循统一 `RV.modules` 接口，经 `check-module.js` 审查并由 `gen-manifest.js` 登记进 `modules/manifest.json` 永久复用。
-> 2. **学科专属创意组件（路线 B 直接内联）**：高度贴合当前学科的定制玩法（如物理参数滑块仿真、化学反应机理步进、医学病例鉴别台、法条要件推演器、编程代码对照沙盒），**无需强行剥离学科语境**，直接作为当前页面的定制交互组件集成进 `index.html`，确保单文件离线可用与零报错即可。
+> 2. **学科扩展组件（`window.RV_KIT` 插件）**：强依赖当前学科特质的专属互动组件（如参数曲线实验台、对照矩阵、机制分步演示、病例鉴别台），放于 `xxx/data/temporary/creative/` 经 `fill-template.js --creative` 挂载进统一 v3 模板；**必须 100% 复用 `06-creative-slots.css` 与 `:root` 主题变量**，确保视觉完全统一。
 
 ## 触发条件
 
@@ -28,9 +28,9 @@ description: 模块与交互组件开发（双轨成长型）。支持「通用�
 
 ## 工作流程
 
-0. **先判归属（通用入库 vs 学科定制内联）**：
-   - 先跑 `node <同级skill:subject-review-generator>/scripts/list-modules.js` 查看已有公共模块库：已有合适能力可直接复用或二次增强。
-   - 若构思的新玩法**强依赖当前学科特质**（如特定公式模拟器、病例诊断台、协议抓包演示），优先走 **学科定制内联模式**：直接随路线 B 页面一并开发与打包，只需满足单文件离线、走主题色变量（对比度 ≥4.5:1）、移动端可用与零报错，无需强改写成抽象通用模块。
+0. **先判归属（通用入库 vs 学科扩展组件）**：
+   - 先跑 `node <同级skill:subject-review-generator>/scripts/list-modules.js` 查看已有公共模块库：已有合适能力可直接复用。
+   - 若第 3 步头脑风暴确定的新玩法**强依赖当前学科特质**（如特定公式模拟器、病例诊断台、抑制对照台），按 `<同级skill:subject-review-generator>/template-kit/KIT-README.md` 编写 `window.RV_KIT` 插件放于 `xxx/data/temporary/creative/`，由 `fill-template.js --creative` 挂载；**必须使用 `06-creative-slots.css` 预置类与 `:root` 变量（禁止硬编码违和色值与原生黑条滑块）**。
    - 若新玩法**具备跨学科通用价值**，则按下方 1–6 步规范开发并沉淀入公共模块库。
 1. **先查复用**：读 `<同级skill:subject-review-generator>/modules/manifest.json` 注册表 + 家族根 `<review-page-skill>/samples/` 下的基础模板与成品网页（当前含 `基础模板-复习页-v3.html`，含 `RV-TEMPLATE`/数据占位结构，是最大代码来源）是否已有可提取/改造的实现；能提取就不新写
 2. **新写规范**：严格遵循接口
