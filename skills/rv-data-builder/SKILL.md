@@ -2,7 +2,7 @@
 name: rv-data-builder
 description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的资料，AI 通读 `*_clean.txt` 归类为知识（categories）与习题（questions），概念卡提取（识别信号/粒度锚点/密度自查）→去重→章节编号→公式与化学式标记→质量校验，产出 data.json。本工位只读清洗后的文本，不做提取。
 ---
-> **护栏必读**：执行前读家族根护栏 `<review-page-skill>/docs/GUARDRAILS.md`（13 条必守，向上逐级查找），不读会重蹈历史错误
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
 
 # 数据建模（rv-data-builder）
 
@@ -25,7 +25,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 - `xxx/data/processed/data.json`：通用数据模型（分类→子分类→概念 + 统一题库 + 公式/化学式索引 `formulas`）
 - `xxx/data/temporary/parse-report.md`（追加建模统计：概念数/题数/章节数/公式数/化学式数/占位数）
 - `xxx/data/temporary/formula-candidates.json`（第 5.5 步扫描报告，供 AI 逐条判定）
-- **模板兼容**：`categories` 结构即模板 `KNOWLEDGE_CATEGORIES`（id/name/icon/subcategories/concepts）；`questions` 按 type 六类全映射（single→choice、multi→multi、tf→truefalse、fill→fill、terminology→terminology、essay→essay）
+- **双轨数据兼容**：`categories` 与 `questions` 核心字段保持学科中性、与路线 A 模板 100% 兼容（`single/multi/tf/fill/terminology/essay` 六类全映射）；走路线 B（创意构建）时，允许在不破坏核心字段的前提下，按学科需要增加扩展字段（如 `timelineYear`、`caseStudy`、`derivationSteps`、`codeExample` 等）供定制前端使用。
 
 ## 工作流程（每步必做 + 验收）
 

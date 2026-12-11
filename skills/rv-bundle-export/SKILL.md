@@ -2,7 +2,7 @@
 name: rv-bundle-export
 description: 合集与导出。输入 /rv-bundle-export + 多份 data.json，生成多学科合集导航；导出错题本/知识点清单为可打印 HTML 或 PDF。
 ---
-> **护栏必读**：执行前读家族根护栏 `<review-page-skill>/docs/GUARDRAILS.md`（13 条必守，向上逐级查找），不读会重蹈历史错误
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
 
 # 合集与导出（rv-bundle-export）
 
@@ -48,4 +48,4 @@ description: 合集与导出。输入 /rv-bundle-export + 多份 data.json，生
 ## 协作
 
 - 依赖各学科 data.json 与单文件产物
-- 可调 `slides` / `doc-writer` 辅助排版
+- 可调 `design`（幻灯片排版参考）/ `ppt-master` / `doc-writer` 辅助排版

@@ -2,7 +2,7 @@
 name: rv-doc-extractor
 description: 资料提取清洗工位。输入 /rv-doc-extractor + 资料文件夹，逐文档多格式解析→清洗→**提取完整性机器校验**→质检，产出各文档 `*_clean.txt` + `parse-report.md`，交付 rv-data-builder 建模。本工位只做「把源文档变成干净的文本」，不做分类/建模。
 ---
-> **护栏必读**：执行前读家族根护栏 `<review-page-skill>/docs/GUARDRAILS.md`（13 条必守，向上逐级查找），不读会重蹈历史错误
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
 
 # 资料提取清洗（rv-doc-extractor）
 

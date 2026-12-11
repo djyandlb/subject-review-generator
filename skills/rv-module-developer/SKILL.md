@@ -1,14 +1,14 @@
 ---
 name: rv-module-developer
-description: 模块开发（成长型）。输入 /rv-module-developer + 模块需求，新模块自动审查+自动登记进 manifest.json 永久入库，之后自动可被调用。
+description: 模块与交互组件开发（双轨成长型）。支持「通用模块入库」（过 check-module + manifest.json 跨学科永久复用）与「学科专属创意组件内联」（路线 B 自由发挥，不被去学科术语限制）。
 ---
-> **护栏必读**：执行前读家族根护栏 `<review-page-skill>/docs/GUARDRAILS.md`（13 条必守，向上逐级查找），不读会重蹈历史错误
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
 
-# 模块开发（rv-module-developer）
+# 模块与交互开发（rv-module-developer）
 
-> **定位**：模块是「按需新增的增强能力」——读用户资料后，经头脑风暴「模块决策」决定是否需要新增模块；**不是生成网页时从头拼装**。模块库预置能力为底，按需扩展。
->
-> **成长型机制（本 skill 的灵魂）**：模块库「自己记住自己」——每个新模块写入 `modules/` 后，**自动过审查、自动登记进 `modules/manifest.json`**，永久入库。以后任何 skill 生成网页时，assemble.js 按注册表自动校验并调用它。**无需手工维护清单**，写一次、永远在。
+> **定位（双轨并行）**：
+> 1. **通用复用模块（入库沉淀）**：跨学科通用的学习能力（如翻卡、对比、自测、时间轴、闯关等），遵循统一 `RV.modules` 接口，经 `check-module.js` 审查并由 `gen-manifest.js` 登记进 `modules/manifest.json` 永久复用。
+> 2. **学科专属创意组件（路线 B 直接内联）**：高度贴合当前学科的定制玩法（如物理参数滑块仿真、化学反应机理步进、医学病例鉴别台、法条要件推演器、编程代码对照沙盒），**无需强行剥离学科语境**，直接作为当前页面的定制交互组件集成进 `index.html`，确保单文件离线可用与零报错即可。
 
 ## 触发条件
 
@@ -28,10 +28,10 @@ description: 模块开发（成长型）。输入 /rv-module-developer + 模块�
 
 ## 工作流程
 
-0. **决策先查库（头脑风暴「模块决策」时）**：`node <同级skill:subject-review-generator>/scripts/list-modules.js` 输出注册表全清单 → 对照需求：
-   - **需求已被现有模块覆盖 → 直接启用，不新写**（选中写入 `data.json` 的 `config.modules` → assemble.js 自动应用）
-   - 仅当需求**任何模块都覆盖不了** → 才进入下面的开发流程（写一次入库，以后直接复用）
-   - **本 skill 的工作模式是「决策→复用」**：库里有就用库里的，永远不重复造轮子
+0. **先判归属（通用入库 vs 学科定制内联）**：
+   - 先跑 `node <同级skill:subject-review-generator>/scripts/list-modules.js` 查看已有公共模块库：已有合适能力可直接复用或二次增强。
+   - 若构思的新玩法**强依赖当前学科特质**（如特定公式模拟器、病例诊断台、协议抓包演示），优先走 **学科定制内联模式**：直接随路线 B 页面一并开发与打包，只需满足单文件离线、走主题色变量（对比度 ≥4.5:1）、移动端可用与零报错，无需强改写成抽象通用模块。
+   - 若新玩法**具备跨学科通用价值**，则按下方 1–6 步规范开发并沉淀入公共模块库。
 1. **先查复用**：读 `<同级skill:subject-review-generator>/modules/manifest.json` 注册表 + 家族根 `<review-page-skill>/samples/` 下的基础模板与成品网页（当前含 `基础模板-复习页-v3.html`，含 `RV-TEMPLATE`/数据占位结构，是最大代码来源）是否已有可提取/改造的实现；能提取就不新写
 2. **新写规范**：严格遵循接口
    ```js

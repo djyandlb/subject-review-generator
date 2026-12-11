@@ -2,7 +2,7 @@
 name: rv-answer-verifier
 description: 答案审查。输入 /rv-answer-verifier + data.json，逐题「双源对比」验证答案（外部检索 / 资料原文），答案-题干匹配校验防错位，冲突以证据为准、错误当场改正，全部题目零漏网。
 ---
-> **护栏必读**：执行前读家族根护栏 `<review-page-skill>/docs/GUARDRAILS.md`（13 条必守，向上逐级查找），不读会重蹈历史错误
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
 
 # 答案审查（rv-answer-verifier）
 

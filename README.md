@@ -14,42 +14,39 @@
 
 ---
 
-## 一、三条硬约束
+## 一、设计哲学：四条硬底线 + 双轨自由度
 
-整个家族的设计都从这三条倒推，所有脚本与护栏都为它们服务。
+整个家族采用「**数据底座严密兜底，呈现形式自由创造**」的双轨架构，所有脚本与护栏服务于四条不可妥协的底线，同时释放 Agent 按学科特质自由设计的空间：
 
-| 约束 | 含义 | 代价与做法 |
+| 底线 | 含义 | 保障机制 |
 |---|---|---|
-| **单文件** | 产物是一个 HTML，断网、换机、发微信都能开 | 公式转浏览器原生 MathML；化学结构式转内联 SVG；KaTeX 与 RDKit 打包进 `vendor/`，构建期本地调用 |
-| **内容不删** | 结构化是「重组」不是「精简」，考点一个不许丢 | 概念卡数量由资料考点密度决定，不设上下限；`check-extraction.js` 比对原文覆盖率 |
-| **结论可复查** | 每张图、每道题、每个公式都能追到来源 | 结构式带 `inchikey` / `inchi` / `source`；答案经双源核对；公式 id 由 LaTeX 哈希派生 |
+| **单文件离线** | 产物是一个 `index.html`，断网、换机、发微信双击即开 | 公式转浏览器原生 MathML；化学结构式转内联 SVG；KaTeX 与 RDKit 打包进 `vendor/`，构建期本地调用 |
+| **内容不删** | 结构化是「重组」不是「精简」，考点一个不许丢 | 概念卡数量由资料密度裁定，不设上下限；`check-extraction.js` 比对原文提取完整性 |
+| **结论可复查** | 每张图、每道题、每个公式都能追到权威来源 | 结构式走 PubChem 定案 + ChEBI 复核 + RDKit 四级校验；答案经双源核对产出 `answer-audit.md` |
+| **交互零报错** | 判分准确、错题本可靠、可读性达标、移动端可用 | 通用核心验收（Core-1~Core-10）全路线必过 |
+
+### 双轨构建路线
+
+- **路线 A · 稳健兜底（Fallback）**：直接沿用 `基础模板-复习页-v3.html` + `patch-enhance.js` + `fill-template.js`，配套 `render-compare.js` + `check-theme.js` 把关。适合超厚教材求稳、赶时间，或作为创意方案的随时回退安全网。
+- **路线 B · 创意构建（Creative — 魔改模板 / 自由定制合一）**：共享同一份严密校验过的 `data.json`（含内联 MathML/SVG 与可选学科扩展字段），允许 Agent 在 v3 模板上大胆魔改布局与交互，或直接从零设计最契合学科气质的整站架构、视觉风格与专属复习玩法，只守 4 条硬底线并通过通用核心验收。
 
 ---
 
-## 二、工作流
+## 二、柔性工作流与持续成长
 
-主编排按固定顺序调度工位，每一步都有产物和验收口径，不合格不进入下一步。
+主编排按**五大阶段**推进（厚教材分批稳健走，薄资料可轻量合并相邻步骤，核心校验不可省）：
 
 ```
 /subject-review-generator <资料文件夹绝对路径> <学科名>
 ```
 
-| 步 | 工位 | 职责 | 关卡 |
-|:--:|---|---|---|
-| 0 | 主编排 | 读护栏、收集配置、建目录 | — |
-| 1 | 主编排 | 预置 v3 模板副本 | 模板是空壳 |
-| 2 | `rv-doc-extractor` | 解析 → 清洗 → 覆盖率校验 | `check-extraction.js` |
-| 3 | `rv-data-builder` | 建模归类 + **公式/化学式标记** + 占位符 | `check-categories.js` / `check-formulas.js` |
-| 4 | 主编排 | 模块决策 + 风格偏好（一次性收集） | — |
-| 5 | `rv-content-refiner` | 概念卡重排 + 增强标记 + **公式规则化 / 结构式联网校验出图** | `check-enhance-coverage.js` / `check-formula-coverage.js` |
-| 6 | `rv-quiz-designer` | 六类题型出题，必背考点全覆盖 | `check-explanation.js` |
-| 7 | `rv-answer-verifier` | 逐题双源验证答案 | `answer-audit.md` |
-| 8 | `rv-verifier` ① | `data.json` 结构校验 | — |
-| 9 | `rv-builder` | 主题构建 + `patch-enhance.js` 注入增强能力 | 注入点全绿 |
-| 10 | 主编排 | 装配成品网页（公式 MathML、结构式 SVG 内联） | 无占位符残留 |
-| 11 | `rv-verifier` ② | 页面验收 AC1-AC15 | `check-theme.js` / `check-quiz-logic.js` |
-| 12 | `rv-polisher` | 深度彻查 UI/UX 与 bug | `recheck` |
-| 13 | 主编排 | 演进记录分层归档 | — |
+| 阶段 | 工位 | 核心职责 | 关卡 / 产物 |
+|---|---|---|---|
+| **1. 数据底座** | `rv-doc-extractor` + `rv-data-builder` | 解析清洗、提取完整性校验、通读建模、公式/化学式语义标记 | `check-extraction.js` / `check-categories.js` / `check-formulas.js` |
+| **2. 学科创意** | 主编排 | 诊断学科痛点，选定路线（A 兜底 / B 创意）、视觉气质与特色交互构想 | 写入 `config` |
+| **3. 深化核验** | `rv-content-refiner` + `rv-quiz-designer` + `rv-answer-verifier` + `rv-verifier`① | 考点保真重构、化学结构式权威库四级校验出图、必背全覆盖出题、双源审题 | `build-formulas.py` / `check-explanation.js` / `answer-audit.md` |
+| **4. 构建打磨** | `rv-builder` + `rv-verifier`② + `rv-polisher` + `rv-module-developer` | 按路线 A/B 生成单文件网页 → 分层验收（Core-1~10；路线 A 追加模板审计）→ 体验打磨 | `index.html` / `polish-report.md` |
+| **5. 成长复盘** | 主编排（双维沉淀） | 新通用坑按永久编号顺延固化进 `GUARDRAILS.md`（通用/v3 分层）与脚本；好创意沉淀进创意范式区（`P*`）或模块库 `manifest.json` | 持续进化、永不断号 |
 
 ---
 
