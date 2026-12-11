@@ -141,6 +141,10 @@ if (isV3Template) {
     && /state\.activeCreativeTab\s*=\s*null/.test(subClickBlock);
   check('点击侧栏小节可从实验室/速览切回知识卡', subResetsMode,
     subResetsMode ? '' : '.sidebar-subcategory 点击分支未重置 sidebarMode="knowledge" 与 activeCreativeTab=null');
+
+  const formulaEqNoYScroll = /\.formula-eq\s*\{[^}]*overflow-x\s*:\s*auto[^}]*overflow-y\s*:\s*hidden/.test(src);
+  check('公式容器 .formula-eq 已禁止幽灵竖向滚动条', formulaEqNoYScroll,
+    formulaEqNoYScroll ? '' : '.formula-eq 裸写 overflow-x:auto 会隐式触发 overflow-y:auto，导致 MathML 分式旁出现竖向滚动条');
 }
 
 /* ── 主题 RGB 同步与扩展组件 CSS 挂载统一校验（护栏 #54 / #55） ── */

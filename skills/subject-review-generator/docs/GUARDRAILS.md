@@ -5,7 +5,7 @@
 > - **第二部分 · v3 统一模板与扩展组件专项护栏**：三栏 Soft UI 骨架、主题变量闭环、增强标记与扩展组件 CSS 挂载/视觉统一红线。
 > - **第三部分 · 学科扩展组件设计范式（持续成长）**：记录实践中验证过、适合在原模板上通过 `RV_KIT` 挂载的高价值互动组件范式。
 >
-> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#59`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
+> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#60`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
 
 ---
 
@@ -136,6 +136,8 @@
 - **`#57`** **知识卡异步过渡动画切视图前必须取消，严防知识卡串进题目页**——`transitionKnowledgeList()` 通过 300ms `setTimeout` 与 `transitionend` 异步往 `dom.mainContent` `appendChild(.concept-grid)`；若用户在 300ms 内切到「题目」「实验室」或「速览」，未取消的定时器会直接把整片知识卡网格塞到题目列表底部。规则：保存定时器句柄，提供 `cancelKnowledgeTransition()`，所有非 knowledge 渲染入口与模式切换先调它；`applyNew()` 开头检查 `token !== knowledgeAnimToken || state.sidebarMode !== 'knowledge'` 直接中止。校验：`check-quiz-logic.js` 强制检查。
 
 - **`#58`** **从实验室/速览点侧栏任意导航入口（章节、小节、搜索、收藏）必须立刻切回知识卡**——此前 `.sidebar-subcategory` 点击分支漏写 `state.sidebarMode = 'knowledge'; state.activeCreativeTab = null; syncModeToggleUI()`，导致在互动实验室点击侧栏小节毫无反应；另从实验室点已展开章节时不得把该章误折叠。规则：章节头、小节、收藏、搜索全入口统一重置 `sidebarMode='knowledge'`、`activeCreativeTab=null` 与 `btnEnhance.active`。校验：`check-quiz-logic.js` 强制检查。
+
+- **`#59`** **横向滚动容器禁止裸写 `overflow-x:auto`（防幽灵竖向滚动条）**——按 CSS 规范，仅设 `overflow-x:auto` 会把默认的 `overflow-y:visible` 隐式提升为 `overflow-y:auto`；MathML 分式/上下标或表格单元格哪怕只比行框高出 1px，就会在右侧画出难看的竖向滚动条（`▲ ▮ ▼`）。规则：`.formula-eq`、`.enh-cmp-scroll`/`.cmp-scroll`、`.rv-table-wrap` 一律写 `overflow-x:auto; overflow-y:hidden`，且 `.formula-eq` 留足垂直 `padding:6px 4px` 与 `line-height:1.8` 防裁切；外层 `.app-detail` 改为 `overflow:hidden`（仅内层 `.app-detail-content` 负责滚动）。校验：`check-quiz-logic.js` 自动检查。
 
 ---
 

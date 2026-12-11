@@ -357,6 +357,7 @@
 .rv-table-wrap {
   width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);

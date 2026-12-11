@@ -351,7 +351,7 @@ img,svg{display:block}
 }
 .app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;
   background:transparent;z-index:1;position:relative;}
-.app-detail{min-height:0;grid-area:detail;display:flex;flex-direction:column;overflow-y:auto;position:relative;z-index:2;
+.app-detail{min-height:0;grid-area:detail;display:flex;flex-direction:column;overflow:hidden;position:relative;z-index:2;
   background:linear-gradient(180deg,#fafbfd 0%,var(--bg-sidebar) 100%);
   border-left:1px solid var(--color-border-soft);
   box-shadow:-8px 0 28px rgba(var(--header-rgb),0.10);
@@ -1165,7 +1165,7 @@ img,svg{display:block}
 /* Enhance markers — support both enh-* (template) and cmp-* (patch-enhance JS) */
 .enh-cmp,.cmp-wrap{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--elev-2);background:var(--bg-card)}
 .enh-cmp-head,.cmp-head{background:var(--cmp-head-bg);color:var(--cmp-head-fg);padding:9px var(--space-3);font-weight:650;font-size:.86rem;box-shadow:0 4px 14px rgba(var(--header-rgb),0.18);line-height:1.35;border-bottom:1px solid var(--cmp-head-line)}
-.enh-cmp-scroll{overflow-x:auto}
+.enh-cmp-scroll,.cmp-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .enh-cmp-table,.cmp-table{width:100%;border-collapse:collapse;border-spacing:0;font-size:.82rem;table-layout:fixed;margin:0}
 .enh-cmp-table th,.cmp-table th{background:var(--cmp-th-bg);color:var(--cmp-th-fg);text-align:left;padding:7px var(--space-3);border-bottom:1px solid var(--color-border);font-weight:600;vertical-align:top;word-break:break-word}
 .enh-cmp-table td,.cmp-table td,.cmp-table .cmp-cell{padding:7px var(--space-3);border-bottom:1px solid var(--color-border-soft);vertical-align:top;line-height:1.55;text-align:left;word-break:break-word;overflow-wrap:anywhere}
@@ -1227,8 +1227,8 @@ img,svg{display:block}
   display:block;width:auto;max-width:100%;height:auto;max-height:200px;
 }
 .formula-chem .formula-svg svg{max-height:190px}
-.formula-eq{font-size:.92rem;line-height:1.6;color:var(--text-main);overflow-x:auto;padding:2px 0}
-.formula-eq math{font-size:1.05em}
+.formula-eq{font-size:.92rem;line-height:1.8;color:var(--text-main);overflow-x:auto;overflow-y:hidden;padding:6px 4px}
+.formula-eq math{display:inline-block;font-size:1.05em;padding:2px 0;vertical-align:middle}
 .formula-cap{
   margin-top:8px;font-size:.72rem;line-height:1.5;color:var(--text-muted);
   letter-spacing:.01em;font-weight:500;
@@ -1641,6 +1641,7 @@ math annotation,math annotation *{display:none!important}
 .rv-table-wrap {
   width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);

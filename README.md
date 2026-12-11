@@ -43,7 +43,7 @@ bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能�
 
 | 步骤 | 工位 | 核心动作与硬性闸门 |
 |---|---|---|
-| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#58` + `P1–P3`），明确全部红线 |
+| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#59` + `P1–P3`），明确全部红线 |
 | **1** | 初始化 | 提取路径与学科名 → 建 `data/{raw,processed,sample,temporary}` 与 `<学科名>/` → 预置 `基础模板-复习页-v3.html` 副本 |
 | **2** | `rv-doc-extractor` + `rv-data-builder` | 多格式提取 → 清洗去噪 → `check-extraction.js` 防静默少提 → AI 通读建模 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` |
 | **3** | **头脑风暴（必做）** | **在 `data.json` 产出并通读后执行**：Agent 查模块库并自主判断是否建议 1～3 个 `RV_KIT` 学科互动组件，连同配色偏好一次性向用户确认并写入 `config` |
@@ -143,7 +143,7 @@ node skills/subject-review-generator/scripts/build-from-kit.js --out-template
 
 ## 五、持续成长机制
 
-- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#58`**（不重排、不删历史编号，新通用坑从 `#59` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
+- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#59`**（不重排、不删历史编号，新通用坑从 `#60` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
 - **`skills/subject-review-generator/docs/EVOLUTION.md`**：记录重大架构演进与踩坑根因的来龙去脉。
 - **`skills/subject-review-generator/modules/manifest.json`**：公共可复用交互模块注册表。
 
