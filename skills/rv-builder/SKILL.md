@@ -58,7 +58,7 @@ description: 网页构建。支持双轨模式：路线 A 稳健兜底（v3 模�
 - 直接消费经 `rv-verifier` 阶段①校验通过的 `xxx/data/processed/data.json`（含 `categories`、`questions`、`formulas` 及可选学科扩展字段）；
 - 结合学科特质从零设计最契合学习直觉的整站架构、视觉系统与交互体验（可参考 `ui-ux-pro-max`、`emil-design-eng`、`web-animations`、`de-slop`）；
 - **构建期单文件打包要求**：
-  1. 编写构建脚本（放于 `xxx/data/temporary/build-page.mjs`）读取 `data.json`，调用 `<同级skill:subject-review-generator>/vendor/katex/katex.min.js` 的 `katex.renderToString(latex, { output: 'mathml' })` 深度展开正文、选项、答案（行内模式）与解析中的全部 `[[math:id]]`，并内联已校验的 `[[chem:id]]` 矢量 SVG；
+  1. 编写构建脚本（放于 `xxx/data/temporary/build-page.mjs`）读取 `data.json`，**可直接 `require('<同级skill:subject-review-generator>/scripts/lib/formula-renderer.js').expandData(data)`** 一键完成正文、摘要、选项、答案（行内模式）与解析中全部 `[[math:id]]`（KaTeX MathML）和 `[[chem:id]]`（内联 SVG）的深度展开；
   2. 所有 CSS、JS、展开后的数据打包进单一 `xxx/<学科名>/index.html`，零外部 CDN/字体请求，双击即开；
   3. 保证完整的核心复习体验：清晰的章节与知识点浏览/搜索、掌握度标记与进度持久化（`localStorage` 键带学科标识防串）、全部已启用题型的作答/判分/解析查看、以及全题型错题本收录与移除；
   4. 遵循 `GUARDRAILS.md` 第一部分（判分同类型归一化、无障碍对比度 ≥ 4.5:1、MathML `annotation` 隐藏与 `nowrap`、移动端响应式可用）。

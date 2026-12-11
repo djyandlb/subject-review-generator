@@ -44,7 +44,7 @@ try {
 const fails = []
 const warns = []
 const ids = new Map()
-let chemTotal = 0, chemVerified = 0, chemPlaceholder = 0, mathTotal = 0
+let chemTotal = 0, chemVerified = 0, chemPlaceholder = 0, chemPending = 0, mathTotal = 0
 const all = []
 
 const INCHIKEY_RE = /^[A-Z]{14}-[A-Z]{10}-[A-Z]$/
@@ -96,6 +96,9 @@ const STYLES = new Set(['default', 'blue', 'mono'])
         chemPlaceholder++
         if (!c.note) fails.push('F6 ' + where + ' 占位缺 note（写明原文何处提到、待补什么化合物）')
         if (requireVerified) fails.push('F7 ' + where + ' 仍为占位，交付前必须完成检索与校验')
+      } else if (!requireVerified && !c.smiles && !c.svg && c.verified !== true) {
+        /* 建模刚结束、尚未运行 build-formulas.py 查库的合规待检态（smiles 按护栏留空） */
+        chemPending++
       } else {
         if (!c.smiles) fails.push('F5 ' + where + ' 非占位但缺 smiles')
         if (c.verified !== true) fails.push('F5 ' + where + ' verified 未置 true（必须经 PubChem 定案 + ChEBI 复核的四级校验）')
@@ -128,6 +131,7 @@ all.forEach(a => {
 const result = {
   chem_total: chemTotal,
   chem_verified: chemVerified,
+  chem_pending: chemPending,
   chem_placeholder: chemPlaceholder,
   math_total: mathTotal,
   fail: fails.length,
@@ -140,7 +144,7 @@ if (asJson) {
   console.log(JSON.stringify(result, null, 2))
 } else {
   console.log('=== formulas 结构校验 ===')
-  console.log('chem ' + chemTotal + ' 条（verified ' + chemVerified + ' / 占位 ' + chemPlaceholder + '）| math ' + mathTotal + ' 条')
+  console.log('chem ' + chemTotal + ' 条（verified ' + chemVerified + ' / 待查库 ' + chemPending + ' / 占位 ' + chemPlaceholder + '）| math ' + mathTotal + ' 条')
   if (fails.length) {
     console.log('\n[FAIL] ' + fails.length + ' 项')
     fails.slice(0, 40).forEach(s => console.log('  ✗ ' + s))

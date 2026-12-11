@@ -11,11 +11,12 @@ if (process.argv.length < 3) { console.error('用法: node check-categories.js <
 const d = JSON.parse(fs.readFileSync(path.resolve(process.argv[2]), 'utf8'))
 const fails = []
 const MASTERY = ['掌握', '熟悉', '了解']
-const CHAPTER_RE = /第[一二三四五六七八九十\d]+章|绪论|概论|总论|导论|前言/
+const CHAPTER_RE = /第[一二三四五六七八九十百\d]+[章讲节部分篇]|(?:chapter|unit|part|module|section)\s*\d+|(?:模块|专题|单元)[一二三四五六七八九十\d]+|绪论|概论|总论|导论|前言/i
+const totalCats = (d.categories || []).length
 ;(d.categories || []).forEach(c => {
   if (!c.name || !String(c.name).trim()) fails.push('章节 ' + c.id + ' 的 name 为空')
-  else if (!CHAPTER_RE.test(String(c.name))) {
-    fails.push('章节 ' + c.id + ' 的 name「' + String(c.name).slice(0, 30) + '」无章号——须跑 renumber-chapters.js 生成「第N章 主题」（或绪论/概论/总论）')
+  else if (totalCats > 1 && !CHAPTER_RE.test(String(c.name))) {
+    fails.push('章节 ' + c.id + ' 的 name「' + String(c.name).slice(0, 30) + '」无章号——建议跑 renumber-chapters.js 或使用「第N章 / Chapter N / Unit N / 专题N」命名')
   }
   ;(c.subcategories || []).forEach(s => {
     if (!s.name || !String(s.name).trim()) fails.push('子分类 ' + c.id + '/' + s.id + ' 的 name 为空')
@@ -30,12 +31,16 @@ const CHAPTER_RE = /第[一二三四五六七八九十\d]+章|绪论|概论|总�
     if (!MASTERY.includes(k.mastery)) fails.push('概念 ' + k.id + ' 的 mastery 非法: 「' + k.mastery + '」（只取 掌握/熟悉/了解）')
   })
 })
-/* mastery 分布多样性：全一档 = mastery 判定未执行（AI 全填同档），须按资料逐条裁定 */
+/* mastery 分布多样性：概念数 ≥ 5 时全一档 = mastery 判定未执行，须按资料逐条裁定 */
 const mDist = {}
-;(d.categories || []).forEach(c => (c.concepts || []).forEach(k => { mDist[k.mastery] = (mDist[k.mastery] || 0) + 1 }))
+let totalConcepts = 0
+;(d.categories || []).forEach(c => (c.concepts || []).forEach(k => {
+  totalConcepts++
+  mDist[k.mastery] = (mDist[k.mastery] || 0) + 1
+}))
 const mKeys = Object.keys(mDist)
-if (mKeys.length <= 1) {
-  fails.push('mastery 全为同一档「' + (mKeys[0] || '空') + '」（' + (mDist[mKeys[0]] || 0) + ' 个概念）——mastery 判定未执行，须通读资料按重要性逐条裁定 掌握/熟悉/了解 三档')
+if (totalConcepts >= 5 && mKeys.length <= 1) {
+  fails.push('mastery 全为同一档「' + (mKeys[0] || '空') + '」（' + totalConcepts + ' 个概念）——mastery 判定未执行，须通读资料按重要性逐条裁定 掌握/熟悉/了解 三档')
 }
 const nCat = (d.categories || []).length
 const nCon = (d.categories || []).reduce((a, c) => a + (c.concepts || []).length, 0)

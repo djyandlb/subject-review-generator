@@ -81,18 +81,21 @@ function scanRefs(text, where, conceptId) {
     refs.get(id).push({ where, kind, conceptId })
   }
 }
-concepts.forEach(k => {
-  scanRefs(k.content, 'concept:' + k.id + ':content', k.id)
-  scanRefs(k.summary, 'concept:' + k.id + ':summary', k.id)
-})
-;(data.questions || []).forEach(q => {
-  scanRefs(q.stem, 'question:' + q.id + ':stem', q.chapter || '')
-  ;(q.options || []).forEach((o, i) => scanRefs(o, 'question:' + q.id + ':opt' + i, q.chapter || ''))
-  scanRefs(q.explanation, 'question:' + q.id + ':explanation', q.chapter || '')
-  /* answer 也是引用点：名词解释 / 简答 / 填空的答案正文公式密度比 stem 还高，
-     漏扫会把这些公式判成「已定义但无人引用」（C5 假报警）。 */
-  scanRefs(q.answer, 'question:' + q.id + ':answer', q.chapter || '')
-})
+/* 递归扫描节点中所有字符串字段（跳过 formulas 定义子树），兼容路线 B 学科扩展字段 */
+function scanNodeRefs(node, where, conceptId) {
+  if (typeof node === 'string') {
+    scanRefs(node, where, conceptId)
+  } else if (Array.isArray(node)) {
+    node.forEach((v, i) => scanNodeRefs(v, where + '[' + i + ']', conceptId))
+  } else if (node && typeof node === 'object') {
+    Object.keys(node).forEach(k => {
+      if (k === 'formulas') return
+      scanNodeRefs(node[k], where + ':' + k, conceptId)
+    })
+  }
+}
+concepts.forEach(k => scanNodeRefs(k, 'concept:' + k.id, k.id))
+;(data.questions || []).forEach(q => scanNodeRefs(q, 'question:' + q.id, q.chapter || ''))
 
 /* C1 引用必须有定义 */
 for (const [id, list] of refs) {

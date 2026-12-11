@@ -8,6 +8,7 @@
 const fs = require('fs')
 const path = require('path')
 const { execFileSync } = require('child_process')
+const { expandData } = require('./lib/formula-renderer')
 
 if (process.argv.length < 4) {
   console.error('用法: node assemble.js <data.json> <输出.html>')
@@ -72,7 +73,7 @@ const selected = Array.isArray(rawModules) ? rawModules
   : typeof rawModules === 'string' ? rawModules.split(',').map(s => s.trim()).filter(Boolean)
   : Object.keys(modules)
 /* 选中模块校验：已在注册表才允许指定（未登记/不存在的名称直接报错） */
-if (manifest && Array.isArray(rawModules) || (manifest && typeof rawModules === 'string')) {
+if (manifest && (Array.isArray(rawModules) || typeof rawModules === 'string')) {
   selected.forEach(function (n) {
     if (!modules[n]) throw new Error('选中模块不存在（模块库无此 JS）: ' + n)
     if (manifest && !(manifest.modules || {})[n]) throw new Error('选中模块未登记进 manifest.json，先运行 node scripts/gen-manifest.js: ' + n)
@@ -108,11 +109,18 @@ let frame = fs.readFileSync(path.join(baseDir, 'templates', 'frame.html'), 'utf8
 let css = fs.readFileSync(path.join(baseDir, 'templates', 'theme.css'), 'utf8')
 if (data.config && data.config.themeCss) css += '\n' + data.config.themeCss
 
+/* 5.5 统一展开公式与化学结构式占位符（与路线 A/B 共享引擎） */
+const expanded = expandData(data)
+data = expanded.data
+if (expanded.unresolvedRefs.length) {
+  console.warn('⚠ 存在未解析公式占位符: ' + expanded.unresolvedRefs.join(', '))
+}
+
 /* 6. 替换 4 个占位符
  *  - 一律函数式 replace：避免 replacement 字符串里 $&/$1 等记号被展开破坏产物
- *  - 数据注入转义 </script>：防 data.json 含该串时提前闭合脚本标签（脚本注入）
+ *  - 数据注入转义 </script（大小写不敏感）：防 data.json 含该串时提前闭合脚本标签
  */
-const jsonSafe = obj => JSON.stringify(obj).replace(/<\/script>/g, '<\\/script>')
+const jsonSafe = obj => JSON.stringify(obj).replace(/<\/script/gi, '<\\/script')
 frame = frame.replace('/*__RV_TITLE__*/', () => (data.subject || '复习') + ' 复习')
 frame = frame.replace('/*__RV_THEME__*/', () => css)
 frame = frame.replace('/*__RV_MODULES__*/', () => order.map(n => modules[n]).join('\n\n'))

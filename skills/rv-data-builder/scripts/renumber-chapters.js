@@ -38,12 +38,14 @@ function cnToNum(s) {
   if (i > 0 && i < s.length - 1) return (D[s[0]] || 0) * 10 + (D[s[i + 1]] || 0)
   return null
 }
-/* 提取中文/数字章号 */
+/* 提取中文/英文/数字章号 */
 function chapNum(name) {
-  const m = name.match(/第([一二三四五六七八九十\d]+)章/)
-  if (!m) return null
-  if (/^\d+$/.test(m[1])) return parseInt(m[1], 10)
-  return cnToNum(m[1])
+  const s = String(name || '')
+  const m = s.match(/第([一二三四五六七八九十\d]+)[章讲节部分篇]/)
+  if (m) return /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : cnToNum(m[1])
+  const en = s.match(/(?:chapter|unit|part|module|section)\s*(\d+)/i)
+  if (en) return parseInt(en[1], 10)
+  return null
 }
 /* 检测是否需要拉通（是否有重复/跳变章号；全无章号也需自动编号「第N章 主题」） */
 function needsRenumber(cats) {
@@ -60,7 +62,11 @@ function needsRenumber(cats) {
   return false
 }
 
-const cats = d.categories
+const cats = Array.isArray(d.categories) ? d.categories : []
+if (!cats.length) {
+  console.log('categories 为空，无需重排')
+  process.exit(0)
+}
 if (!needsRenumber(cats)) {
   console.log('章节编号已连续，无需重排 ✅')
   process.exit(0)

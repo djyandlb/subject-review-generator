@@ -19,14 +19,12 @@ catch (e) { console.error('读取/解析 data.json 失败（请确认 UTF-8 JSON
 const qs = d.questions || []
 if (!qs.length) { console.log('题库为空，无需去重'); process.exit(0) }
 
-/* 题干规范化：去空白/标点/全半角统一 + 数字归一（「只改数字」的近似题视为同一道）
- * 注：语序/选项顺序变化等更深层近似由出题后的 AI 人工复核兜底，脚本不做高风险误合并 */
+/* 题干规范化：去空白/标点/全半角统一，但保留数字（避免把 Ser-530 vs Ser-516、pH=2 vs pH=7 误合并） */
 function normStem(s) {
   return String(s || '')
     .replace(/[\s　]/g, '')
     .replace(/[，。；：？！、,.!?;:]/g, '')
     .replace(/[（）()]/g, '')
-    .replace(/\d+/g, '#')
     .toLowerCase()
 }
 /* 信息完整度评分（去重时留更全的） */
@@ -44,12 +42,13 @@ const order = new Map() // normStem -> 首现 index
 const removed = []
 const kept = []
 qs.forEach((q, i) => {
-  const key = normStem(q.stem)
-  if (!key) { kept.push(q); return }
+  const stemNorm = normStem(q.stem)
+  if (!stemNorm) { kept.push({ q, idx: i }); return }
+  /* 带题型去重：防止同名名词解释与简答/填空被误合并 */
+  const key = String(q.type || '') + '::' + stemNorm
   if (seen.has(key)) {
     const best = seen.get(key)
     if (infoScore(q) > infoScore(best)) {
-      /* 新题更全，替换 */
       removed.push(best.id)
       seen.set(key, q)
     } else {
@@ -61,8 +60,9 @@ qs.forEach((q, i) => {
   }
 })
 
-/* 保持题库原顺序（按首现位置排），避免按 id 重排打乱章节/难易语义 */
-const result = Array.from(seen.values()).sort((a, b) => (order.get(normStem(a.stem)) || 0) - (order.get(normStem(b.stem)) || 0))
+/* 保持题库原顺序，且不丢失 kept 中的特殊项 */
+const merged = Array.from(seen.entries()).map(([k, q]) => ({ q, idx: order.get(k) || 0 })).concat(kept)
+const result = merged.sort((a, b) => a.idx - b.idx).map(x => x.q)
 if (removed.length === 0) {
   console.log('题库无重复题，无需去重 ✅（共 ' + qs.length + ' 题）')
   process.exit(0)

@@ -2,11 +2,11 @@
 /* check-extraction.js — 提取完整性机器关卡（防「PDF 解析失败却静默通过」）
  * 用法: node check-extraction.js <源文档目录> <clean目录>
  * 职责:
- *   1. 对每个源文档（pdf/doc/docx/pptx/txt/md），确认存在对应清洗文件 <去扩展名>_clean.txt
- *   2. 统计 clean 文件有效字符量（去空白），PDF/DOC/DOCX/PPTX 源低于阈值 → FAIL（疑似解析失败/扫描版）
- *      ——防止「病理学.pdf 1.4MB 只提取 20 行、病理 综合.doc 0 行」这类静默失败
- *   3. 输出逐文件报告 + 汇总，AI 据此决定是否补跑备选方案
- * 退出码: 0=全部通过  1=有 FAIL（打回补跑备选，不许带病进入 data.json 建模）
+ *   1. 对源文档目录中每个真实源文档（自动跳过 data/、script/ 及输出子目录，不把清洗产物/报告当源文档）
+ *      确认存在对应清洗文件 <去扩展名>_clean.txt
+ *   2. 统计 clean 文件有效字符量：二进制文档（pdf/doc/docx/pptx/ppt）< 500 字符判 FAIL；
+ *      纯文本/Markdown 为空（0 字符）或缺失清洗文件也判 FAIL
+ * 退出码: 0=全部通过  1=有 FAIL
  */
 'use strict'
 const fs = require('fs')
@@ -21,19 +21,31 @@ const CLEAN = path.resolve(process.argv[3])
 if (!fs.existsSync(SRC)) { console.error('源文档目录不存在: ' + SRC); process.exit(1) }
 if (!fs.existsSync(CLEAN)) { console.error('clean 目录不存在: ' + CLEAN); process.exit(1) }
 
-/* 二进制型大文档（易解析失败），有效字符量低于阈值判 FAIL */
 const THRESHOLD = 500
 const BINARY_EXT = /\.(pdf|doc|docx|pptx|ppt)$/i
+const SKIP_DIRS = new Set(['data', 'script', 'scripts', 'node_modules', '.git', '__pycache__'])
+const GENERATED_FILES = new Set([
+  'parse-report.md', 'answer-audit.md', 'polish-report.md',
+  'check-report.md', 'verify-report.md'
+])
 
-/* 递归收集源文档 */
 const sources = []
-;(function walk(dir) {
+;(function walk(dir, depth) {
   fs.readdirSync(dir, { withFileTypes: true }).forEach(function (e) {
     const p = path.join(dir, e.name)
-    if (e.isDirectory()) walk(p)
-    else if (/\.(pdf|doc|docx|pptx|ppt|txt|md)$/i.test(e.name)) sources.push(p)
+    if (e.isDirectory()) {
+      if (SKIP_DIRS.has(e.name.toLowerCase())) return
+      if (path.resolve(p) === CLEAN) return
+      /* 跳过已生成的学科输出子目录（含 index.html 或 answer-audit.md） */
+      if (depth >= 0 && (fs.existsSync(path.join(p, 'index.html')) || fs.existsSync(path.join(p, 'answer-audit.md')))) return
+      walk(p, depth + 1)
+    } else if (/\.(pdf|doc|docx|pptx|ppt|txt|md)$/i.test(e.name)) {
+      const lower = e.name.toLowerCase()
+      if (lower.endsWith('_clean.txt') || GENERATED_FILES.has(lower)) return
+      sources.push(p)
+    }
   })
-})(SRC)
+})(SRC, 0)
 
 if (!sources.length) { console.log('⚠ 源文档目录无受支持文件（pdf/doc/docx/pptx/txt/md）'); process.exit(1) }
 
@@ -47,19 +59,26 @@ sources.forEach(function (src) {
   const isBinary = BINARY_EXT.test(src)
   if (!fs.existsSync(cleanPath)) {
     nMiss++
-    console.log('  ⚠ ' + path.basename(src) + ' → 无清洗文件 ' + base + '_clean.txt（未清洗/未提取）')
-    if (isBinary) { fails.push(path.basename(src) + ' 无清洗文件'); nFail++ }
+    nFail++
+    console.log('  ❌ ' + path.basename(src) + ' → 无清洗文件 ' + base + '_clean.txt（未提取或未清洗）')
+    fails.push(path.basename(src) + ' 无清洗文件 ' + base + '_clean.txt')
     return
   }
   const raw = fs.readFileSync(cleanPath, 'utf8')
   const lines = raw.split(/\r?\n/).filter(l => l.trim()).length
   const chars = raw.replace(/\s/g, '').length
   let verdict = '✅'
-  if (isBinary && chars < THRESHOLD) {
+  if (chars === 0) {
+    verdict = '❌ FAIL'
+    fails.push(path.basename(src) + ' 清洗后为空文件（0 有效字符）')
+    nFail++
+  } else if (isBinary && chars < THRESHOLD) {
     verdict = '❌ FAIL'
     fails.push(path.basename(src) + ' 有效字符仅 ' + chars + '（<' + THRESHOLD + '）疑似解析失败/扫描版，补跑备选方案')
     nFail++
-  } else nOk++
+  } else {
+    nOk++
+  }
   console.log('  ' + verdict + ' ' + path.basename(src) + ' → ' + lines + ' 行 / ' + chars + ' 有效字符')
 })
 console.log('── 汇总 ──')
@@ -70,4 +89,4 @@ if (fails.length) {
   console.log('  备选：extract-pdf-pdftotext.sh（PDF）/ LibreOffice（.ppt）等，见 rv-doc-extractor 步骤 2')
   process.exit(1)
 }
-console.log('✅ 全部源文档提取完整（二进制文档有效字符 ≥ ' + THRESHOLD + '）')
+console.log('✅ 全部源文档提取完整（无缺失清洗文件，二进制文档有效字符 ≥ ' + THRESHOLD + '）')

@@ -50,34 +50,37 @@ qs.forEach(function (q) {
   if (why) fails.push({ id: q.id, type: type, stem: stem.slice(0, 24), why: why })
   else pass++
 
-  /* B. options 纯文本 */
-  if ((q.options || []).length) {
-    const o0 = String(q.options[0] || '').trim()
-    if (/^[a-zA-Z][.、．)）]/.test(o0)) {
-      fails.push({ id: q.id, type: type, stem: stem.slice(0, 24), why: 'options 带序号前缀（「' + o0.slice(0, 20) + '…」）——模板再拼序号变「A. A. xxx」，须存纯文本选项' })
+  /* B. options 纯文本（检查全部选项，避免误杀 E. coli / S. aureus 等拉丁学名） */
+  if (Array.isArray(q.options) && q.options.length) {
+    const prefHits = q.options.filter((opt, idx) => {
+      const t = String(opt || '').trim()
+      const expectedLetter = String.fromCharCode(65 + idx)
+      return new RegExp('^' + expectedLetter + '[.、．)）](?!\\s*[a-z]{3,}\\b)', 'i').test(t)
+    })
+    if (prefHits.length >= 2 || (q.options.length >= 2 && /^[A-F][.、．)）]\s*[\u4e00-\u9fa5]/.test(String(q.options[0] || '').trim()))) {
+      fails.push({ id: q.id, type: type, stem: stem.slice(0, 24), why: 'options 带序号前缀（「' + String(q.options[0] || '').slice(0, 20) + '…」）——前端会自动拼序号，须存纯文本选项' })
     }
   }
 
-  /* C. 填空空占位统一「____」（4 个半角下划线）+ 多空答案分号/顿号分隔 */
+  /* C. 填空空占位统一「____」（只查下划线占位，不误杀正文普通空格；仅多空时校验答案分隔符） */
   if (type === 'fill') {
-    const blanks = stem.match(/[_＿]{2,}|\s{2,}/g) || []
+    const blanks = stem.match(/[_＿]{2,}/g) || []
     blanks.forEach(function (b) {
       if (b !== '____') {
-        fails.push({ id: q.id, type: 'fill', stem: stem.slice(0, 24), why: '填空空占位不统一（「' + b.slice(0, 10) + '」）——须统一为「____」（4 个半角下划线）' })
+        fails.push({ id: q.id, type: 'fill', stem: stem.slice(0, 24), why: '填空空占位不统一（「' + b.slice(0, 10) + '」）——建议统一为「____」（4 个半角下划线）' })
       }
     })
-    const ansLen = norm(ans).length
-    const hasSep = /[;；、,，]/.test(ans)
-    if (ansLen > 8 && !hasSep) {
-      fails.push({ id: q.id, type: 'fill', stem: stem.slice(0, 24), why: '填空答案 ' + ansLen + ' 字无分隔符（「' + ans.slice(0, 20) + '…」）——多空答案须用分号「；」或顿号「、」间隔' })
+    const hasSep = /[;；、,，\/]/.test(ans)
+    if (blanks.length >= 2 && !hasSep) {
+      fails.push({ id: q.id, type: 'fill', stem: stem.slice(0, 24), why: '题干有 ' + blanks.length + ' 个空位，但答案无分隔符（「' + ans.slice(0, 20) + '…」）——多空答案须用分号「；」或顿号「、」间隔' })
     }
   }
 
-  /* D. 名词解释 answer = 「答案：一句话解释」+「答题要点：abc」 */
+  /* D. 名词解释 answer 须为完整实质定义（≥10 字且非纯复读题干；不再强制锁死「答案：」字面格式，兼顾路线 B） */
   if (type === 'terminology') {
-    const t = ans.trim()
-    if (!/^答案[：:]/.test(t) || !/答题要点[：:]/.test(t)) {
-      fails.push({ id: q.id, type: 'terminology', stem: stem.slice(0, 24), why: '名解答案格式须为「答案：一句话解释\n答题要点：abc」——先答案完整解释定义，再列答题要点' })
+    const t = norm(ans)
+    if (t.length < 10 || t === norm(stem)) {
+      fails.push({ id: q.id, type: 'terminology', stem: stem.slice(0, 24), why: '名解答案过短或仅复读术语（' + t.length + ' 字）——须给出完整定义解释与核心要点' })
     }
   }
 
