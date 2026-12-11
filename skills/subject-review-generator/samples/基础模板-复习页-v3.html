@@ -802,19 +802,10 @@ img,svg{display:block}
 .concept-card-summary{
   position:relative;
   font-size:.78rem;color:var(--text-light);line-height:1.5;margin:0 0 var(--space-2);
-  min-height:0;min-width:0;align-self:stretch;
+  min-height:0;min-width:0;align-self:start;
   overflow:hidden;
-  display:block;word-break:break-word;
-}
-/* Fade only the last few glyphs on the last line — transparent start avoids dark-theme white haze */
-.concept-card-summary::after{
-  content:'';position:absolute;right:0;bottom:0;
-  width:2.75em;height:1.5em;
-  background:linear-gradient(90deg,transparent,var(--bg-card) 72%);
-  pointer-events:none;
-}
-.concept-card:hover .concept-card-summary::after{
-  background:linear-gradient(90deg,transparent,var(--bg-card-hover) 72%);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  word-break:break-word;
 }
 
 
@@ -2392,6 +2383,7 @@ function renderQuestionSidebar() {
 // RENDER: MAIN CONTENT
 // ============================================================
 function renderMain() {
+  if (state.sidebarMode !== 'knowledge') cancelKnowledgeTransition();
   if (state.sidebarMode === 'creative' && window.RV_KIT && typeof window.RV_KIT._renderActiveTab === 'function') {
     if (window.RV_KIT._renderActiveTab()) return;
     state.sidebarMode = 'knowledge';
@@ -2457,12 +2449,25 @@ function syncMasteryFilterUI() {
 }
 let knowledgeTransitionLock = false;
 let knowledgeAnimToken = 0;
+let knowledgeAnimTimer = null;
+function cancelKnowledgeTransition() {
+  knowledgeAnimToken++;
+  if (knowledgeAnimTimer) {
+    clearTimeout(knowledgeAnimTimer);
+    knowledgeAnimTimer = null;
+  }
+  knowledgeTransitionLock = false;
+}
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 function transitionKnowledgeList(concepts) {
   const root = dom.mainContent;
-  if (!root) return;
+  if (!root || state.sidebarMode !== 'knowledge') return;
+  if (knowledgeAnimTimer) {
+    clearTimeout(knowledgeAnimTimer);
+    knowledgeAnimTimer = null;
+  }
   const token = ++knowledgeAnimToken;
   const title = root.querySelector('.main-title');
   const sub = root.querySelector('.main-subtitle');
@@ -2477,9 +2482,9 @@ function transitionKnowledgeList(concepts) {
     : (oldEmpty ? [oldEmpty] : []);
 
   const applyNew = function () {
-    if (token !== knowledgeAnimToken) {
+    /* 异步回调防串页：模式已切换或有更新渲染到来时立刻中止，绝不往题目/实验室视图 append 知识卡 */
+    if (token !== knowledgeAnimToken || state.sidebarMode !== 'knowledge') {
       knowledgeTransitionLock = false;
-      transitionKnowledgeList(getFilteredConcepts());
       return;
     }
     if (oldGrid && oldGrid.parentNode) oldGrid.remove();
@@ -2512,12 +2517,16 @@ function transitionKnowledgeList(concepts) {
   const finish = function () {
     if (done) return;
     done = true;
+    knowledgeAnimTimer = null;
     applyNew();
   };
-  const timer = setTimeout(finish, 300);
+  knowledgeAnimTimer = setTimeout(finish, 300);
   leavers[0].addEventListener('transitionend', function onEnd(e) {
     if (e.target !== leavers[0] || (e.propertyName && e.propertyName !== 'opacity')) return;
-    clearTimeout(timer);
+    if (knowledgeAnimTimer) {
+      clearTimeout(knowledgeAnimTimer);
+      knowledgeAnimTimer = null;
+    }
     leavers[0].removeEventListener('transitionend', onEnd);
     finish();
   });
@@ -2564,6 +2573,7 @@ function renderMainKnowledge(opts) {
   });
 }
 function renderMainQuestions() {
+  cancelKnowledgeTransition();
   let questions, typeLabel;
   if (state.questionTab === 'wrongbook') {
     /* 覆盖全部题型：早年只遍历 choice/truefalse/terminology，多选题/填空/简答的错题永远查不到 */
@@ -2982,8 +2992,17 @@ function handleSearchInput() {
   clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
     state.searchQuery = dom.searchInput.value.trim();
-    if (state.searchQuery) { dom.searchClear.classList.remove('hidden'); }
-    else { dom.searchClear.classList.add('hidden'); }
+    if (state.searchQuery) {
+      dom.searchClear.classList.remove('hidden');
+      if (state.sidebarMode === 'creative' || state.sidebarMode === 'enhance') {
+        state.sidebarMode = 'knowledge';
+        state.activeCreativeTab = null;
+        if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+        syncModeToggleUI();
+      }
+    } else {
+      dom.searchClear.classList.add('hidden');
+    }
     renderAll();
   }, 200);
 }
@@ -2997,6 +3016,12 @@ function handleSearchClear() {
 }
 function handleFavoritesToggle() {
   state.showFavoritesOnly = !state.showFavoritesOnly;
+  if (state.showFavoritesOnly && state.sidebarMode !== 'knowledge') {
+    state.sidebarMode = 'knowledge';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
+  }
   if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active', state.showFavoritesOnly);
   renderAll();
 }
@@ -3004,37 +3029,56 @@ function handleSidebarClick(e) {
   const target = e.target;
   const header = target.closest('.sidebar-category-header');
   if (header) {
+    const wasOtherMode = state.sidebarMode !== 'knowledge';
     state.sidebarMode = 'knowledge';
     state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
     syncModeToggleUI();
     const catDiv = header.closest('.sidebar-category');
     const catId = catDiv.dataset.catId;
-    if (state.expandedCategories.has(catId)) state.expandedCategories.delete(catId);
-    else state.expandedCategories.add(catId);
+    if (wasOtherMode) {
+      /* 从实验室/速览切回章节时保持该章展开，不误折叠 */
+      state.expandedCategories.add(catId);
+    } else if (state.expandedCategories.has(catId)) {
+      state.expandedCategories.delete(catId);
+    } else {
+      state.expandedCategories.add(catId);
+    }
     state.activeCategoryId = catId;
     state.activeSubcategoryId = null;
     state.showFavoritesOnly = false;
     if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+    if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
     return;
   }
   const sub = target.closest('.sidebar-subcategory');
   if (sub) {
     e.stopPropagation();
+    state.sidebarMode = 'knowledge';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
     state.activeCategoryId = sub.dataset.catId;
     state.activeSubcategoryId = sub.dataset.subId;
     if (state.activeCategoryId) state.expandedCategories.add(state.activeCategoryId);
     state.showFavoritesOnly = false;
     if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+    if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
     return;
   }
   const qtab = target.closest('.sidebar-qtab');
   if (qtab) {
+    state.sidebarMode = 'question';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
     state.questionTab = qtab.dataset.qt;
     if (state.questionTab === 'wrongbook') {
       state.activeCategoryId = null;
     }
+    if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
     return;
   }
@@ -3157,8 +3201,10 @@ function handleMainClick(e) {
 function handleModeToggle(e) {
   const btn = e.target.closest('.sidebar-mode-btn');
   if (!btn) return;
+  if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
   state.sidebarMode = btn.dataset.mode;
   state.activeCreativeTab = null;
+  if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
   if (window.innerWidth <= 767) closeMobileSidebar();
   state.activeCategoryId = null;
   state.activeSubcategoryId = null;
@@ -3324,6 +3370,7 @@ function init() {
         renderDetailPanel();
       },
       switchTab(tabId) {
+        if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
         if (!tabId) {
           state.sidebarMode = 'knowledge';
           state.activeCreativeTab = null;
@@ -3331,13 +3378,16 @@ function init() {
           state.sidebarMode = 'creative';
           state.activeCreativeTab = tabId;
         }
+        if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
         syncModeToggleUI();
         if (window.innerWidth <= 767) closeMobileSidebar();
         renderAll();
       },
       switchToKnowledge(catId) {
+        if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
         state.sidebarMode = 'knowledge';
         state.activeCreativeTab = null;
+        if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
         if (catId) {
           state.activeCategoryId = catId;
           state.expandedCategories.add(catId);
@@ -3400,6 +3450,7 @@ function init() {
       dom.sidebarCreativeTabs.innerHTML = html;
     },
     _renderActiveTab() {
+      if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
       const tab = creativeTabs.find(t => t.id === state.activeCreativeTab) || creativeTabs[0];
       if (!tab || !dom.mainContent) return false;
       state.activeCreativeTab = tab.id;

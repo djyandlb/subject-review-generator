@@ -2,6 +2,7 @@
 // RENDER: MAIN CONTENT
 // ============================================================
 function renderMain() {
+  if (state.sidebarMode !== 'knowledge') cancelKnowledgeTransition();
   if (state.sidebarMode === 'creative' && window.RV_KIT && typeof window.RV_KIT._renderActiveTab === 'function') {
     if (window.RV_KIT._renderActiveTab()) return;
     state.sidebarMode = 'knowledge';
@@ -67,12 +68,25 @@ function syncMasteryFilterUI() {
 }
 let knowledgeTransitionLock = false;
 let knowledgeAnimToken = 0;
+let knowledgeAnimTimer = null;
+function cancelKnowledgeTransition() {
+  knowledgeAnimToken++;
+  if (knowledgeAnimTimer) {
+    clearTimeout(knowledgeAnimTimer);
+    knowledgeAnimTimer = null;
+  }
+  knowledgeTransitionLock = false;
+}
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 function transitionKnowledgeList(concepts) {
   const root = dom.mainContent;
-  if (!root) return;
+  if (!root || state.sidebarMode !== 'knowledge') return;
+  if (knowledgeAnimTimer) {
+    clearTimeout(knowledgeAnimTimer);
+    knowledgeAnimTimer = null;
+  }
   const token = ++knowledgeAnimToken;
   const title = root.querySelector('.main-title');
   const sub = root.querySelector('.main-subtitle');
@@ -87,9 +101,9 @@ function transitionKnowledgeList(concepts) {
     : (oldEmpty ? [oldEmpty] : []);
 
   const applyNew = function () {
-    if (token !== knowledgeAnimToken) {
+    /* 异步回调防串页：模式已切换或有更新渲染到来时立刻中止，绝不往题目/实验室视图 append 知识卡 */
+    if (token !== knowledgeAnimToken || state.sidebarMode !== 'knowledge') {
       knowledgeTransitionLock = false;
-      transitionKnowledgeList(getFilteredConcepts());
       return;
     }
     if (oldGrid && oldGrid.parentNode) oldGrid.remove();
@@ -122,12 +136,16 @@ function transitionKnowledgeList(concepts) {
   const finish = function () {
     if (done) return;
     done = true;
+    knowledgeAnimTimer = null;
     applyNew();
   };
-  const timer = setTimeout(finish, 300);
+  knowledgeAnimTimer = setTimeout(finish, 300);
   leavers[0].addEventListener('transitionend', function onEnd(e) {
     if (e.target !== leavers[0] || (e.propertyName && e.propertyName !== 'opacity')) return;
-    clearTimeout(timer);
+    if (knowledgeAnimTimer) {
+      clearTimeout(knowledgeAnimTimer);
+      knowledgeAnimTimer = null;
+    }
     leavers[0].removeEventListener('transitionend', onEnd);
     finish();
   });
@@ -174,6 +192,7 @@ function renderMainKnowledge(opts) {
   });
 }
 function renderMainQuestions() {
+  cancelKnowledgeTransition();
   let questions, typeLabel;
   if (state.questionTab === 'wrongbook') {
     /* 覆盖全部题型：早年只遍历 choice/truefalse/terminology，多选题/填空/简答的错题永远查不到 */

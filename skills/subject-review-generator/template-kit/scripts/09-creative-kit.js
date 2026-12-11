@@ -31,6 +31,7 @@
         renderDetailPanel();
       },
       switchTab(tabId) {
+        if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
         if (!tabId) {
           state.sidebarMode = 'knowledge';
           state.activeCreativeTab = null;
@@ -38,13 +39,16 @@
           state.sidebarMode = 'creative';
           state.activeCreativeTab = tabId;
         }
+        if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
         syncModeToggleUI();
         if (window.innerWidth <= 767) closeMobileSidebar();
         renderAll();
       },
       switchToKnowledge(catId) {
+        if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
         state.sidebarMode = 'knowledge';
         state.activeCreativeTab = null;
+        if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
         if (catId) {
           state.activeCategoryId = catId;
           state.expandedCategories.add(catId);
@@ -107,6 +111,7 @@
       dom.sidebarCreativeTabs.innerHTML = html;
     },
     _renderActiveTab() {
+      if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
       const tab = creativeTabs.find(t => t.id === state.activeCreativeTab) || creativeTabs[0];
       if (!tab || !dom.mainContent) return false;
       state.activeCreativeTab = tab.id;

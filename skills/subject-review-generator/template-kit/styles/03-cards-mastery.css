@@ -259,19 +259,10 @@
 .concept-card-summary{
   position:relative;
   font-size:.78rem;color:var(--text-light);line-height:1.5;margin:0 0 var(--space-2);
-  min-height:0;min-width:0;align-self:stretch;
+  min-height:0;min-width:0;align-self:start;
   overflow:hidden;
-  display:block;word-break:break-word;
-}
-/* Fade only the last few glyphs on the last line — transparent start avoids dark-theme white haze */
-.concept-card-summary::after{
-  content:'';position:absolute;right:0;bottom:0;
-  width:2.75em;height:1.5em;
-  background:linear-gradient(90deg,transparent,var(--bg-card) 72%);
-  pointer-events:none;
-}
-.concept-card:hover .concept-card-summary::after{
-  background:linear-gradient(90deg,transparent,var(--bg-card-hover) 72%);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  word-break:break-word;
 }
 
 

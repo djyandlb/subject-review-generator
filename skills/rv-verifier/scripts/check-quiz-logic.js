@@ -125,6 +125,22 @@ if (isV3Template) {
   const labelsNested = /if\s*\(\s*q\._type\s*===\s*'choice'\s*\)\s*\{\s*\n\s*const\s+labels\s*=/.test(quizFn);
   check('弹窗 labels 定义在多选题分支之前', quizFn.length > 0 && !labelsNested,
     labelsNested ? 'const labels 被锁在 choice 分支内，multi 分支引用即抛 ReferenceError' : '');
+
+  /* ── 交互与视觉回归防线（护栏 #56 / #57 / #58） ── */
+  const hasSummaryFadeBox = /\.concept-card-summary::after\s*\{[^}]*linear-gradient/i.test(src);
+  check('知识卡摘要无 ::after 渐隐色差方块', !hasSummaryFadeBox,
+    hasSummaryFadeBox ? '存在 .concept-card-summary::after 渐隐伪元素，会导致右下角色差方块（改用 -webkit-line-clamp）' : '');
+
+  const hasCancelTransition = /function\s+cancelKnowledgeTransition\s*\(/.test(src)
+    && /token\s*!==\s*knowledgeAnimToken\s*\|\|\s*state\.sidebarMode\s*!==\s*'knowledge'/.test(src);
+  check('知识卡切换动画具备防串页取消守卫', hasCancelTransition,
+    hasCancelTransition ? '' : '缺少 cancelKnowledgeTransition 或 sidebarMode 守卫，快速切题目页会把知识卡 append 进题目列表');
+
+  const subClickBlock = (src.match(/const\s+sub\s*=\s*target\.closest\('\.sidebar-subcategory'\)[\s\S]{0,600}?return;/) || [''])[0];
+  const subResetsMode = /state\.sidebarMode\s*=\s*'knowledge'/.test(subClickBlock)
+    && /state\.activeCreativeTab\s*=\s*null/.test(subClickBlock);
+  check('点击侧栏小节可从实验室/速览切回知识卡', subResetsMode,
+    subResetsMode ? '' : '.sidebar-subcategory 点击分支未重置 sidebarMode="knowledge" 与 activeCreativeTab=null');
 }
 
 /* ── 主题 RGB 同步与扩展组件 CSS 挂载统一校验（护栏 #54 / #55） ── */

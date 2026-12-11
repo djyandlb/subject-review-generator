@@ -6,8 +6,17 @@ function handleSearchInput() {
   clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
     state.searchQuery = dom.searchInput.value.trim();
-    if (state.searchQuery) { dom.searchClear.classList.remove('hidden'); }
-    else { dom.searchClear.classList.add('hidden'); }
+    if (state.searchQuery) {
+      dom.searchClear.classList.remove('hidden');
+      if (state.sidebarMode === 'creative' || state.sidebarMode === 'enhance') {
+        state.sidebarMode = 'knowledge';
+        state.activeCreativeTab = null;
+        if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+        syncModeToggleUI();
+      }
+    } else {
+      dom.searchClear.classList.add('hidden');
+    }
     renderAll();
   }, 200);
 }
@@ -21,6 +30,12 @@ function handleSearchClear() {
 }
 function handleFavoritesToggle() {
   state.showFavoritesOnly = !state.showFavoritesOnly;
+  if (state.showFavoritesOnly && state.sidebarMode !== 'knowledge') {
+    state.sidebarMode = 'knowledge';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
+  }
   if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active', state.showFavoritesOnly);
   renderAll();
 }
@@ -28,37 +43,56 @@ function handleSidebarClick(e) {
   const target = e.target;
   const header = target.closest('.sidebar-category-header');
   if (header) {
+    const wasOtherMode = state.sidebarMode !== 'knowledge';
     state.sidebarMode = 'knowledge';
     state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
     syncModeToggleUI();
     const catDiv = header.closest('.sidebar-category');
     const catId = catDiv.dataset.catId;
-    if (state.expandedCategories.has(catId)) state.expandedCategories.delete(catId);
-    else state.expandedCategories.add(catId);
+    if (wasOtherMode) {
+      /* 从实验室/速览切回章节时保持该章展开，不误折叠 */
+      state.expandedCategories.add(catId);
+    } else if (state.expandedCategories.has(catId)) {
+      state.expandedCategories.delete(catId);
+    } else {
+      state.expandedCategories.add(catId);
+    }
     state.activeCategoryId = catId;
     state.activeSubcategoryId = null;
     state.showFavoritesOnly = false;
     if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+    if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
     return;
   }
   const sub = target.closest('.sidebar-subcategory');
   if (sub) {
     e.stopPropagation();
+    state.sidebarMode = 'knowledge';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
     state.activeCategoryId = sub.dataset.catId;
     state.activeSubcategoryId = sub.dataset.subId;
     if (state.activeCategoryId) state.expandedCategories.add(state.activeCategoryId);
     state.showFavoritesOnly = false;
     if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+    if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
     return;
   }
   const qtab = target.closest('.sidebar-qtab');
   if (qtab) {
+    state.sidebarMode = 'question';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
     state.questionTab = qtab.dataset.qt;
     if (state.questionTab === 'wrongbook') {
       state.activeCategoryId = null;
     }
+    if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
     return;
   }
@@ -181,8 +215,10 @@ function handleMainClick(e) {
 function handleModeToggle(e) {
   const btn = e.target.closest('.sidebar-mode-btn');
   if (!btn) return;
+  if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
   state.sidebarMode = btn.dataset.mode;
   state.activeCreativeTab = null;
+  if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
   if (window.innerWidth <= 767) closeMobileSidebar();
   state.activeCategoryId = null;
   state.activeSubcategoryId = null;

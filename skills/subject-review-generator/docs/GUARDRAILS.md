@@ -5,7 +5,7 @@
 > - **第二部分 · v3 统一模板与扩展组件专项护栏**：三栏 Soft UI 骨架、主题变量闭环、增强标记与扩展组件 CSS 挂载/视觉统一红线。
 > - **第三部分 · 学科扩展组件设计范式（持续成长）**：记录实践中验证过、适合在原模板上通过 `RV_KIT` 挂载的高价值互动组件范式。
 >
-> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#56`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
+> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#59`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
 
 ---
 
@@ -130,6 +130,12 @@
 - **`#54`** **扩展组件 CSS 必须完整挂载且 100% 沿用 v3 Soft UI 视觉语言**——踩过四连坑：(1) `.sidebar-creative-section` 漏掉 `padding: 0 var(--space-4) var(--space-4)` 且按钮未复刻 `.sidebar-category`/`.sidebar-qtab` 实体卡，导致侧栏扩展入口贴死左边线、与上方章节树错位割裂；(2) 滑块 `input[type="range"]` 只写 `accent-color` 未重写 `-webkit-slider-runnable-track` / `thumb`，在 Windows 下变成难看的粗黑原生条；(3) 表格未走 `.rv-table-wrap` + `.rv-table`（复用 `--cmp-*`）且首列按钮未设 `white-space:nowrap`，把文字挤成三行竖条；(4) 扩展组件跳过 `fill-template.js` 导致统一样式未挂载或丢掉 `patch-enhance.js` 速览能力。规则：一律走 `patch-enhance.js` → `fill-template.js --creative`，组件 DOM 强制使用 `06-creative-slots.css`（`RV-KIT-STYLES`）预置类名，主区标题走 `.main-header`，严禁内联硬编码脱离主题的色值。校验：`check-quiz-logic.js` 自动检查 `RV-KIT-STYLES` 挂载、侧栏 padding、自定义滑块与 `.rv-table` 规则。
 
 - **`#55`** **换 `--color-accent` / `--color-header` 必须同步更新 `--accent-rgb` / `--header-rgb`**——模板全站悬浮态、阴影、侧栏图标底色、焦点环均依赖 `rgba(var(--accent-rgb), ...)` 与 `rgba(var(--header-rgb), ...)`；若 `theme.css` 只改了 `--color-accent` 没改 `--accent-rgb`，半个页面仍残留默认蓝色阴影，出现「半蓝半青」割裂。规则：`theme.css` 尽量成对提供 `-rgb` 三元组，`patch-enhance.js` 与 `build-from-kit.js` 亦自动从 hex 推导并补写 `--accent-rgb` / `--header-rgb`；`body` 顶部渐变走 `color-mix(in srgb, var(--bg-card) 38%, var(--bg-page))`，禁止硬编码 `#e8edf5`。
+
+- **`#56`** **禁止给 `.concept-card-summary` 盖 `::after` 渐隐伪元素**——无论起点是 `rgba(255,255,255,0)` 还是 `transparent`（等价于黑色透明 `rgba(0,0,0,0)`），在浅色/带色主题卡片右下角都会形成一块肉眼可见的灰暗矩形色差块（短摘要下尤其突兀）。规则：彻底移除 `.concept-card-summary::after`，改用原生 `display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden`。校验：`check-quiz-logic.js` 自动拦截 `.concept-card-summary::after` 渐隐规则。
+
+- **`#57`** **知识卡异步过渡动画切视图前必须取消，严防知识卡串进题目页**——`transitionKnowledgeList()` 通过 300ms `setTimeout` 与 `transitionend` 异步往 `dom.mainContent` `appendChild(.concept-grid)`；若用户在 300ms 内切到「题目」「实验室」或「速览」，未取消的定时器会直接把整片知识卡网格塞到题目列表底部。规则：保存定时器句柄，提供 `cancelKnowledgeTransition()`，所有非 knowledge 渲染入口与模式切换先调它；`applyNew()` 开头检查 `token !== knowledgeAnimToken || state.sidebarMode !== 'knowledge'` 直接中止。校验：`check-quiz-logic.js` 强制检查。
+
+- **`#58`** **从实验室/速览点侧栏任意导航入口（章节、小节、搜索、收藏）必须立刻切回知识卡**——此前 `.sidebar-subcategory` 点击分支漏写 `state.sidebarMode = 'knowledge'; state.activeCreativeTab = null; syncModeToggleUI()`，导致在互动实验室点击侧栏小节毫无反应；另从实验室点已展开章节时不得把该章误折叠。规则：章节头、小节、收藏、搜索全入口统一重置 `sidebarMode='knowledge'`、`activeCreativeTab=null` 与 `btnEnhance.active`。校验：`check-quiz-logic.js` 强制检查。
 
 ---
 

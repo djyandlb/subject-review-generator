@@ -405,6 +405,7 @@ function handleEnhanceClick() {
     renderAll();
     return;
   }
+  if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
   state._enhanceReturnMode = (state.sidebarMode === 'question') ? 'question' : 'knowledge';
   state.sidebarMode = 'enhance';
   state.activeCreativeTab = null;
