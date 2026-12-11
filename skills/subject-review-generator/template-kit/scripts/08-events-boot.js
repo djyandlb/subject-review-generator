@@ -1,0 +1,315 @@
+// ============================================================
+// EVENT HANDLERS
+// ============================================================
+let searchTimeout = null;
+function handleSearchInput() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    state.searchQuery = dom.searchInput.value.trim();
+    if (state.searchQuery) { dom.searchClear.classList.remove('hidden'); }
+    else { dom.searchClear.classList.add('hidden'); }
+    renderAll();
+  }, 200);
+}
+function handleSearchClear() {
+  dom.searchInput.value = '';
+  state.searchQuery = '';
+  dom.searchClear.classList.add('hidden');
+  renderAll();
+  dom.searchInput.focus();
+  setTimeout(() => collapseSearch(), 200);
+}
+function handleFavoritesToggle() {
+  state.showFavoritesOnly = !state.showFavoritesOnly;
+  if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active', state.showFavoritesOnly);
+  renderAll();
+}
+function handleSidebarClick(e) {
+  const target = e.target;
+  const header = target.closest('.sidebar-category-header');
+  if (header) {
+    state.sidebarMode = 'knowledge';
+    state.activeCreativeTab = null;
+    syncModeToggleUI();
+    const catDiv = header.closest('.sidebar-category');
+    const catId = catDiv.dataset.catId;
+    if (state.expandedCategories.has(catId)) state.expandedCategories.delete(catId);
+    else state.expandedCategories.add(catId);
+    state.activeCategoryId = catId;
+    state.activeSubcategoryId = null;
+    state.showFavoritesOnly = false;
+    if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+    renderAll();
+    return;
+  }
+  const sub = target.closest('.sidebar-subcategory');
+  if (sub) {
+    e.stopPropagation();
+    state.activeCategoryId = sub.dataset.catId;
+    state.activeSubcategoryId = sub.dataset.subId;
+    if (state.activeCategoryId) state.expandedCategories.add(state.activeCategoryId);
+    state.showFavoritesOnly = false;
+    if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+    renderAll();
+    return;
+  }
+  const qtab = target.closest('.sidebar-qtab');
+  if (qtab) {
+    state.questionTab = qtab.dataset.qt;
+    if (state.questionTab === 'wrongbook') {
+      state.activeCategoryId = null;
+    }
+    renderAll();
+    return;
+  }
+}
+function handleMainClick(e) {
+  const starBtn = e.target.closest('[data-star-concept]');
+  if (starBtn) { e.stopPropagation(); handleFavoriteConcept(starBtn.dataset.starConcept); return; }
+  const card = e.target.closest('.concept-card');
+  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); return; }
+  const opt = e.target.closest('.question-option');
+  if (opt && !opt.classList.contains('quiz-opt')) {
+    const qItem = opt.closest('.question-item');
+    const qid = qItem.dataset.qid;
+    const chosen = parseInt(opt.dataset.opt);
+    const bank = getQuestionBank();
+    const q = (bank.choice || []).find(q => q.id === qid);
+    if (!q) return;
+    const allOpts = qItem.querySelectorAll('.question-option');
+    const correct = (typeof q.answer === 'number') ? q.answer : parseInt(q.answer, 10);
+    allOpts.forEach(o => {
+      const val = parseInt(o.dataset.opt);
+      if (val === correct) o.classList.add('selected-correct');
+      if (val === chosen && chosen !== correct) o.classList.add('selected-wrong');
+      o.style.pointerEvents = 'none';
+    });
+    /* 主区点选判错同样要收进错题本，否则只有弹窗刷题的错题会被记录 */
+    if (chosen !== correct) addToWrongBook(q.id);
+    const reveal = qItem.querySelector('.question-answer-reveal');
+    if (reveal) reveal.classList.add('show');
+    return;
+  }
+  const tfBtn = e.target.closest('.question-tf-btn');
+  if (tfBtn) {
+    const qItem = tfBtn.closest('.question-item');
+    const qid = qItem.dataset.qid;
+    const chosenTrue = parseInt(tfBtn.dataset.opt) === 0;
+    const bank = getQuestionBank();
+    const q = (bank.truefalse || []).find(q => q.id === qid);
+    if (!q) return;
+    const answerTrue = tfAnswerIsTrue(q.answer);
+    const allTf = qItem.querySelectorAll('.question-tf-btn');
+    allTf.forEach(b => {
+      const valTrue = parseInt(b.dataset.opt) === 0;
+      if (valTrue === answerTrue) b.classList.add('selected-correct');
+      if (valTrue === chosenTrue && chosenTrue !== answerTrue) b.classList.add('selected-wrong');
+      b.style.pointerEvents = 'none';
+    });
+    if (chosenTrue !== answerTrue) addToWrongBook(q.id);
+    const reveal = qItem.querySelector('.question-answer-reveal');
+    if (reveal) reveal.classList.add('show');
+    return;
+  }
+  const termItem = e.target.closest('.terminology-item');
+  if (termItem) {
+    const answer = termItem.querySelector('.terminology-answer');
+    if (answer) answer.classList.toggle('show');
+    return;
+  }
+  const checkBtn = e.target.closest('.btn-check-multi');
+  if (checkBtn) {
+    const qItem = checkBtn.closest('.question-item');
+    const bank = getQuestionBank();
+    const q = (bank.multi || []).find(q => q.id === qItem.dataset.qid);
+    if (!q) return;
+    const checked = Array.from(qItem.querySelectorAll('.multi-opt input:checked')).map(i => parseInt(i.value, 10)).sort(function (a, b) { return a - b; });
+    const correct = (Array.isArray(q.answer) ? q.answer.slice() : []).sort(function (a, b) { return a - b; });
+    const isCorrect = checked.length > 0 && JSON.stringify(checked) === JSON.stringify(correct);
+    qItem.querySelectorAll('.multi-opt').forEach(o => {
+      const val = parseInt(o.querySelector('input').value);
+      if (correct.indexOf(val) >= 0) o.classList.add('selected-correct');
+      if (checked.indexOf(val) >= 0 && correct.indexOf(val) < 0) o.classList.add('selected-wrong');
+      o.querySelector('input').disabled = true;
+    });
+    const reveal = qItem.querySelector('.question-answer-reveal');
+    if (reveal) reveal.classList.add('show');
+    // 结果提示：明确告知对错与漏选/多选，不再只靠颜色
+    const tf = qItem.querySelector('.multi-result-tip');
+    if (tf) {
+      const missed = correct.filter(function (v) { return checked.indexOf(v) < 0; });
+      const extra = checked.filter(function (v) { return correct.indexOf(v) < 0; });
+      var tip = isCorrect ? '✓ 全对' : ('✗ 答错' + (missed.length ? '，漏选 ' + missed.length + ' 项' : '') + (extra.length ? '，多选 ' + extra.length + ' 项' : ''));
+      tf.className = 'multi-result-tip ' + (isCorrect ? 'is-correct' : 'is-wrong');
+      tf.textContent = tip;
+    }
+    if (!isCorrect) addToWrongBook(q.id);
+    checkBtn.disabled = true;
+    return;
+  }
+    const mtag = e.target.closest('.mastery-tag');
+  if (mtag) {
+    const next = mtag.dataset.mastery || null;
+    if ((state.masteryFilter || null) === next) return;
+    state.masteryFilter = next;
+    saveProgress();
+    renderMainKnowledge({ animate: true });
+    return;
+  }
+  const relLink = e.target.closest('.detail-related-link');
+  if (relLink) {
+    // Save current concept to history before navigating to question
+    if (state.selectedDetail && state.selectedDetail.type === 'concept') {
+      state.detailHistory.push({ ...state.selectedDetail });
+    }
+    state.selectedDetail = { type: 'question', id: relLink.dataset.qid, qtype: relLink.dataset.qtype };
+    renderDetailPanel();
+    return;
+  }
+  // Back button in detail panel
+  const backBtn = e.target.closest('.detail-back-btn');
+  if (backBtn) {
+    if (state.detailHistory.length > 0) {
+      state.selectedDetail = state.detailHistory.pop();
+    } else {
+      state.selectedDetail = null;
+    }
+    renderDetailPanel();
+    return;
+  }
+}
+function handleModeToggle(e) {
+  const btn = e.target.closest('.sidebar-mode-btn');
+  if (!btn) return;
+  state.sidebarMode = btn.dataset.mode;
+  state.activeCreativeTab = null;
+  if (window.innerWidth <= 767) closeMobileSidebar();
+  state.activeCategoryId = null;
+  state.activeSubcategoryId = null;
+  state.masteryFilter = null;
+  state.selectedDetail = null;
+  state.showFavoritesOnly = false;
+  if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
+  document.querySelectorAll('.sidebar-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === state.sidebarMode));
+  renderAll();
+}
+function toggleMobileSidebar() {
+  state.sidebarOpen = !state.sidebarOpen;
+  if (state.sidebarOpen) {
+    dom.sidebar.classList.add('show');
+    dom.sidebarOverlay.classList.add('show');
+    document.body.style.overflow = 'hidden';
+  } else {
+    closeMobileSidebar();
+  }
+}
+function closeMobileSidebar() {
+  state.sidebarOpen = false;
+  dom.sidebar.classList.remove('show');
+  dom.sidebarOverlay.classList.remove('show');
+  document.body.style.overflow = '';
+}
+function handleDetailClose() { closeDetail(); }
+function handleDetailStar(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const starBtn = e.target.closest('[data-star-concept]');
+  if (starBtn) { handleFavoriteConcept(starBtn.dataset.starConcept); }
+}
+function handleWindowResize() {
+  if (window.innerWidth > 1024) {
+    dom.appDetail.classList.remove('show');
+    dom.detailOverlay.style.display = 'none';
+    dom.sidebar.classList.remove('show');
+    dom.sidebarOverlay.classList.remove('show');
+    document.body.style.overflow = '';
+    state.sidebarOpen = false;
+  }
+}
+
+// ============================================================
+// RENDER ALL
+// ============================================================
+function renderAll() {
+  renderSidebar();
+  renderMain();
+  if (state.selectedDetail) { renderDetailPanel(); }
+  else { if (window.innerWidth <= 1024) { dom.appDetail.classList.remove('show'); dom.detailOverlay.style.display = 'none'; } }
+  updateFavCount();
+  saveProgress();
+}
+
+// ============================================================
+// INITIALIZATION
+// ============================================================
+function init() {
+  initDom();
+  loadFavorites();
+  loadWrongBook();
+  loadProgress();
+  syncModeToggleUI();
+  updateFavCount();
+  if (dom.sidebarTree) dom.sidebarTree.addEventListener('click', handleSidebarClick);
+  if (dom.sidebarQuestionTabs) dom.sidebarQuestionTabs.addEventListener('click', handleSidebarClick);
+  if (dom.sidebarCreativeTabs) dom.sidebarCreativeTabs.addEventListener('click', function(e) { const btn = e.target.closest('[data-creative-tab]'); if (btn && window.RV_KIT) window.RV_KIT.switchTab(btn.dataset.creativeTab); });
+  if (window.RV_KIT && typeof window.RV_KIT._mountHeaderActions === 'function') window.RV_KIT._mountHeaderActions();
+  if (dom.mainContent) dom.mainContent.addEventListener('click', handleMainClick);
+  if (dom.detailBody) dom.detailBody.addEventListener('click', handleMainClick);
+  // Search events
+  if (dom.searchInput) dom.searchInput.addEventListener('input', handleSearchInput);
+  if (dom.searchClear) dom.searchClear.addEventListener('click', handleSearchClear);
+  if (dom.searchTrigger) dom.searchTrigger.addEventListener('click', expandSearch);
+  syncSearchCollapsedWidth();
+  window.addEventListener('resize', syncSearchCollapsedWidth);
+  if (dom.searchInput) dom.searchInput.addEventListener('blur', function(e) {
+    const related = e.relatedTarget;
+    if (related && related.closest('#searchWrap')) return;
+    if (state.searchQuery || dom.searchInput.value.trim()) return;
+    setTimeout(() => collapseSearch(), 200);
+  });
+  if (dom.searchInput) dom.searchInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !state.searchQuery) {
+      dom.searchInput.value = '';
+      dom.searchWrap.classList.remove('expanded');
+      dom.searchInput.blur();
+    }
+  });
+  // Other events
+  if (dom.btnFavorites) dom.btnFavorites.addEventListener('click', handleFavoritesToggle);
+  if (dom.btnHamburger) dom.btnHamburger.addEventListener('click', toggleMobileSidebar);
+  if (dom.sidebarOverlay) dom.sidebarOverlay.addEventListener('click', closeMobileSidebar);
+  if (dom.detailOverlay) dom.detailOverlay.addEventListener('click', closeDetail);
+  if (dom.btnQuiz) dom.btnQuiz.addEventListener('click', openQuizModal);
+  if (dom.detailClose) dom.detailClose.addEventListener('click', handleDetailClose);
+  if (dom.detailBack) dom.detailBack.addEventListener('click', handleDetailClose);
+  if (dom.detailStar) dom.detailStar.addEventListener('click', handleDetailStar);
+  if (dom.quizModalClose) dom.quizModalClose.addEventListener('click', closeQuizModal);
+  if (dom.quizModalOverlay) dom.quizModalOverlay.addEventListener('click', function(e) { if (e.target === dom.quizModalOverlay) closeQuizModal(); });
+  if (dom.sidebarModeToggle) dom.sidebarModeToggle.addEventListener('click', handleModeToggle);
+  const sidebarClose = document.getElementById('sidebarClose');
+  if (sidebarClose) sidebarClose.addEventListener('click', closeMobileSidebar);
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    // Ctrl+K or / to focus search
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      e.preventDefault();
+      expandSearch();
+    }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && document.activeElement === document.body) {
+      e.preventDefault();
+      expandSearch();
+    }
+    // Escape: quiz > detail > sidebar > search
+    if (e.key === 'Escape') {
+      if (state.quizState) { closeQuizModal(); return; }
+      if (state.selectedDetail) { closeDetail(); return; }
+      if (state.sidebarOpen) { closeMobileSidebar(); return; }
+      if (state.searchQuery) { handleSearchClear(); return; }
+    }
+  });
+  window.addEventListener('resize', handleWindowResize);
+  window.addEventListener('resize', syncMasteryPill);
+  window.addEventListener('beforeunload', saveProgress);
+  renderAll();
+  resumeStudyFocus();
+}

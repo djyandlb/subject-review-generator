@@ -25,10 +25,12 @@
 | **结论可复查** | 每张图、每道题、每个公式都能追到权威来源 | 结构式走 PubChem 定案 + ChEBI 复核 + RDKit 四级校验；答案经双源核对产出 `answer-audit.md` |
 | **交互零报错** | 判分准确、错题本可靠、可读性达标、移动端可用 | 通用核心验收（Core-1~Core-10）全路线必过 |
 
-### 双轨构建路线
+### 双轨构建路线（基于模块化 `template-kit/`）
 
-- **路线 A · 稳健兜底（Fallback）**：直接沿用 `基础模板-复习页-v3.html` + `patch-enhance.js` + `fill-template.js`，配套 `render-compare.js` + `check-theme.js` 把关。适合超厚教材求稳、赶时间，或作为创意方案的随时回退安全网。
-- **路线 B · 创意构建（Creative — 魔改模板 / 自由定制合一）**：共享同一份严密校验过的 `data.json`（含内联 MathML/SVG 与可选学科扩展字段），允许 Agent 在 v3 模板上大胆魔改布局与交互，或直接从零设计最契合学科气质的整站架构、视觉风格与专属复习玩法，只守 4 条硬底线并通过通用核心验收。
+原单文件模板已拆分为 `skills/subject-review-generator/template-kit/`（6 个分层 CSS + HTML 壳体 + 9 个运行时 JS，含 `window.RV_KIT` 创意插槽引擎），由 `scripts/build-from-kit.js` 统一拼装，**保证所有路线观感高度统一、知识卡与掌握度体系完整保留**：
+
+- **路线 A · 稳健兜底（Fallback）**：直接由 `template-kit/` + `theme.css` + `data.json` 拼装经典三栏 Soft UI 复习页，零风险保底。
+- **路线 B · 原模板创意扩展（Creative Kit）**：**不从头重造网页**，而是沿用 `template-kit/` 全部 CSS Token、知识卡、掌握度三档竖线与六类题型，通过 `window.RV_KIT` 在原页面内新增学科专属互动 Tab（如动态曲线图、抑制剂对比实验台、时间轴）与详情微交互挂件，一条 `build-from-kit.js --creative` 命令编译成单文件离线 HTML。
 
 ---
 

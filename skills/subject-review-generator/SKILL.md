@@ -5,9 +5,9 @@ description: 学科复习网页生成器（主编排）。输入 /生成复习�
 
 # 学科复习网页生成器（主编排）
 
-> **核心理念：数据底座严密兜底，呈现形式自由创造。**
+> **核心理念：数据底座严密兜底，模板视觉高度统一，创意在插槽上自由生长。**
 >
-> 现有的 v3 模板、模块库和自动化脚本是一张**高下限的安全网（Fallback Baseline）**，不是束缚创造力的牢笼。每个使用本技能的 Agent 都应像一位**学科学习体验设计师**：守住数据真实、考点完整、科学零幻觉与可运行的 4 条底线，在此之上根据学科气质与资料特征自由设计版面、视觉风格与专属复习玩法。
+> 模板已拆解为模块化结构件目录 `./template-kit/`（样式 Token、三栏布局、知识卡与掌握度三档竖线、六类题型与错题本、创意插槽运行时 `window.RV_KIT`）。**无论路线 A 还是路线 B，均沿用同一套 Soft UI 视觉基因与知识卡体系**——创意模式**不从头重造整站**，而是直接去 `./template-kit/` 查阅可用结构件，通过 `RV_KIT.registerTab` / `RV_KIT.registerDetailWidget` 在原页面内新增学科专属互动 Tab（如动态曲线实验台、抑制对比矩阵、时间轴、病例推理台）和详情微交互。
 
 ## 触发条件
 
@@ -71,7 +71,7 @@ xxx/
 | 路线 | 定位 | 做法与自由度 | 适用场景 |
 |---|---|---|---|
 | **路线 A · 稳健兜底（Fallback）** | 高下限安全网 | 直接使用 `基础模板-复习页-v3.html` + `patch-enhance.js` + `fill-template.js`，配套 `render-compare.js` + `check-theme.js` 把关 | 超厚教材求稳、时间紧、用户指定经典三栏 Soft UI、或创意方案出现风险时随时回退 |
-| **路线 B · 创意构建（Creative）** | 魔改模板 / 自由定制合一 | **两手都开放，由 Agent 自行裁决**：<br>① **模板魔改**：以 v3 副本与成熟刷题引擎为底座，自由改造布局、视觉语言、动效与学科专属视图；<br>② **从零定制**：消费同一份严密校验过的 `data.json`（含内联 MathML/SVG 及自由扩展字段），按学科气质从零设计整站架构、视觉美学与专属复习交互 | **默认鼓励优先考虑**：当学科有鲜明学习特征（如机制推导、病例对比、时间演进、协议状态机、代码对照、词根语境等）或希望做出耳目一新的学习体验时 |
+| **路线 B · 原模板创意扩展（Creative Kit）** | 在原模板上做插件式创意扩展 | **不从头搭建网页，观感 100% 统一**：<br>① 直接查阅 `./template-kit/KIT-README.md` 与 `styles/01-tokens.css` / `06-creative-slots.css`；<br>② 保留全部知识卡、掌握度三档竖线、筛选轨、六类题型与错题本；<br>③ 编写学科专属创意插件（`xxx/data/temporary/creative/*.js|*.css`），用 `RV_KIT.registerTab()` 新增互动 Tab（如曲线图/对照台/流程演示）、用 `RV_KIT.registerDetailWidget()` 增强知识卡详情；<br>④ 一行 `node ./scripts/build-from-kit.js --data ... --theme ... --creative ... --out index.html` 打包成单文件 | **默认鼓励优先采用**：既保住全学科复习页观感统一，又能按学科痛点做出真正好用的互动实验与视觉亮点 |
 
 > **兜底承诺**：路线 B 若在复杂交互中出现难以收敛的缺陷，随时可无损退回**路线 A**——因为两条路线共享同一份严格校验过的 `data.json`。
 
@@ -110,12 +110,13 @@ xxx/
 
 ### 阶段 4 · 网页构建、分层验收与打磨
 
-9. **构建网页（`rv-builder` + 装配/创作）**：
-   - **路线 A（稳健兜底）**：生成 `theme.css` → `patch-enhance.js` 注入增强 → `fill-template.js` 注入数据并渲染 MathML/SVG 生成 `index.html`。
-   - **路线 B（创意构建）**：
-     - **模板魔改路径**：基于 `xxx/data/sample/基础模板-复习页-v3.html` 副本自由改写布局、视觉与交互，或叠加学科定制组件，再用 `fill-template.js` 或自定义打包脚本注入数据与 MathML/SVG。
-     - **自由定制路径**：可联动 `ui-ux-pro-max` / `emil-design-eng` / `web-animations` / `de-slop` 等技能，直接消费校验后的 `data.json`，调用 `./vendor/katex/katex.min.js`（`{ output: 'mathml' }`）与内联化学 SVG 静态编译为高审美、强交互的单文件 `index.html`。
-   - 若诞生了可跨学科复用的通用好组件，可经 `rv-module-developer` 沉淀入库；若为强学科专属创意，直接内联进当前页面即可。
+9. **构建网页（`rv-builder` + `build-from-kit.js`）**：
+   - **路线 A（稳健兜底）**：`rv-builder` 生成主题 `theme.css` → 运行 `node ./scripts/build-from-kit.js --data xxx/data/processed/data.json --theme xxx/<学科名>/theme.css --out xxx/<学科名>/index.html`（或用 `patch-enhance.js` + `fill-template.js`）直接输出单文件网页。
+   - **路线 B（原模板创意扩展）**：
+     - 先读 `./template-kit/KIT-README.md` 与 `./template-kit/styles/01-tokens.css`、`06-creative-slots.css`，**直接复用原模板全部 CSS Token、知识卡与掌握度体系**；
+     - 在 `xxx/data/temporary/creative/` 下编写学科专属创意插件（如 `01-curve-lab.js` 用 `RV_KIT.registerTab()` 注册互动曲线 Tab、`RV_KIT.registerDetailWidget()` 在知识卡详情下加联动小工具）；
+     - 运行 `node ./scripts/build-from-kit.js --data xxx/data/processed/data.json --theme xxx/<学科名>/theme.css --creative xxx/data/temporary/creative --out xxx/<学科名>/index.html` 一步编译并展开全部 MathML 与化学 SVG。
+   - 若诞生了可跨学科复用的通用好组件，可经 `rv-module-developer` 沉淀入库；若为学科专属创意插件，随本次构建内联进页面即可。
 10. **分层验收（`rv-verifier` 阶段②）**：
     - **所有路线必过（通用核心验收）**：零运行时报错、全部章节与概念无遗漏且无 `{{`/`[[` 占位残留、公式与化学结构式正确渲染、题库各题型判分与错题本正常、WCAG 对比度达标、移动端可用、`answer-audit.md` 完整。
     - **仅路线 A 追加**：`render-compare.js` + `check-theme.js`（v3 模板一致性与浅色硬编码审计）。

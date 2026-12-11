@@ -46,22 +46,25 @@ description: 网页构建。支持双轨模式：路线 A 稳健兜底（v3 模�
 
 ---
 
-## 路线 B · 创意构建（Creative — 魔改模板 / 自由定制合一）
+## 路线 B · 原模板创意扩展（Creative Kit，推荐）
 
-**鼓励优先采用**。根据学科特点在以下两种实现方式中自由选型或混合使用，不再受“禁止改动三栏 Grid / 禁止手搓 / 必须保留 v3 样式”的限制：
+**严禁抛弃原模板的 CSS/排版从头造轮子**——始终在 `template-kit/` 统一的 Soft UI 视觉基因与知识卡/掌握度体系之上做创意扩展，确保所有学科复习页观感高度一致：
 
-### 方式 B1 · 模板魔改（Hybrid）
-- 以 `xxx/data/sample/基础模板-复习页-v3.html` 副本为工程起点，复用其成熟的 `localStorage` 进度、刷题弹窗与错题本逻辑；
-- 大胆重构视觉风格（例如学术手稿风、实验室终端风、极简杂志风、暖纸古籍风）、调整页面布局（如顶栏切换多视图、宽屏沉浸对比台、可折叠知识图谱侧栏），或直接注入学科专属交互组件（如机制分步动画、可调参公式演练、病例/法条对照器、时间轴视图）。
-
-### 方式 B2 · 从零自由定制（Bespoke）
-- 直接消费经 `rv-verifier` 阶段①校验通过的 `xxx/data/processed/data.json`（含 `categories`、`questions`、`formulas` 及可选学科扩展字段）；
-- 结合学科特质从零设计最契合学习直觉的整站架构、视觉系统与交互体验（可参考 `ui-ux-pro-max`、`emil-design-eng`、`web-animations`、`de-slop`）；
-- **构建期单文件打包要求**：
-  1. 编写构建脚本（放于 `xxx/data/temporary/build-page.mjs`）读取 `data.json`，**可直接 `require('<同级skill:subject-review-generator>/scripts/lib/formula-renderer.js').expandData(data)`** 一键完成正文、摘要、选项、答案（行内模式）与解析中全部 `[[math:id]]`（KaTeX MathML）和 `[[chem:id]]`（内联 SVG）的深度展开；
-  2. 所有 CSS、JS、展开后的数据打包进单一 `xxx/<学科名>/index.html`，零外部 CDN/字体请求，双击即开；
-  3. 保证完整的核心复习体验：清晰的章节与知识点浏览/搜索、掌握度标记与进度持久化（`localStorage` 键带学科标识防串）、全部已启用题型的作答/判分/解析查看、以及全题型错题本收录与移除；
-  4. 遵循 `GUARDRAILS.md` 第一部分（判分同类型归一化、无障碍对比度 ≥ 4.5:1、MathML `annotation` 隐藏与 `nowrap`、移动端响应式可用）。
+1. **先读结构件目录**：查阅 `<同级skill:subject-review-generator>/template-kit/KIT-README.md`，了解 `styles/01-tokens.css`（可用变量）与 `styles/06-creative-slots.css`（现成 `.rv-creative-hero` / `.rv-lab-grid` / `.rv-lab-card` / `.rv-slider-row` / `.rv-chip-btn` / `.rv-kpi-row` / `.rv-svg-stage` / `.rv-detail-widget` 统一样式基类）。
+2. **编写创意插件（放于 `xxx/data/temporary/creative/`）**：
+   - 新增学科互动 Tab（如实时曲线图、抑制剂对比实验室、时间轴、病例推理器）：调用 `window.RV_KIT.registerTab({ id, icon, label, badge, title, subtitle, render, onMount })`；
+   - 在知识卡详情下挂载联动微交互：调用 `window.RV_KIT.registerDetailWidget({ id, match, render, onMount })`（可调用 `kit.switchTab(id)` 或 `kit.openConcept(id)` 双向联动）；
+   - 如需补充局部样式，新建 `.css` 放于同目录，**一律引用 `01-tokens.css` 变量（`--bg-card`、`--color-accent`、`--text-main` 等）**，严禁破坏整体色调与对比度。
+3. **一键编译单文件（自动展开 MathML & 化学 SVG）**：
+   ```bash
+   node <同级skill:subject-review-generator>/scripts/build-from-kit.js \
+     --data xxx/data/processed/data.json \
+     --theme xxx/<学科名>/theme.css \
+     --creative xxx/data/temporary/creative \
+     --out xxx/<学科名>/index.html
+   ```
+   - `build-from-kit.js` 内部自动调用 `scripts/lib/formula-renderer.js` 深度展开正文、摘要、选项、答案（行内模式）与解析中的全部 `[[math:id]]` 和 `[[chem:id]]`，并保持 100% 离线单文件、零外部 CDN/字体。
+   - 若同时启用了 v3 速览按钮（`【对比表/树/流程/速记】`），可先用 `patch-enhance.js` 作用在重建的副本上或直接在创意插件中提供更优雅的聚合对比 Tab。
 
 ---
 

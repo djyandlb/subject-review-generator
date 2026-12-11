@@ -1,0 +1,135 @@
+/* ============================================================
+   RV-TEMPLATE visual v3.3 — Dimensional Layering (scoped)
+   Quiet page bg; strong Soft UI elev only on cards / panels / modals
+   Contracts: class/id + :root keys + .btn-quiz:hover{background:rgba(255,255,255,0.18)}
+   Switch: opacity. Hover: soft lift. No page-wide DOF glow.
+   ============================================================ */
+:root{
+  --bg-page:#dde4ef;
+  --bg-card:#ffffff;
+  --bg-card-hover:#fcfdff;
+  --text-main:#0f172a;
+  --text-light:#334155;
+  --text-muted:#64748b;
+  --color-primary:#1e3a5f;
+  --color-accent:#2563eb;
+  --color-header:#0f2744;
+  --color-correct:#059669;
+  --color-wrong:#dc2626;
+  --color-master:#b91c1c;
+  --color-familiar:#b45309;
+  --color-understand:#2563eb;
+  --font-heading:'Noto Serif SC','Source Han Serif SC','Songti SC',Georgia,serif;
+  --font-body:'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Segoe UI',sans-serif;
+  --sidebar-width:256px;
+  --radius-sm:10px;
+  --radius-md:14px;
+  --radius-lg:18px;
+  /* Shell: quiet single-light. Cards: full Soft UI dual-shadow (scoped). */
+  --elev-1:0 1px 2px rgba(15,39,68,0.06),0 2px 6px rgba(15,39,68,0.07);
+  --elev-2:0 2px 4px rgba(15,39,68,0.06),0 8px 18px rgba(15,39,68,0.10);
+  --elev-3:0 6px 14px rgba(15,39,68,0.08),0 18px 40px rgba(15,39,68,0.14);
+  --elev-4:0 12px 28px rgba(15,39,68,0.14),0 28px 56px rgba(15,39,68,0.18);
+  --elev-card:
+    -3px -4px 10px rgba(255,255,255,0.95),
+    3px 6px 14px rgba(15,39,68,0.10),
+    0 14px 28px rgba(15,39,68,0.10);
+  --elev-card-hover:
+    -2px -3px 8px rgba(255,255,255,1),
+    4px 12px 24px rgba(15,39,68,0.12),
+    0 22px 44px rgba(37,99,235,0.14);
+  --shadow-card:var(--elev-card);
+  --shadow-card-hover:var(--elev-card-hover);
+  --transition-fast:150ms var(--ease);
+  --transition-normal:220ms var(--ease);
+  --transition-slow:300ms var(--ease);
+  --color-border:#c0cddc;
+  --color-border-soft:#d4dee9;
+  --bg-sidebar:#f4f7fb;
+  --bg-soft:#eef2f7;
+  --header-rgb:15, 39, 68;
+  --accent-rgb:37, 99, 235;
+  --color-on-header:#fff;
+  --color-correct-bg:#ecfdf5;
+  --color-wrong-bg:#fef2f2;
+  --color-master-bg:#fef2f2;
+  --color-familiar-bg:#fffbeb;
+  --color-understand-bg:#eff6ff;
+  --color-hint-bg:#fffbeb;
+  --color-star:#eab308;
+  --color-correct-text:#047857;
+  --color-wrong-text:#b91c1c;
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:24px;
+  --ease:cubic-bezier(0.25,0.1,0.25,1);
+  --ease-spring:cubic-bezier(0.22,1,0.36,1);
+  --ease-out:cubic-bezier(0.16,1,0.3,1);
+  --ease-soft:var(--ease);
+  --duration-fast:150ms;
+  --duration-normal:220ms;
+  --duration-slow:300ms;
+  --header-height:56px;
+  /* 公式密集型学科（结构动力学 / 化学 / 物理）详情面板 340px 装不下一个行内分式，
+     4 列表格里 2π√(m/k) 会被按字拆成竖条，故放到 400px。 */
+  --detail-width:400px;
+  --control-h:34px;
+  --focus-ring:0 0 0 3px rgba(var(--accent-rgb),0.24);
+  --shadow-header:0 1px 0 rgba(255,255,255,0.10) inset,0 8px 24px rgba(var(--header-rgb),0.32);
+  --shadow-modal:var(--elev-4);
+  --bg-page-glow:transparent;
+  --bg-page-glow-2:transparent;
+  --surface-shine:linear-gradient(180deg,rgba(255,255,255,0.9),rgba(255,255,255,0));
+  --active-bg:rgba(var(--accent-rgb),0.10);
+  --hover-bg:rgba(var(--accent-rgb),0.055);
+  --active-ring:inset 0 0 0 1.5px rgba(var(--accent-rgb),0.22);
+  --inset-highlight:inset 0 1px 0 rgba(255,255,255,0.9);
+  --soft-edge:0 0 0 1px rgba(15,39,68,0.06);
+  --panel-edge:0 0 0 1px rgba(15,39,68,0.05);
+  /* 速览面板 token：主题只需要覆盖这一组，换主色 / 换深浅主题时整体跟随。
+     禁止把 --color-primary 直接当背景填充 —— 深色主题下它会从「深色文字」翻成
+     「亮色高光」，语义反转后亮底压近白字，实测对比度只剩 1.48:1。 */
+  --cmp-head-bg:linear-gradient(115deg,var(--color-primary),color-mix(in srgb,var(--color-primary) 70%,var(--color-accent)));
+  --cmp-head-fg:var(--color-on-header);
+  --cmp-head-line:rgba(255,255,255,0.12);
+  --cmp-th-bg:var(--bg-soft);
+  --cmp-th-fg:var(--text-light);
+  --cmp-key-bg:var(--bg-card-hover);
+  --cmp-key-fg:var(--color-primary);
+  --cmp-alt-bg:var(--bg-soft);
+  --cmp-hover-bg:var(--hover-bg);
+  --cmp-panel-bg:var(--bg-card);
+  --cmp-flow-bg:var(--bg-soft);
+  --cmp-flow-fg:var(--text-main);
+  --cmp-fc-a-fg:var(--color-primary);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:16px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+  font-family:var(--font-body);color:var(--text-main);line-height:1.5;min-height:100vh;letter-spacing:0.005em;
+  background-color:var(--bg-page);
+  background-image:linear-gradient(180deg,#e8edf5 0%,var(--bg-page) 100%);
+  background-attachment:fixed;
+}
+::selection{background:rgba(var(--accent-rgb),0.16);color:var(--text-main)}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+button:focus-visible,input:focus-visible,.mastery-tag:focus-visible,.question-option:focus-visible,.sidebar-qtab:focus-visible,.sidebar-subcategory:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+ul,ol{list-style:none}
+img,svg{display:block}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(var(--header-rgb),0.18);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:rgba(var(--header-rgb),0.3)}
+*{scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent}
+
+.app{
+  display:grid;
+  grid-template-columns:var(--sidebar-width) 1fr var(--detail-width);
+  grid-template-rows:var(--header-height) minmax(0,1fr);
+  grid-template-areas:"header header header" "sidebar main detail";
+  height:100vh;height:100dvh;overflow:hidden;
+}

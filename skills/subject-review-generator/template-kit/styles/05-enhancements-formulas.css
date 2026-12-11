@@ -1,0 +1,118 @@
+/* Enhance markers — support both enh-* (template) and cmp-* (patch-enhance JS) */
+.enh-cmp,.cmp-wrap{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--elev-2);background:var(--bg-card)}
+.enh-cmp-head,.cmp-head{background:var(--cmp-head-bg);color:var(--cmp-head-fg);padding:9px var(--space-3);font-weight:650;font-size:.86rem;box-shadow:0 4px 14px rgba(var(--header-rgb),0.18);line-height:1.35;border-bottom:1px solid var(--cmp-head-line)}
+.enh-cmp-scroll{overflow-x:auto}
+.enh-cmp-table,.cmp-table{width:100%;border-collapse:collapse;border-spacing:0;font-size:.82rem;table-layout:fixed;margin:0}
+.enh-cmp-table th,.cmp-table th{background:var(--cmp-th-bg);color:var(--cmp-th-fg);text-align:left;padding:7px var(--space-3);border-bottom:1px solid var(--color-border);font-weight:600;vertical-align:top;word-break:break-word}
+.enh-cmp-table td,.cmp-table td,.cmp-table .cmp-cell{padding:7px var(--space-3);border-bottom:1px solid var(--color-border-soft);vertical-align:top;line-height:1.55;text-align:left;word-break:break-word;overflow-wrap:anywhere}
+.enh-cmp-table tr:last-child td,.cmp-table tr:last-child td{border-bottom:none}
+.enh-cmp-table tr:nth-child(even) td,.cmp-table tr:nth-child(even) td{background:var(--cmp-alt-bg)}
+.enh-cmp-key,.cmp-key,.cmp-table .cmp-key,.cmp-table th.cmp-key{width:22%;font-weight:600;color:var(--cmp-key-fg);background:var(--cmp-key-bg)!important}
+.enh-cmp-table tr:hover td,.cmp-table tr:hover td{background:var(--cmp-hover-bg)}
+@media(max-width:640px){.enh-cmp-key,.cmp-key,.cmp-table .cmp-key{width:30%}.enh-cmp-table,.cmp-table{font-size:.78rem}}
+.enh-tree,.enh-flow,.enh-fc{margin-top:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--bg-card);box-shadow:var(--elev-2),var(--inset-highlight)}
+.enh-tree-title,.enh-flow-title,.enh-fc-title{font-family:var(--font-heading);font-weight:650;font-size:.86rem;margin-bottom:var(--space-2);color:var(--color-primary)}
+.enh-tree-row{padding-top:2px;font-size:.82rem;line-height:1.5}
+.enh-tree-row.lvl-1{font-weight:600}
+.enh-flow-steps{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center}
+.enh-flow-step{background:var(--cmp-flow-bg);color:var(--cmp-flow-fg);padding:var(--space-1) var(--space-3);border-radius:999px;font-size:.76rem;border:1px solid var(--color-border-soft);box-shadow:var(--elev-1);transition:background var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast)}
+.enh-flow-step:hover{background:var(--cmp-hover-bg);border-color:rgba(var(--accent-rgb),0.28);box-shadow:var(--elev-2)}
+.enh-fc-card,.fc-card{border:1px solid var(--color-border-soft);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);margin-bottom:var(--space-1);cursor:pointer;font-size:.82rem;background:var(--bg-card);box-shadow:var(--elev-1);transition:box-shadow var(--transition-fast),border-color var(--transition-fast),transform var(--transition-fast)}
+.enh-fc-card:hover,.fc-card:hover{box-shadow:var(--elev-2);border-color:rgba(var(--accent-rgb),0.22);transform:translateY(-1px)}
+.enh-fc-q,.fc-q{font-weight:600}
+.enh-fc-a,.fc-a{display:none;margin-top:var(--space-1);color:var(--cmp-fc-a-fg);padding-top:var(--space-1);border-top:1px dashed var(--color-border-soft);animation:reveal-in var(--duration-fast) var(--ease) both}
+.enh-fc-card.open .enh-fc-a,.fc-card.open .fc-a{display:block}
+.term-block + .term-block{margin-top:10px}
+.term-label{font-size:.78rem;font-weight:700;letter-spacing:.02em;color:var(--color-accent);margin-bottom:4px}
+.term-block-points .term-label{color:var(--color-familiar)}
+.term-text{color:var(--text-main);line-height:1.75;font-size:.88rem}
+.term-points{margin:0;padding-left:1.25em;color:var(--text-light);line-height:1.8;font-size:.86rem}
+.term-points li{margin-bottom:3px}
+.term-points li::marker{color:var(--color-familiar);font-weight:700}
+.term-empty{color:var(--text-muted);font-size:.86rem}
+.quiz-opt-review{padding:8px 12px;margin-bottom:4px;border-radius:4px;border:1px solid var(--color-border);background:var(--bg-soft);color:var(--text-light);line-height:1.55}
+.quiz-opt-review.is-correct{font-weight:700;color:var(--color-correct-text);background:var(--color-correct-bg);border-color:color-mix(in srgb,var(--color-correct) 42%,transparent)}
+.sidebar-qtab.sidebar-wrongbook .qtab-count.has-wrong{
+  background:var(--color-wrong-bg);
+  color:var(--color-wrong-text);
+  border-color:color-mix(in srgb, var(--color-wrong) 42%, transparent);
+}
+.sidebar-qtab.sidebar-wrongbook.active{
+  background:var(--color-wrong-bg);
+  border-color:color-mix(in srgb, var(--color-wrong) 34%, transparent);
+}
+.sidebar-qtab.sidebar-wrongbook.active .qtab-label{color:var(--color-wrong-text)}
+.wrongbook-src{
+  display:inline-block;margin-right:7px;padding:1px 8px;border-radius:999px;
+  font-size:.68rem;font-weight:650;letter-spacing:.02em;vertical-align:2px;
+  color:var(--color-accent);
+  background:color-mix(in srgb, var(--color-accent) 15%, transparent);
+  border:1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
+}
+
+/* ===== 公式 / 化学结构式（fill-template 注入，不依赖外部字体与 CSS）===== */
+.formula-figure{
+  margin:12px 0 14px;padding:12px 10px 10px;border-radius:var(--radius-md,8px);
+  background:var(--bg-soft);border:1px solid var(--color-border);
+  text-align:center;
+}
+/* 不要给 .formula-figure 设 overflow：overflow-x:auto 配 overflow-y:hidden 会生成裁剪容器，
+   把图注下半截切掉（实测咖啡因图注被切）。横向溢出交给内部元素的 max-width 处理。 */
+.formula-figure .formula-svg{display:flex;justify-content:center;align-items:center}
+.formula-figure .formula-svg svg{
+  display:block;width:auto;max-width:100%;height:auto;max-height:200px;
+}
+.formula-chem .formula-svg svg{max-height:190px}
+.formula-eq{font-size:.92rem;line-height:1.6;color:var(--text-main);overflow-x:auto;padding:2px 0}
+.formula-eq math{font-size:1.05em}
+.formula-cap{
+  margin-top:8px;font-size:.72rem;line-height:1.5;color:var(--text-muted);
+  letter-spacing:.01em;font-weight:500;
+}
+.formula-inline{display:inline-block;vertical-align:middle;padding:0 3px;color:var(--text-main)}
+.formula-inline math{font-size:1em}
+.formula-missing{
+  display:inline-block;padding:2px 8px;border-radius:4px;font-size:.78rem;
+  color:var(--color-wrong-text,#b91c1c);
+  background:var(--color-wrong-bg,#fdecea);
+  border:1px dashed color-mix(in srgb,var(--color-wrong,#dc2626) 40%,transparent);
+}
+.formula-raw{
+  display:block;padding:8px 10px;border-radius:4px;font-size:.8rem;
+  background:var(--bg-soft);border:1px solid var(--color-border);
+  color:var(--text-light);white-space:pre-wrap;word-break:break-all;
+}
+/* 详情正文里公式块与段落间距统一 */
+.app-detail-content .formula-figure:first-child{margin-top:4px}
+.app-detail-content .formula-figure:last-child{margin-bottom:4px}
+
+/* ===== 公式在窄容器（对比表单元格）里的断行治理 =====
+   踩过的坑一：.cmp-table td 带 overflow-wrap:anywhere + table-layout:fixed，
+   这句本意是让长英文串换行，结果把 MathML 的 mi/mo/mn 逐个当断点，
+   T_n=2π√(m/k) 被拆成「Tn = 2 / π√ m / k」四行竖条，公式彻底不能看。
+   踩过的坑二：为救 nowrap 的公式，把表格宽度写成 width:max-content；
+   表格按内容铺到 430px，容器只有 365px，凭空多出 65px 横向滚动条 ——
+   文字本来就能折行，用户白滚一次才能看全。
+   处理：公式内部一律 nowrap；表格 table-layout:auto + width:100% 贴合容器，
+   只有某列存在 min-content 就超宽的公式时才溢出，由外层 .cmp-scroll 滚动。
+   首列是「对比项 / 互为关系 / 恢复力表达」这类行标题，字数固定不该折：
+   22% × 365px 只有 80px，5 个字加左右 padding 28px 装不下，
+   会被折成「恢复力表 / 达」，故给 92px 下限。 */
+math,math *{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+/* KaTeX 的 MathML 在 <semantics> 里带 <annotation encoding="application/x-tex">，
+   存的是原始 LaTeX，供读屏与复制用。规范上不渲染，但复制、截图、其它渲染器
+   都可能把它当正文吐出来（摘要里会突然冒出一段 f_{\mathrm{I}}=-m\ddot u）。钉死。 */
+math annotation,math annotation *{display:none!important}
+.cmp-table math,.enh-cmp-table math{white-space:nowrap;font-size:.94em}
+.cmp-table:has(math),.enh-cmp-table:has(math){table-layout:auto;width:100%}
+/* 首列是行标题（「对比项」「互为关系」「恢复力表达」），不能折行，但也不该写死像素：
+   写死 92px 时，首列最长只有 4 个字的表会被凭空撑宽，整表撞容器、多出 23px 滚动条。
+   改成 white-space:nowrap 让首列按自身文本取宽（5 字 ≈ 91px、4 字 ≈ 78px），
+   再把含公式表格的左右 padding 收到 8px，覆盖残余的 min-content 溢出。 */
+.cmp-table:has(math) .cmp-key,.enh-cmp-table:has(math) .cmp-key,
+.cmp-table:has(math) th.cmp-key,.enh-cmp-table:has(math) th.cmp-key{
+  min-width:0;white-space:nowrap;
+}
+.cmp-table:has(math) td,.enh-cmp-table:has(math) td,
+.cmp-table:has(math) th,.enh-cmp-table:has(math) th{padding-left:8px;padding-right:8px}
+.cmp-table .formula-inline,.enh-cmp-table .formula-inline{white-space:nowrap;padding:0 1px}

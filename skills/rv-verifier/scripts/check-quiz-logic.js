@@ -29,7 +29,10 @@ const rawTfCmp = /if\s*\(\s*val\s*===\s*q\.answer\s*\)/.test(src);
 check('判断题判分无 val === q.answer 布尔/字符串混比', !rawTfCmp,
   rawTfCmp ? '发现 val === q.answer（q.answer 可能是 "对"/"错" 字符串，须先归一化）' : '');
 
-const rawPlaceholders = src.match(/\[\[(?:math|chem):[A-Za-z0-9_\-]+\]\]|\{\{(?:学科名|副标题|学科图标)\}\}/g) || [];
+const isBlankTemplate = /const KNOWLEDGE_CATEGORIES = \[\s*\/\/\s*===/.test(src);
+const rawPlaceholders = isBlankTemplate
+  ? (src.match(/\[\[(?:math|chem):[A-Za-z0-9_\-]+\]\]/g) || [])
+  : (src.match(/\[\[(?:math|chem):[A-Za-z0-9_\-]+\]\]|\{\{(?:学科名|副标题|学科图标)\}\}/g) || []);
 check('页面无未展开占位符残留', rawPlaceholders.length === 0,
   rawPlaceholders.length ? '发现残留: ' + [...new Set(rawPlaceholders)].slice(0, 6).join(', ') : '');
 

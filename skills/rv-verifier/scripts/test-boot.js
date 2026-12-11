@@ -106,7 +106,7 @@ class El {
   set scrollTop(v) {}
   get scrollLeft() { return 0 }
   set scrollLeft(v) {}
-  set innerHTML(v) { this._html = String(v == null ? '' : v) }
+  set innerHTML(v) { this._html = String(v == null ? '' : v); this.children = []; this.childNodes = this.children }
   get innerHTML() { return this._html }
   set textContent(v) { this._t = String(v == null ? '' : v) }
   get textContent() { return this._t }
@@ -281,10 +281,25 @@ if (ctx) {
   if (typeof sandbox.renderAll === 'function') {
     try {
       sandbox.renderAll()
-      console.log('[路线 A · v3 模板] renderAll 执行无异常 ✅')
+      console.log('[模板/Kit] renderAll 执行无异常 ✅')
     } catch (e) {
-      console.log('[路线 A · v3 模板] renderAll 异常: ' + e.message)
+      console.log('[模板/Kit] renderAll 异常: ' + e.message)
       process.exit(1)
+    }
+  }
+  if (sandbox.RV_KIT && typeof sandbox.RV_KIT.listTabs === 'function') {
+    const cTabs = sandbox.RV_KIT.listTabs()
+    if (cTabs.length) {
+      for (const ct of cTabs) {
+        try {
+          sandbox.RV_KIT.switchTab(ct.id)
+        } catch (e) {
+          console.log('FAIL [路线 B · 创意 Tab] "' + ct.id + '" 渲染/挂载异常: ' + e.message)
+          process.exit(1)
+        }
+      }
+      sandbox.RV_KIT.switchTab(null)
+      console.log('[路线 B · 创意扩展] 已注册 ' + cTabs.length + ' 个互动 Tab（' + cTabs.map(t => t.id).join(', ') + '）切换冒烟全通过 ✅')
     }
   }
   if (typeof sandbox.parseContentEnhancements === 'function') {
