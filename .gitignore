@@ -24,3 +24,5 @@ data/temporary/
 *.star
 *.log
 *.tmp
+*.bak
+*-fill-report.txt
