@@ -91,10 +91,30 @@ parseBlock(clean, 0, clean.length)
 
 /* ---------- 3. 主题明暗判定 ---------- */
 function findRootVar(name) {
+  var val = null
   for (var i = 0; i < rules.length; i++) {
     var r = rules[i]
-    if (r.selectors.indexOf(':root') >= 0 && r.props[name]) return r.props[name].trim()
+    if (r.selectors.indexOf(':root') >= 0 && r.props[name]) val = r.props[name].trim()
   }
+  return val
+}
+function parseColorRgb(color) {
+  if (!color) return null
+  var s = String(color).trim()
+  var m6 = s.match(/#([0-9a-f]{6})(?![0-9a-f])/i)
+  if (m6) {
+    var h6 = m6[1]
+    return [parseInt(h6.slice(0, 2), 16), parseInt(h6.slice(2, 4), 16), parseInt(h6.slice(4, 6), 16)]
+  }
+  var m3 = s.match(/#([0-9a-f]{3})(?![0-9a-f])/i)
+  if (m3) {
+    var h3 = m3[1]
+    return [parseInt(h3[0] + h3[0], 16), parseInt(h3[1] + h3[1], 16), parseInt(h3[2] + h3[2], 16)]
+  }
+  var mRgb = s.match(/rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})/i)
+  if (mRgb) return [parseInt(mRgb[1], 10), parseInt(mRgb[2], 10), parseInt(mRgb[3], 10)]
+  var mTri = s.match(/^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*$/)
+  if (mTri) return [parseInt(mTri[1], 10), parseInt(mTri[2], 10), parseInt(mTri[3], 10)]
   return null
 }
 function luminance(color) {
@@ -123,7 +143,7 @@ var WHITE_HEX = /(^|[\s,:(])#fff(?:fff)?(?=[\s;,)]|$)/i
 function whiteHexHit(value) {
   return !/color-mix/i.test(value) && WHITE_HEX.test(value)
 }
-var COLD = /rgba\(\s*(37\s*,\s*99\s*,\s*235|147\s*,\s*197\s*,\s*253)[^)]*\)|#(2563eb|3b82f6|93c5fd|60a5fa)(?![0-9a-f])/i
+var COLD = /rgba\(\s*(37\s*,\s*99\s*,\s*235|147\s*,\s*197\s*,\s*253|15\s*,\s*39\s*,\s*68)[^)]*\)|#(2563eb|3b82f6|93c5fd|60a5fa|fafbfd|f5f8fc|f8fafc|fcfdff|eff6ff|c9d0d8)(?![0-9a-f])/i
 var WHITE_ZERO = /rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*0\s*\)/i
 
 function whiteish(value, minAlpha) {
@@ -160,8 +180,30 @@ if (mode === 'dark') {
   findings = findings.concat(collect('白内高光', function (n, v) { return n === 'box-shadow' && whiteish(v, 0.5) }))
   findings = findings.concat(collect('白文字投影', function (n, v) { return n === 'text-shadow' && whiteish(v, 0.3) }))
 }
-findings = findings.concat(collect('冷色焦点', function (n, v) { return COLD.test(v) }))
+/* 非默认蓝主题才审计默认冷蓝/冰蓝白硬编码残留（默认冷蓝空模板允许自带） */
+var effAccent = findRootVar('--color-accent')
+var effHeader = findRootVar('--color-header')
+var effAccentRgb = findRootVar('--accent-rgb')
+var effHeaderRgb = findRootVar('--header-rgb')
+var isDefaultBlueTheme = effAccent && /#2563eb\b/i.test(effAccent) && effHeader && /#0f2744\b/i.test(effHeader)
+if (!isDefaultBlueTheme) {
+  findings = findings.concat(collect('冷色焦点/渐变残留', function (n, v) { return COLD.test(v) }))
+}
 findings = findings.concat(collect('白色渐隐起点', function (n, v) { return /^background/.test(n) && WHITE_ZERO.test(v) && /gradient/i.test(v) }))
+
+/* RGB 令牌同步检查：--color-accent/--color-header 已改但 --accent-rgb/--header-rgb 仍残留默认值时强制拦下 */
+var rgbMismatches = []
+function checkRgbPair(colorName, colorVal, rgbName, rgbVal) {
+  var cRgb = parseColorRgb(colorVal)
+  var tRgb = parseColorRgb(rgbVal)
+  if (!cRgb || !tRgb) return
+  var delta = Math.abs(cRgb[0] - tRgb[0]) + Math.abs(cRgb[1] - tRgb[1]) + Math.abs(cRgb[2] - tRgb[2])
+  if (delta > 6) {
+    rgbMismatches.push(rgbName + '=(' + tRgb.join(', ') + ') 与 ' + colorName + '=' + colorVal + ' (' + cRgb.join(', ') + ') 不一致（会导致阴影/焦点反应色串蓝）')
+  }
+}
+checkRgbPair('--color-accent', effAccent, '--accent-rgb', effAccentRgb)
+checkRgbPair('--color-header', effHeader, '--header-rgb', effHeaderRgb)
 
 /* ---------- 5. 覆盖判定：类名超集 + 同属性组 ---------- */
 function classTokens(selector) {
@@ -260,7 +302,12 @@ if (rings.length) {
   console.log('  注意：若圆角来自另一条同样作用于该元素的规则（如 .btn-icon），此处会是误报，需目测确认。')
 }
 
-var fail = uncovered.length > 0 || (strictRings && rings.length > 0)
+if (rgbMismatches.length) {
+  console.log('\n❌ RGB 令牌失步（会导致 hover/focus 焦点光晕与顶栏/卡片阴影串回默认冷蓝）:')
+  rgbMismatches.forEach(function (msg) { console.log('  - ' + msg) })
+}
+
+var fail = uncovered.length > 0 || rgbMismatches.length > 0 || (strictRings && rings.length > 0)
 if (!fail) {
   console.log('\n✅ PASS：未发现未覆盖的主题硬编码残留')
   process.exit(0)

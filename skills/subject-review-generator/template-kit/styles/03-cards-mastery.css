@@ -3,16 +3,16 @@
   position:relative;
   display:inline-flex;align-items:stretch;flex-wrap:nowrap;gap:0;
   padding:3px;border-radius:var(--radius-md);
-  background:rgba(255,255,255,0.55);
-  border:1px solid rgba(255,255,255,0.9);
-  box-shadow:var(--elev-1),inset 0 1px 0 rgba(255,255,255,0.85);
+  background:color-mix(in srgb,var(--bg-card) 58%,var(--bg-soft));
+  border:1px solid color-mix(in srgb,var(--bg-card) 86%,var(--color-border-soft));
+  box-shadow:var(--elev-1),var(--inset-highlight);
 }
 .mastery-pill{
   position:absolute;top:3px;bottom:3px;left:0;z-index:0;
   width:0;border-radius:calc(var(--radius-md) - 2px);
-  background:#fff;
+  background:var(--bg-card);
   box-shadow:
-    -1px -1px 3px rgba(255,255,255,0.95),
+    -1px -1px 3px color-mix(in srgb,var(--bg-card) 92%,transparent),
     1px 2px 6px rgba(var(--header-rgb),0.10),
     0 0 0 1px rgba(var(--header-rgb),0.04);
   opacity:0;pointer-events:none;
@@ -96,7 +96,7 @@
   height:100%;cursor:pointer;box-sizing:border-box;
   display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;
   padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-card);
-  border:1px solid rgba(255,255,255,0.95);
+  border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
   box-shadow:var(--elev-card);
   opacity:1;transform:none;
   transition:opacity 280ms var(--ease),box-shadow var(--transition-normal),border-color var(--transition-normal),background var(--transition-normal);
@@ -110,8 +110,17 @@
 .concept-card::before{content:'';position:absolute;inset:0 0 auto 0;height:1px;background:var(--surface-shine);pointer-events:none;opacity:0.85}
 .concept-card::after{
   content:'';position:absolute;left:18%;right:18%;bottom:-36%;height:48%;
-  background:radial-gradient(ellipse at center,rgba(var(--accent-rgb),0.22),transparent 72%);
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--color-accent) 20%,transparent),transparent 72%);
   opacity:0;filter:blur(10px);pointer-events:none;transition:opacity var(--transition-normal);
+}
+.concept-card.is-master::after{
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--color-master) 18%,transparent),transparent 72%);
+}
+.concept-card.is-familiar::after{
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--color-familiar) 18%,transparent),transparent 72%);
+}
+.concept-card.is-understand::after{
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--color-understand) 18%,transparent),transparent 72%);
 }
 .concept-card:hover{
   transform:none;background:var(--bg-card-hover);
@@ -277,7 +286,7 @@
 }
 .concept-card:hover .concept-card-tag{background:var(--active-bg);color:var(--text-light);box-shadow:var(--soft-edge)}
 .concept-card-star{
-  border:none;background:none;cursor:pointer;font-size:1.05rem;color:#c9d0d8;
+  border:none;background:none;cursor:pointer;font-size:1.05rem;color:color-mix(in srgb,var(--text-muted) 45%,var(--bg-card));
   width:32px;height:32px;padding:0;line-height:1;flex-shrink:0;border-radius:var(--radius-sm);
   display:inline-flex;align-items:center;justify-content:center;
   transition:color var(--transition-fast),background var(--transition-fast),filter var(--transition-fast);

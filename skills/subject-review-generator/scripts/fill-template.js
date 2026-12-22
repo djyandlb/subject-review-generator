@@ -248,6 +248,48 @@ if (tpl.includes('/*__CREATIVE_JS__*/')) {
   if (bIdx >= 0) tpl = tpl.slice(0, bIdx) + '// ── Creative Plugins ──\n' + creative.js + '\n' + tpl.slice(bIdx)
 }
 
+/* ---- 最终 RGB 令牌兜底同步（防止手改 --color-accent/--color-header 后漏改 --accent-rgb/--header-rgb 残留冷蓝） ---- */
+function syncThemeRgbTokens(html) {
+  function toRgb(val) {
+    if (!val) return null
+    const s = String(val).trim()
+    const m6 = s.match(/#([0-9a-f]{6})(?![0-9a-f])/i)
+    if (m6) {
+      const h = m6[1]
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(', ')
+    }
+    const m3 = s.match(/#([0-9a-f]{3})(?![0-9a-f])/i)
+    if (m3) {
+      const h = m3[1]
+      return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
+    }
+    const mRgb = s.match(/rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})/i)
+    if (mRgb) return [mRgb[1], mRgb[2], mRgb[3]].join(', ')
+    return null
+  }
+  const styleBlocks = html.match(/<style[^>]*>[\s\S]*?<\/style>/gi)
+  if (!styleBlocks) return html
+  const cssAll = styleBlocks.join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+  const lastVar = name => {
+    const re = new RegExp(name.replace(/-/g, '\\-') + '\\s*:\\s*([^;}\\n]+)', 'g')
+    let m, last = null
+    while ((m = re.exec(cssAll))) last = m[1].trim()
+    return last
+  }
+  const norm = s => (s || '').replace(/\s+/g, '')
+  const fixes = []
+  const accRgb = toRgb(lastVar('--color-accent'))
+  if (accRgb && norm(lastVar('--accent-rgb')) !== norm(accRgb)) fixes.push('--accent-rgb: ' + accRgb + ';')
+  const hdrRgb = toRgb(lastVar('--color-header'))
+  if (hdrRgb && norm(lastVar('--header-rgb')) !== norm(hdrRgb)) fixes.push('--header-rgb: ' + hdrRgb + ';')
+  if (!fixes.length) return html
+  const stIdx = html.lastIndexOf('</style>')
+  if (stIdx < 0) return html
+  console.log('ℹ️ 已自动同步失步的主题 RGB 令牌: ' + fixes.join(' '))
+  return html.slice(0, stIdx) + '\n/* auto-sync RGB tokens */\n:root { ' + fixes.join(' ') + ' }\n' + html.slice(stIdx)
+}
+tpl = syncThemeRgbTokens(tpl)
+
 fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true })
 fs.writeFileSync(outPath, tpl, 'utf8')
 

@@ -51,41 +51,46 @@ function readSortedDir(dir, ext) {
     .map(f => ({ name: f, text: fs.readFileSync(path.join(dir, f), 'utf8') }))
 }
 
-function hexToRgbTriplet(val) {
+function colorToRgbTriplet(val) {
   if (!val) return null
   const s = String(val).trim()
-  const m3 = s.match(/^#([0-9a-f]{3})$/i)
-  if (m3) {
-    const h = m3[1]
-    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
-  }
-  const m6 = s.match(/^#([0-9a-f]{6})$/i)
+  const m6 = s.match(/#([0-9a-f]{6})(?![0-9a-f])/i)
   if (m6) {
     const h = m6[1]
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(', ')
   }
+  const m3 = s.match(/#([0-9a-f]{3})(?![0-9a-f])/i)
+  if (m3) {
+    const h = m3[1]
+    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
+  }
+  const mRgb = s.match(/rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})/i)
+  if (mRgb) return [mRgb[1], mRgb[2], mRgb[3]].join(', ')
   return null
 }
 
-// 逐条 upsert :root 变量（先剥 CSS 块注释防第一条声明被吞），自动同步派生 --accent-rgb / --header-rgb
+// 逐条 upsert 全部 :root 块（先剥 CSS 块注释防第一条声明被吞），自动同步派生 --accent-rgb / --header-rgb
 function applyThemeCss(baseCss, themeCss) {
   if (!themeCss || !themeCss.trim()) return baseCss
   const rootRe = /:root\s*\{([\s\S]*?)\}/
-  const themeRootMatch = themeCss.match(rootRe)
+  const rootReAll = /:root\s*\{([\s\S]*?)\}/g
+  const themeRootMatches = [...themeCss.matchAll(rootReAll)]
   let outCss = baseCss
-  if (themeRootMatch && rootRe.test(outCss)) {
+  if (themeRootMatches.length && rootRe.test(outCss)) {
     const themeVars = new Map()
-    const cleanBlock = themeRootMatch[1].replace(/\/\*[\s\S]*?\*\//g, '')
-    for (const stmt of cleanBlock.split(';')) {
-      const m = stmt.match(/^\s*(--[a-zA-Z0-9_-]+)\s*:\s*([\s\S]+?)\s*$/)
-      if (m) themeVars.set(m[1], m[2].trim())
+    for (const rm of themeRootMatches) {
+      const cleanBlock = rm[1].replace(/\/\*[\s\S]*?\*\//g, '')
+      for (const stmt of cleanBlock.split(';')) {
+        const m = stmt.match(/^\s*(--[a-zA-Z0-9_-]+)\s*:\s*([\s\S]+?)\s*$/)
+        if (m) themeVars.set(m[1], m[2].trim())
+      }
     }
     if (themeVars.has('--color-accent') && !themeVars.has('--accent-rgb')) {
-      const rgb = hexToRgbTriplet(themeVars.get('--color-accent'))
+      const rgb = colorToRgbTriplet(themeVars.get('--color-accent'))
       if (rgb) themeVars.set('--accent-rgb', rgb)
     }
     if (themeVars.has('--color-header') && !themeVars.has('--header-rgb')) {
-      const rgb = hexToRgbTriplet(themeVars.get('--color-header'))
+      const rgb = colorToRgbTriplet(themeVars.get('--color-header'))
       if (rgb) themeVars.set('--header-rgb', rgb)
     }
     outCss = outCss.replace(rootRe, (_full, body) => {
@@ -105,7 +110,7 @@ function applyThemeCss(baseCss, themeCss) {
       return ':root {' + updated + '}'
     })
   }
-  const rest = themeCss.replace(rootRe, '').trim()
+  const rest = themeCss.replace(rootReAll, '').trim()
   if (rest) outCss += '\n\n/* ── Theme Overrides ── */\n' + rest
   return outCss
 }

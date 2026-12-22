@@ -149,6 +149,8 @@
 
 - **`#64`** **支持按需灵活多块结构化 + 标准多列表格 `【表格:标题】` + 正文原生 `<table>` 自动套模板（克制求最优解，`isKey` 保底 ≥ 1 块）**——真实痛点：① 战略管理演进表（时间×理论×人物×观点）不是二元 `A vs B` 对比，硬写裸 `<table>` 进正文后缺少表格模板样式、无边框且首列压成竖条；② 旧版 `patch-enhance.js` 的 `treeRe`/`flowRe`/`fcRe` 漏写 `/g` 循环且文档限制「一卡同类最多一个」。规则：① 新增 `【表格:标题】`（首行表头、后续数据行，自动复用 `.cmp-wrap`/`.cmp-table` 样式并进速览）；② 五类标记（对比表/表格/树/流程/速记）全部支持按需多块组合，但**由 AI 自主判断最优解——`isKey: true` 卡必保底 ≥ 1 块，普通卡按特征 0～1 块，严禁每卡都塞满 3 块或重复包装同一信息**；③ `06-render-detail.js` + `05-enhancements-formulas.css` 自动把正文原生 `<table>` 包裹进 `.cmp-wrap.detail-table-wrap > .cmp-scroll > .cmp-table`，彻底消灭丑陋无样式裸表。
 
+- **`#65`** **根除模板冷蓝/冰蓝白硬编码残留 + 全链路强制同步 `--accent-rgb`/`--header-rgb`（换暖色/任意主题零串蓝）**——真实痛点：换用暖米色/赭橙等非蓝主题后，顶栏/侧栏/详情栏顶部渐变、卡片投影、卡片 hover 底色与焦点反应光晕仍透出默认冷蓝色。根因有三：(1) `template-kit/styles/` 中 `--elev-1..4`、`--elev-card`、`--soft-edge`/`--panel-edge` 写死了深海蓝 `rgba(15,39,68,...)`，`.app-sidebar`/`.app-detail`/`.app-detail-header`/`.sidebar-category.active`/`.modal-header` 写死了冷蓝白 `#fafbfd`/`#f5f8fc`/`#f8fafc`，`--bg-card-hover` 写死了冰蓝白 `#fcfdff`，`--color-understand-bg` 写死了 `#eff6ff`，`.concept-card-star` 写死了冷灰 `#c9d0d8`；(2) `patch-enhance.js`/`build-from-kit.js` 仅合并首个 `:root` 且仅支持 `#hex` 推导 RGB；(3) `patchEntry()` 的 `out.replace` 曾命中文件头注释中的 `.btn-quiz:hover` 导致 `.btn-enhance` 样式写进注释。规则：① 源模板全部冷蓝字面量改为 `rgba(var(--header-rgb),...)` 与 `color-mix(in srgb, var(--bg-card) ..., ...)`，卡片 hover 光晕按掌握度（master/familiar/understand/accent）各自派生；② `patch-enhance.js`/`build-from-kit.js` 合并全部 `:root` 并支持 hex/rgb/rgba/gradient 自动推导 RGB，`fill-template.js` 输出前再做一次 RGB 令牌兜底同步；③ `check-theme.js` 新增冷蓝白字面量与 `--accent-rgb`/`--header-rgb` 失步硬拦截（不过直接 FAIL）。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）

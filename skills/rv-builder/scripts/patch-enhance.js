@@ -375,10 +375,12 @@ function patchEntry() {
   const entryBtn = '<button class="btn-icon btn-enhance" id="btnEnhance" title="对比/树/速记速览">🎯 <span>速览</span></button>\n      '
   if (out.includes(favBtn)) { out = out.replace(favBtn, entryBtn + favBtn); steps.push('4a') }
   else console.log('  ⚠ [4a] 未找到 btnQuiz 按钮，速览入口未插入')
-  /* 4b. btn-enhance 样式 */
+  /* 4b. btn-enhance 样式（用 lastIndexOf 避免命中文件头注释中的契约说明） */
   const styleMark = '.btn-quiz:hover{background:rgba(255,255,255,0.18)}'
-  if (out.includes(styleMark)) {
-    out = out.replace(styleMark, styleMark + '\n.btn-enhance{color:var(--color-on-header);background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15)}\n.btn-enhance:hover{background:rgba(255,255,255,0.18);box-shadow:0 0 0 1px rgba(var(--accent-rgb),0.4)}\n.btn-enhance.active{color:#fff;background:var(--color-accent);border:none;box-shadow:none}')
+  const styleMarkIdx = out.lastIndexOf(styleMark)
+  if (styleMarkIdx >= 0) {
+    const injectCss = '\n.btn-enhance{border-radius:6px;color:var(--color-on-header);background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15)}\n.btn-enhance:hover{background:rgba(255,255,255,0.18);box-shadow:0 0 0 1px rgba(var(--accent-rgb),0.4)}\n.btn-enhance.active{color:var(--color-on-header);background:var(--color-accent);border:none;box-shadow:none}'
+    out = out.slice(0, styleMarkIdx + styleMark.length) + injectCss + out.slice(styleMarkIdx + styleMark.length)
     steps.push('4b')
   } else console.log('  ⚠ [4b] 未找到 btn-quiz:hover 样式，速览按钮样式未注入')
   /* 4c. initDom 登记 btnEnhance */
@@ -539,46 +541,51 @@ function patchA11y() {
   console.log('  ✅ [8] 可访问性补齐（' + (changed ? changed + ' 处新修' : '模板已就绪') + '）')
 }
 
-function hexToRgbTriplet(val) {
+function colorToRgbTriplet(val) {
   if (!val) return null
   const s = String(val).trim()
-  const m3 = s.match(/^#([0-9a-f]{3})$/i)
-  if (m3) {
-    const h = m3[1]
-    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
-  }
-  const m6 = s.match(/^#([0-9a-f]{6})$/i)
+  const m6 = s.match(/#([0-9a-f]{6})(?![0-9a-f])/i)
   if (m6) {
     const h = m6[1]
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)].join(', ')
   }
+  const m3 = s.match(/#([0-9a-f]{3})(?![0-9a-f])/i)
+  if (m3) {
+    const h = m3[1]
+    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)].join(', ')
+  }
+  const mRgb = s.match(/rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})/i)
+  if (mRgb) return [mRgb[1], mRgb[2], mRgb[3]].join(', ')
   return null
 }
 
-/* 把主题 :root 的声明逐条写入模板 :root：同名覆盖，新增追加，自动同步派生 --accent-rgb / --header-rgb */
-function mergeRoot(tplRoot, themeRoot) {
+/* 把主题所有 :root 块的声明逐条写入模板 :root：同名覆盖，新增追加，自动同步派生 --accent-rgb / --header-rgb */
+function mergeRoot(tplRoot, themeRoots) {
+  const roots = Array.isArray(themeRoots) ? themeRoots : [themeRoots]
   const decls = []
   const seenKey = new Map()
-  /* 先剥注释再按 ; 切分：注释与紧随其后的声明会落在同一段，
-     若按「段内出现注释就跳过」处理，紧跟在注释后的变量会被整条丢掉。 */
-  const body = themeRoot
-    .replace(/^:root\s*\{/, '')
-    .replace(/\}\s*$/, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-  body.split(';').forEach(seg => {
-    if (!seg.trim()) return
-    const i = seg.indexOf(':')
-    if (i < 0) return
-    const k = seg.slice(0, i).trim()
-    const v = seg.slice(i + 1).trim()
-    if (k.startsWith('--') && v) { decls.push([k, v]); seenKey.set(k, v) }
-  })
+  for (const themeRoot of roots) {
+    /* 先剥注释再按 ; 切分：注释与紧随其后的声明会落在同一段，
+       若按「段内出现注释就跳过」处理，紧跟在注释后的变量会被整条丢掉。 */
+    const body = themeRoot
+      .replace(/^:root\s*\{/, '')
+      .replace(/\}\s*$/, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+    body.split(';').forEach(seg => {
+      if (!seg.trim()) return
+      const i = seg.indexOf(':')
+      if (i < 0) return
+      const k = seg.slice(0, i).trim()
+      const v = seg.slice(i + 1).trim()
+      if (k.startsWith('--') && v) { decls.push([k, v]); seenKey.set(k, v) }
+    })
+  }
   if (seenKey.has('--color-accent') && !seenKey.has('--accent-rgb')) {
-    const rgb = hexToRgbTriplet(seenKey.get('--color-accent'))
+    const rgb = colorToRgbTriplet(seenKey.get('--color-accent'))
     if (rgb) decls.push(['--accent-rgb', rgb])
   }
   if (seenKey.has('--color-header') && !seenKey.has('--header-rgb')) {
-    const rgb = hexToRgbTriplet(seenKey.get('--color-header'))
+    const rgb = colorToRgbTriplet(seenKey.get('--color-header'))
     if (rgb) decls.push(['--header-rgb', rgb])
   }
   let out = tplRoot
@@ -598,16 +605,15 @@ function patchTheme() {
   if (!themePath) return
   if (has('theme')) { console.log('  ⚠ [7] 主题已应用，跳过'); return }
   if (!fs.existsSync(themePath)) { console.log('  ⚠ [7] 主题文件不存在: ' + themePath + '，跳过'); return }
-  const css = fs.readFileSync(themePath, 'utf8')
-  const rootM = css.match(/:root\s*\{[\s\S]*?\}/)
-  if (!rootM) { console.log('  ⚠ [7] 主题 CSS 无 :root 段，跳过'); return }
+  const css = fs.readFileSync(themePath, 'utf8').replace(/^\uFEFF/, '')
+  const rootMatches = css.match(/:root\s*\{[\s\S]*?\}/g)
+  if (!rootMatches || !rootMatches.length) { console.log('  ⚠ [7] 主题 CSS 无 :root 段，跳过'); return }
   const tplRoot = out.match(/:root\s*\{[\s\S]*?\}/)
-  /* 逐条 upsert，而非整体替换：主题只声明部分变量时，模板其余默认值必须保留。
-     整体替换会让模板新增的变量（例如速览面板 token）在产物里凭空消失，
-     使用处变成 var(<未定义>) → 透明背景。 */
-  if (tplRoot) out = out.replace(tplRoot[0], mergeRoot(tplRoot[0], rootM[0]))
-  /* 追加主题额外规则（:root 之后的部分）：定位最后一个 </style> 注入 */
-  const extra = css.replace(/:root\s*\{[\s\S]*?\}/, '')
+  /* 逐条 upsert 全部 :root 块，而非整体替换或只取第一个块：主题只声明部分变量时，
+     模板其余默认值必须保留；多段 :root 声明亦全部同步合并。 */
+  if (tplRoot) out = out.replace(tplRoot[0], mergeRoot(tplRoot[0], rootMatches))
+  /* 追加主题额外规则（剔除已合并的全部 :root 块）：定位最后一个 </style> 注入 */
+  const extra = css.replace(/:root\s*\{[\s\S]*?\}/g, '')
   const idx = out.lastIndexOf('</style>')
   if (idx < 0) { console.log('  ⚠ [7] 未找到 </style>，主题未应用'); return }
   out = out.slice(0, idx) + (extra.trim() ? extra + '\n' : '') + guard('theme') + '\n' + out.slice(idx)

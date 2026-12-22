@@ -7,7 +7,7 @@
 :root{
   --bg-page:#dde4ef;
   --bg-card:#ffffff;
-  --bg-card-hover:#fcfdff;
+  --bg-card-hover:color-mix(in srgb,var(--bg-card) 96%,var(--color-accent));
   --text-main:#0f172a;
   --text-light:#334155;
   --text-muted:#64748b;
@@ -25,17 +25,17 @@
   --radius-sm:10px;
   --radius-md:14px;
   --radius-lg:18px;
-  /* Shell: quiet single-light. Cards: full Soft UI dual-shadow (scoped). */
-  --elev-1:0 1px 2px rgba(15,39,68,0.06),0 2px 6px rgba(15,39,68,0.07);
-  --elev-2:0 2px 4px rgba(15,39,68,0.06),0 8px 18px rgba(15,39,68,0.10);
-  --elev-3:0 6px 14px rgba(15,39,68,0.08),0 18px 40px rgba(15,39,68,0.14);
-  --elev-4:0 12px 28px rgba(15,39,68,0.14),0 28px 56px rgba(15,39,68,0.18);
+  /* Shell: quiet single-light. Cards: full Soft UI dual-shadow (scoped, derived from --header-rgb / --accent-rgb). */
+  --elev-1:0 1px 2px rgba(var(--header-rgb),0.06),0 2px 6px rgba(var(--header-rgb),0.07);
+  --elev-2:0 2px 4px rgba(var(--header-rgb),0.06),0 8px 18px rgba(var(--header-rgb),0.10);
+  --elev-3:0 6px 14px rgba(var(--header-rgb),0.08),0 18px 40px rgba(var(--header-rgb),0.14);
+  --elev-4:0 12px 28px rgba(var(--header-rgb),0.14),0 28px 56px rgba(var(--header-rgb),0.18);
   --elev-card:
-    -3px -4px 10px rgba(255,255,255,0.95),
-    3px 6px 14px rgba(15,39,68,0.10),
-    0 14px 28px rgba(15,39,68,0.10);
+    -3px -4px 10px color-mix(in srgb,var(--bg-card) 92%,transparent),
+    3px 6px 14px rgba(var(--header-rgb),0.10),
+    0 14px 28px rgba(var(--header-rgb),0.10);
   --elev-card-hover:
-    -2px -3px 8px rgba(255,255,255,1),
+    -2px -3px 8px color-mix(in srgb,var(--bg-card) 96%,transparent),
     4px 12px 24px rgba(var(--header-rgb),0.12),
     0 22px 44px rgba(var(--accent-rgb),0.14);
   --shadow-card:var(--elev-card);
@@ -54,7 +54,7 @@
   --color-wrong-bg:#fef2f2;
   --color-master-bg:#fef2f2;
   --color-familiar-bg:#fffbeb;
-  --color-understand-bg:#eff6ff;
+  --color-understand-bg:color-mix(in srgb,var(--color-understand) 10%,var(--bg-card));
   --color-hint-bg:#fffbeb;
   --color-star:#eab308;
   --color-correct-text:#047857;
@@ -77,17 +77,17 @@
   --detail-width:400px;
   --control-h:34px;
   --focus-ring:0 0 0 3px rgba(var(--accent-rgb),0.24);
-  --shadow-header:0 1px 0 rgba(255,255,255,0.10) inset,0 8px 24px rgba(var(--header-rgb),0.32);
+  --shadow-header:0 1px 0 rgba(255,255,255,0.10) inset,0 4px 16px rgba(var(--header-rgb),0.22);
   --shadow-modal:var(--elev-4);
   --bg-page-glow:transparent;
   --bg-page-glow-2:transparent;
-  --surface-shine:linear-gradient(180deg,rgba(255,255,255,0.9),rgba(255,255,255,0));
+  --surface-shine:linear-gradient(180deg,color-mix(in srgb,var(--bg-card) 92%,transparent),transparent);
   --active-bg:rgba(var(--accent-rgb),0.10);
   --hover-bg:rgba(var(--accent-rgb),0.055);
   --active-ring:inset 0 0 0 1.5px rgba(var(--accent-rgb),0.22);
-  --inset-highlight:inset 0 1px 0 rgba(255,255,255,0.9);
-  --soft-edge:0 0 0 1px rgba(15,39,68,0.06);
-  --panel-edge:0 0 0 1px rgba(15,39,68,0.05);
+  --inset-highlight:inset 0 1px 0 color-mix(in srgb,var(--bg-card) 90%,transparent);
+  --soft-edge:0 0 0 1px rgba(var(--header-rgb),0.06);
+  --panel-edge:0 0 0 1px rgba(var(--header-rgb),0.05);
   /* 速览面板 token：主题只需要覆盖这一组，换主色 / 换深浅主题时整体跟随。
      禁止把 --color-primary 直接当背景填充 —— 深色主题下它会从「深色文字」翻成
      「亮色高光」，语义反转后亮底压近白字，实测对比度只剩 1.48:1。 */
