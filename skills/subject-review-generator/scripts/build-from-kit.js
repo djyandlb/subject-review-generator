@@ -291,6 +291,7 @@ function injectDataIntoHtml(tpl, rawData) {
       katexLoaded: expanded.katexLoaded,
       mathCount: expanded.mathCount,
       chemCount: expanded.chemCount,
+      circuitCount: expanded.circuitCount,
       unresolvedRefs: expanded.unresolvedRefs
     }
   }
@@ -330,6 +331,6 @@ console.log([
   '章节/概念: ' + stats.categories + ' 章 / ' + stats.concepts + ' 卡',
   '题库: choice=' + qb.choice.length + ' multi=' + qb.multi.length + ' tf=' + qb.truefalse.length + ' fill=' + qb.fill.length + ' term=' + qb.terminology.length + ' essay=' + qb.essay.length,
   '创意插件: JS ' + creative.jsCount + ' 个 | CSS ' + creative.cssCount + ' 个',
-  '公式: math ' + stats.mathCount + '（KaTeX ' + (stats.katexLoaded ? 'MathML' : '未载入') + '）| chem ' + stats.chemCount + '（SVG）',
+  '公式: math ' + stats.mathCount + '（KaTeX ' + (stats.katexLoaded ? 'MathML' : '未载入') + '）| chem ' + stats.chemCount + '（SVG）| circuit ' + (stats.circuitCount || 0) + '（透明 SVG）',
   stats.unresolvedRefs.length ? '⚠ 未解析占位符: ' + stats.unresolvedRefs.join(', ') : '未解析占位符: 无'
 ].join('\n'))

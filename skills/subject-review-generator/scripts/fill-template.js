@@ -85,7 +85,7 @@ if (!tpl.includes('RV-TEMPLATE')) {
 /* ==== 统一单次深度展开公式与化学结构式（summary/answer/fullAnswer 自动走 inline plain 模式） ==== */
 const expandedResult = expandData(rawData)
 const data = expandedResult.data
-const { katexLoaded, chemCount, mathCount, unresolvedRefs } = expandedResult
+const { katexLoaded, chemCount, mathCount, circuitCount, unresolvedRefs } = expandedResult
 if (!katexLoaded && mathCount > 0) {
   console.warn('警告: KaTeX 未载入，math 公式将降级为源码显示')
 }
@@ -265,7 +265,7 @@ const report = [
   'choice: ' + toChoice.length + ' | multi: ' + toMulti.length + ' | truefalse: ' + toTruefalse.length + ' | fill: ' + toFill.length + ' | terminology: ' + toTerminology.length + ' | essay: ' + toEssay.length,
   skipped.length ? '跳过题(非模板六类): ' + skipped.join(', ') : '无跳过题',
   'localStorage 键: ' + slug + '_favorites / ' + slug + '_wrongbook' + (isV3 ? ' / ' + slug + '_progress' : ''),
-  '公式: math ' + mathCount + ' 条（KaTeX ' + (katexLoaded ? 'MathML' : '未载入') + '）| 结构式: chem ' + chemCount + ' 条（内联 SVG）',
+  '公式: math ' + mathCount + ' 条（KaTeX ' + (katexLoaded ? 'MathML' : '未载入') + '）| 结构式: chem ' + chemCount + ' 条（SVG）| 电路图: circuit ' + circuitCount + ' 条（透明 SVG）',
   unresolvedRefs.length ? '未解析占位符: ' + unresolvedRefs.join(', ') : '未解析占位符: 无'
 ].join('\n')
 console.log(report)

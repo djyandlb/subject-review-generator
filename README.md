@@ -7,7 +7,7 @@
 - **不分模式、不让用户选技术路线**：用户只需要做三件事——① 拖放资料文件夹 → ② 在 `data.json` 生成后的第 3 步参与一次简短头脑风暴（确认想要什么小工具与配色风格） → ③ 等待成品交付。
 - **Agent 严格按 14 步流水线执行**：从读护栏、文档提取与完整性校验、建模、头脑风暴、内容三段式结构化与公式双源校验、六类题型出题与双源审题，到增强构建、四道全量质检、最终打磨与成长沉淀，每步硬性依赖、不可跳过。
 - **创意只在统一模板上增添组件**：所有学科共享 `template-kit/` 编译出的统一 **v3 Soft UI** 网页骨架（三栏布局、知识卡、掌握度三档竖线、筛选轨滑块、六类题型、错题本、`🎯速览` 增强）；Agent 在第 3 步通读完资料后，自主决定是否建议通过 `window.RV_KIT` 插槽挂载 1～3 个学科专属互动组件（如实时曲线实验台、抑制对照矩阵、时间轴、病例鉴别台），且组件 100% 复用 `06-creative-slots.css` 与 `:root` 主题变量，视觉浑然一体。
-- **全量离线单文件 + 零幻觉防线**：公式构建期转 KaTeX MathML，化学结构式经 **PubChem 定案 + ChEBI 复核 + RDKit 四级校验** 内联矢量 SVG，题目答案经双源比对并输出 `answer-audit.md`，零外部 CDN/字体依赖。
+- **全量离线单文件 + 零幻觉防线**：公式构建期转 KaTeX MathML，化学结构式经 **PubChem 定案 + ChEBI 复核 + RDKit 四级校验** 内联矢量 SVG，模电/数电电路图经内置零安装 **`Schemdraw`（国标 IEC 样式 + 真透明净化）** 内联矢量 SVG，题目答案经双源比对并输出 `answer-audit.md`，零外部 CDN/字体依赖。
 
 ---
 
@@ -43,11 +43,11 @@ bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能�
 
 | 步骤 | 工位 | 核心动作与硬性闸门 |
 |---|---|---|
-| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#59` + `P1–P3`），明确全部红线 |
+| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#60` + `P1–P3`），明确全部红线 |
 | **1** | 初始化 | 提取路径与学科名 → 建 `data/{raw,processed,sample,temporary}` 与 `<学科名>/` → 预置 `基础模板-复习页-v3.html` 副本 |
 | **2** | `rv-doc-extractor` + `rv-data-builder` | 多格式提取 → 清洗去噪 → `check-extraction.js` 防静默少提 → AI 通读建模 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` |
 | **3** | **头脑风暴（必做）** | **在 `data.json` 产出并通读后执行**：Agent 查模块库并自主判断是否建议 1～3 个 `RV_KIT` 学科互动组件，连同配色偏好一次性向用户确认并写入 `config` |
-| **4** | `rv-content-refiner` | 全卡重构为标准三段式（考点 100% 保真）+ 增强标记（`check-enhance.js`）+ `build-formulas.py` 双源校验出图 + `check-formula-coverage.js` |
+| **4** | `rv-content-refiner` | 全卡重构为标准三段式（考点 100% 保真）+ 增强标记（`check-enhance.js`）+ `build-formulas.py` 化学式出图 + `render-circuit.py` 电路图纯透明 SVG 出图 + `check-formula-coverage.js` |
 | **5** | `rv-quiz-designer` | `isKey` 必背考点全覆盖 + 六类题型（`single/multi/tf/fill/terminology/essay`）+ `check-explanation.js` + `dedup-questions.js` |
 | **6** | `rv-answer-verifier` | 逐题资料原文 + 联网双源校对，修正错误并输出 `answer-audit.md` |
 | **7** | `rv-verifier` 阶段① | 数据质量、引用完整、增强标记、必背覆盖与公式闭环全检（PASS 才进构建） |
@@ -129,7 +129,7 @@ node skills/subject-review-generator/scripts/build-from-kit.js --out-template
 | `subject-review-generator` | 主编排：14 步刚性流水线、模板结构件 `template-kit/`、`fill-template.js`、`build-from-kit.js`、公共 `lib/formula-renderer.js`、成长文档 `GUARDRAILS.md` & `EVOLUTION.md` |
 | `rv-doc-extractor` | 文档提取与清洗：`extract-any.py`、`clean-text.js`、`check-extraction.js` |
 | `rv-data-builder` | 知识与习题建模：`renumber-chapters.js`、`dedup-questions.js`、`check-categories.js`、`check-explanation.js`、`check-enhance.js`、`check-formulas.js` |
-| `rv-content-refiner` | 标准三段式内容结构化与权威公式出图：`export-content.js`、`build-formulas.py`、`check-formula-coverage.js`、`check-enhance-coverage.js` |
+| `rv-content-refiner` | 标准三段式内容结构化、权威化学式与电路图出图：`export-content.js`、`build-formulas.py`、`render-circuit.py`（内置零安装 `schemdraw`）、`check-formula-coverage.js`、`check-enhance-coverage.js` |
 | `rv-quiz-designer` | `isKey` 必背覆盖与六类独立题型出题 |
 | `rv-answer-verifier` | 逐题资料原文与联网双源答案核对，输出 `answer-audit.md` |
 | `rv-builder` | 主题定制、`patch-enhance.js`（自动同步 `--accent-rgb`/`--header-rgb`）与 `RV_KIT` 扩展组件开发 |
@@ -143,7 +143,7 @@ node skills/subject-review-generator/scripts/build-from-kit.js --out-template
 
 ## 五、持续成长机制
 
-- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#59`**（不重排、不删历史编号，新通用坑从 `#60` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
+- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#60`**（不重排、不删历史编号，新通用坑从 `#61` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
 - **`skills/subject-review-generator/docs/EVOLUTION.md`**：记录重大架构演进与踩坑根因的来龙去脉。
 - **`skills/subject-review-generator/modules/manifest.json`**：公共可复用交互模块注册表。
 

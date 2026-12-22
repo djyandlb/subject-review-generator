@@ -56,7 +56,8 @@ const warns = []
 const defined = new Map()   // id -> {kind, conceptId, entry}
 const refs = new Map()      // id -> [{conceptId, kind}]
 
-const RE_REF = /\[\[(chem|math):([A-Za-z0-9_\-]+)\]\]/g
+const RE_REF = /\[\[(chem|math|circuit):([A-Za-z0-9_\-]+)\]\]/g
+const WHITE_FILL_RE = /fill\s*[:=]\s*"?(?:white|bg|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))/i
 
 const concepts = []
 ;(data.categories || []).forEach(cat => (cat.concepts || []).forEach(k => concepts.push(k)))
@@ -67,6 +68,7 @@ concepts.forEach(k => {
   if (!f || typeof f !== 'object') return
   ;(f.chem || []).forEach(c => { if (c && c.id) defined.set(c.id, { kind: 'chem', conceptId: k.id, entry: c }) })
   ;(f.math || []).forEach(m => { if (m && m.id) defined.set(m.id, { kind: 'math', conceptId: k.id, entry: m }) })
+  ;(f.circuit || []).forEach(cir => { if (cir && cir.id) defined.set(cir.id, { kind: 'circuit', conceptId: k.id, entry: cir }) })
 })
 
 /* 再收引用（概念正文 + 题干/选项/解析都算） */
@@ -124,6 +126,10 @@ for (const [id, def] of defined) {
     if (c.ocrSmiles != null || c.ocr != null || c.sourceImage != null) {
       fails.push('C8 chem "' + id + '" 残留 OCR 字段（已改为只用权威库结构，删掉 ocrSmiles/ocr/sourceImage）')
     }
+  } else if (def.kind === 'circuit') {
+    const cir = def.entry
+    if (!cir.svg) fails.push('C9 circuit "' + id + '" 缺 svg（未渲染，请运行 render-circuit.py <data.json> --write）')
+    else if (WHITE_FILL_RE.test(String(cir.svg))) fails.push('C9 circuit "' + id + '" svg 含白色填充（必须全透明背景无白块）')
   } else {
     const m = def.entry
     if (!m.latex) fails.push('C4 math "' + id + '" 缺 latex')
@@ -145,13 +151,14 @@ const result = {
   referenced: refs.size,
   chem: [...defined.values()].filter(d => d.kind === 'chem').length,
   math: [...defined.values()].filter(d => d.kind === 'math').length,
+  circuit: [...defined.values()].filter(d => d.kind === 'circuit').length,
   katex: !!katex,
   fail: fails.length,
   warn: warns.length
 }
 
 console.log('=== 公式/化学式 占位符闭环校验 ===')
-console.log('概念 ' + result.concepts + ' | 定义 ' + result.defined + '（chem ' + result.chem + ' / math ' + result.math + '）| 被引用 ' + result.referenced)
+console.log('概念 ' + result.concepts + ' | 定义 ' + result.defined + '（chem ' + result.chem + ' / math ' + result.math + ' / circuit ' + result.circuit + '）| 被引用 ' + result.referenced)
 console.log('KaTeX: ' + (katex ? '可用' : '未加载'))
 if (fails.length) {
   console.log('\n[FAIL] ' + fails.length + ' 项')

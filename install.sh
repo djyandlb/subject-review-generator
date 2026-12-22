@@ -106,7 +106,12 @@ fi
 if [ -n "$PY_BIN" ] && "$PY_BIN" -c "import rdkit" >/dev/null 2>&1; then
   echo "  [OK] RDKit $("$PY_BIN" -c "import rdkit;print(rdkit.__version__)" 2>/dev/null)"
 else
-  echo "  [--] RDKit 未安装（仅影响化学结构式，公式与其余功能正常）"
+  echo "  [--] RDKit 未安装（仅影响化学结构式，公式、电路图与其余功能正常）"
+fi
+if [ -n "$PY_BIN" ] && "$PY_BIN" -c "import sys,glob; w=glob.glob('$WHEELS/schemdraw-*.whl'); w and sys.path.insert(0,w[0]); import schemdraw; print(schemdraw.__version__)" >/dev/null 2>&1; then
+  echo "  [OK] Schemdraw $("$PY_BIN" -c "import sys,glob; w=glob.glob('$WHEELS/schemdraw-*.whl'); w and sys.path.insert(0,w[0]); import schemdraw; print(schemdraw.__version__)" 2>/dev/null)（内置零安装，支持模电/数电纯透明矢量 SVG）"
+else
+  echo "  [--] Schemdraw 不可用（检查 vendor/wheels/schemdraw-*.whl）"
 fi
 
 echo ""

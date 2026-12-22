@@ -255,7 +255,7 @@ node ./scripts/check-formula-coverage.js xxx/data/processed/data.json     # 退�
 <p><strong>口诀总结</strong>：核心原则一句话…（可选）</p>
 ```
 - 允许标签：`<p> <strong> <ul> <li> <br> <b> <h4> <table> <thead> <tbody> <tr> <th> <td>`
-- 允许占位符：`[[math:id]]` `[[chem:id]]`——构建期由 fill-template 换成内联公式 / 矢量结构图；**不要**自己写 `<svg>` 或 `<img>`
+- 允许占位符：`[[math:id]]` `[[chem:id]]` `[[circuit:id]]`——构建期由 `fill-template.js` 换成内联公式 / 矢量结构图 / 纯透明电路图；**电路图统一使用内置 `./scripts/render-circuit.py`**（自动加载内置 `schemdraw-*.whl`，默认 IEC 国标矩形电阻、全透明背景、零白色填充块）生成并写入 `formulas.circuit[]`；**不要**直接写带白底/白色填充块的手工 `<svg>` 或 `<img>`
 - 化学结构式的 `smiles` 由 `build-formulas.py` 从权威库写入，**不许由模型生成或手改**；出图结构也一律取自库，不接受外部喂入
 - **每个关键术语必须 `<strong>` 加粗**（含英文原名）；**表达可改写精简，考点保留**
 - **禁止**：删改原文事实 / 添加原文没有的知识 / 把定义句压缩掉 / 只输出概述一句 / 把多个考点压成一句 / 删数值/分类项/术语
@@ -266,7 +266,8 @@ node ./scripts/check-formula-coverage.js xxx/data/processed/data.json     # 退�
 - **覆盖对账**：N 卡 → N 份重构结果（写回概念数 = 清单数，无漏卡）
 - **标记格式（必过）**：`node <同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 退出码 0
 - **结构式校验（含 chem 时必过）**：`python ./scripts/build-formulas.py <data.json>` 退出码 0（每条 chem 过 L1-L4 四级判定与 PubChem/ChEBI 双源校验）
-- **占位符闭环（含 math/chem 时必过）**：`node ./scripts/check-formula-coverage.js <data.json>` 退出码 0
+- **电路图出图（含模电/数电电路 `formulas.circuit` 时必过）**：`python ./scripts/render-circuit.py <data.json> --write` 退出码 0（内置零安装 `schemdraw` 渲染并强制真透明净化，零白色填充）
+- **占位符闭环（含 math/chem/circuit 时必过）**：`node ./scripts/check-formula-coverage.js <data.json>` 退出码 0
 - **抽查 3 卡**：关键考点完整无删减、表达清晰、术语突出
 - **FAIL → 返回重写，禁止带病交付出题**
 

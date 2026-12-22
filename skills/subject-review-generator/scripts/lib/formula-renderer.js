@@ -1,11 +1,12 @@
 'use strict'
-/* formula-renderer.js — 共享公式与化学结构式构建期渲染引擎
- * 供 fill-template.js（路线 A）、assemble.js（模块化）及路线 B 定制构建脚本共用。
+/* formula-renderer.js — 共享公式、化学结构式与电路图构建期渲染引擎
+ * 供 fill-template.js、build-from-kit.js 及 assemble.js 共用。
  *
  * 能力：
- *   - math -> KaTeX MathML（零外部字体依赖，单文件离线渲染）
- *   - chem -> 内联精简 <svg>（RDKit 校验产出的矢量结构图）
- *   - expandData(data) -> 深度展开整棵数据树（含路线 B 扩展字段），
+ *   - math    -> KaTeX MathML（零外部字体依赖，单文件离线渲染）
+ *   - chem    -> 内联精简 <svg>（RDKit 校验产出的矢量结构图）
+ *   - circuit -> 内联真透明 <svg>（内置 schemdraw 产出的模电/数电电路图，零白色填充、深浅主题自适应）
+ *   - expandData(data) -> 深度展开整棵数据树，
  *     自动将 summary / answer / fullAnswer 走 inline plain 模式，避免块级公式撑破摘要与答案行。
  */
 const fs = require('fs')
@@ -35,12 +36,21 @@ const escHtml = s => String(s == null ? '' : s)
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
 
-function slimSvg(svg) {
-  return String(svg || '')
+function slimSvg(svg, stripWhiteFill) {
+  let out = String(svg || '')
     .replace(/<\?xml[^>]*\?>/g, '')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<!DOCTYPE[^>]*>/gi, '')
     .trim()
+  if (stripWhiteFill && out) {
+    out = out
+      .replace(/background(?:-color)?\s*:\s*[^;"]+;?/gi, '')
+      .replace(/stroke-dasharray\s*:\s*-\s*;?/gi, '')
+      .replace(/<rect\b[^>]*\bwidth\s*=\s*"100%"[^>]*\bheight\s*=\s*"100%"[^>]*?\/>/gi, '')
+      .replace(/fill\s*:\s*(?:white|bg|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))(?=\s*[;"'])/gi, 'fill:none')
+      .replace(/\bfill\s*=\s*"(?:white|bg|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))"/gi, 'fill="none"')
+  }
+  return out
 }
 
 function createRenderer(data, opts = {}) {
@@ -50,6 +60,7 @@ function createRenderer(data, opts = {}) {
   const formulaPlain = new Map()
   let chemCount = 0
   let mathCount = 0
+  let circuitCount = 0
 
   function renderChemFigure(e) {
     const svg = slimSvg(e.svg)
@@ -58,6 +69,16 @@ function createRenderer(data, opts = {}) {
       ? '<div class="formula-svg">' + svg + '</div>'
       : '<div class="formula-missing">结构图未生成（' + escHtml(e.name || e.id) + '）</div>'
     return '<figure class="formula-figure formula-chem">' + body +
+      (cap ? '<figcaption class="formula-cap">' + escHtml(cap) + '</figcaption>' : '') + '</figure>'
+  }
+
+  function renderCircuitFigure(e) {
+    const svg = slimSvg(e.svg, true)
+    const cap = [e.name, e.note].filter(Boolean).join(' · ')
+    const body = svg
+      ? '<div class="formula-svg">' + svg + '</div>'
+      : '<div class="formula-missing">电路图未生成（' + escHtml(e.name || e.id) + '）</div>'
+    return '<figure class="formula-figure formula-circuit">' + body +
       (cap ? '<figcaption class="formula-cap">' + escHtml(cap) + '</figcaption>' : '') + '</figure>'
   }
 
@@ -112,6 +133,12 @@ function createRenderer(data, opts = {}) {
       formulaPlain.set('math:' + e.id, e.note || e.latex || e.id)
       mathCount++
     })
+    ;(f.circuit || []).forEach(e => {
+      if (!e || !e.id) return
+      formulaMap.set('circuit:' + e.id, renderCircuitFigure(e))
+      formulaPlain.set('circuit:' + e.id, e.name || e.note || e.id)
+      circuitCount++
+    })
   }))
 
   const unresolvedRefs = []
@@ -120,7 +147,7 @@ function createRenderer(data, opts = {}) {
     const s0 = String(text == null ? '' : text)
     if (s0.indexOf('[[') < 0) return s0
     const plain = mode === 'plain'
-    return s0.replace(/\[\[(chem|math):([A-Za-z0-9_\-]+)\]\]/g, (m, kind, id) => {
+    return s0.replace(/\[\[(chem|math|circuit):([A-Za-z0-9_\-]+)\]\]/g, (m, kind, id) => {
       const key = kind + ':' + id
       if (plain) {
         if (kind === 'math' && formulaInline.has(key)) return formulaInline.get(key)
@@ -156,6 +183,7 @@ function createRenderer(data, opts = {}) {
     katexLoaded: !!katex,
     chemCount,
     mathCount,
+    circuitCount,
     unresolvedRefs,
     expandPlaceholders,
     expandData: (target) => expandDeep(target || data)
@@ -170,6 +198,7 @@ function expandData(data, opts) {
     katexLoaded: r.katexLoaded,
     chemCount: r.chemCount,
     mathCount: r.mathCount,
+    circuitCount: r.circuitCount,
     unresolvedRefs: [...new Set(r.unresolvedRefs)]
   }
 }

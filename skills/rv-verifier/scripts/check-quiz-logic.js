@@ -33,8 +33,8 @@ check('判断题判分无 val === q.answer 布尔/字符串混比', !rawTfCmp,
 
 const isBlankTemplate = /const KNOWLEDGE_CATEGORIES = \[\s*\/\/\s*===/.test(src);
 const rawPlaceholders = isBlankTemplate
-  ? (src.match(/\[\[(?:math|chem):[A-Za-z0-9_\-]+\]\]/g) || [])
-  : (src.match(/\[\[(?:math|chem):[A-Za-z0-9_\-]+\]\]|\{\{(?:学科名|副标题|学科图标)\}\}/g) || []);
+  ? (src.match(/\[\[(?:math|chem|circuit):[A-Za-z0-9_\-]+\]\]/g) || [])
+  : (src.match(/\[\[(?:math|chem|circuit):[A-Za-z0-9_\-]+\]\]|\{\{(?:学科名|副标题|学科图标)\}\}/g) || []);
 check('页面无未展开占位符残留', rawPlaceholders.length === 0,
   rawPlaceholders.length ? '发现残留: ' + [...new Set(rawPlaceholders)].slice(0, 6).join(', ') : '');
 
@@ -145,6 +145,13 @@ if (isV3Template) {
   const formulaEqNoYScroll = /\.formula-eq\s*\{[^}]*overflow-x\s*:\s*auto[^}]*overflow-y\s*:\s*hidden/.test(src);
   check('公式容器 .formula-eq 已禁止幽灵竖向滚动条', formulaEqNoYScroll,
     formulaEqNoYScroll ? '' : '.formula-eq 裸写 overflow-x:auto 会隐式触发 overflow-y:auto，导致 MathML 分式旁出现竖向滚动条');
+
+  const circuitSvgs = [...src.matchAll(/<figure class=\\?"formula-figure formula-circuit\\?">[\s\S]*?<svg[\s\S]*?<\/svg>/gi)].map(m => m[0]);
+  if (circuitSvgs.length > 0) {
+    const dirty = circuitSvgs.filter(s => /fill\s*[:=]\s*\\?"?(?:white|bg|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))/i.test(s));
+    check('内联电路图 SVG 全透明无白色填充块（' + circuitSvgs.length + ' 张）', dirty.length === 0,
+      dirty.length ? dirty.length + ' 张电路图残留白色填充，请用 render-circuit.py 净化' : '');
+  }
 }
 
 /* ── 主题 RGB 同步与扩展组件 CSS 挂载统一校验（护栏 #54 / #55） ── */

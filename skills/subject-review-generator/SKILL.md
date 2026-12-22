@@ -27,7 +27,7 @@ description: 学科复习网页生成器（主编排）。输入 /生成复习�
   - `answer-audit.md`（答案双源审查报告）
   - `polish-report.md`（`rv-polisher` 优化报告，必做步骤产出）
   - `theme.css`（`rv-builder` 产出的主题变量覆盖文件）
-- 页面内公式与化学结构式均为**构建期内联**（KaTeX MathML + 矢量 SVG），无外部资源请求
+- 页面内公式、化学结构式与电路图均为**构建期内联**（KaTeX MathML + 矢量 SVG），无外部资源请求
 
 ## 工作目录契约（资料文件夹 `xxx/` 内部结构）
 
@@ -98,8 +98,8 @@ xxx/
 **产物**：`data.json` 中写入已确认的 `config.modules`、`config.creativeComponents`、`config.theme`｜**依赖**：第 2 步 `data.json`
 **验收**：每项建议组件均引用具体章节/概念；用户已确认本次要加的组件清单（可为空）与配色风格；此后不再打断用户｜**铁律**：**第 3 步头脑风暴绝对不可跳过，也绝对不可提前到 `data.json` 之前执行！**
 
-### 第 4 步 · rv-content-refiner（内容三段式结构化 + 增强标记 + 公式权威校验，🔴必做）
-**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为标准三段式（「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」，考点 100% 保真、关键术语加粗）→ 按内容特征追加 `【对比表】/【树】/【流程】/【速记】` 增强标记 → `check-enhance.js` 校验 → `--import` 写回 → 含公式/化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）+ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成结构化与权威校验｜**依赖**：第 3 步
+### 第 4 步 · rv-content-refiner（内容三段式结构化 + 增强标记 + 公式/结构式/电路图出图，🔴必做）
+**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为标准三段式（「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」，考点 100% 保真、关键术语加粗）→ 按内容特征追加 `【对比表】/【树】/【流程】/【速记】` 增强标记 → `check-enhance.js` 校验 → `--import` 写回 → 含化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）→ 含模电/数电电路图时必跑 `render-circuit.py <data.json> --write`（内置零安装 `schemdraw` 国标 IEC 样式 + 真透明无白底净化）→ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成结构化与矢量出图｜**依赖**：第 3 步
 **验收**：N 卡 → N 份重构无遗漏；`check-enhance.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许凭记忆手写 SMILES。
 
 ### 第 5 步 · rv-quiz-designer（出题，🔴必做）
@@ -165,7 +165,7 @@ node ./scripts/fill-template.js \
 ## 数据契约速览
 
 - **核心字段**：`{ subject, categories: [{ id, name, icon, subcategories: [{ id, name }], concepts: [{ id, title, subcategory, mastery("掌握"|"熟悉"|"了解"), summary, content, tags, isKey, formulas? }] }], questions: [{ id, chapter, type("single"|"multi"|"tf"|"fill"|"terminology"|"essay"), stem, options, answer, explanation }], config: { modules, creativeComponents, theme } }`
-- **公式占位符**：`[[math:id]]` / `[[chem:id]]` 在第 9 步由 `fill-template.js` 统一展开为内联 KaTeX MathML 与矢量 SVG。
+- **公式与图示占位符**：`[[math:id]]`（KaTeX MathML）、`[[chem:id]]`（权威校验化学 SVG）、`[[circuit:id]]`（内置 `schemdraw` 国标纯透明电路 SVG）在第 9 步由 `fill-template.js` 统一展开内联。
 - **扩展组件接口**：`window.RV_KIT.registerTab(...)`、`window.RV_KIT.registerDetailWidget(...)`、`window.RV_KIT.registerHeaderAction(...)`，详见 `./template-kit/KIT-README.md`。
 
 ## 阶段自检（交付前最终闸门）

@@ -44,11 +44,12 @@ try {
 const fails = []
 const warns = []
 const ids = new Map()
-let chemTotal = 0, chemVerified = 0, chemPlaceholder = 0, chemPending = 0, mathTotal = 0
+let chemTotal = 0, chemVerified = 0, chemPlaceholder = 0, chemPending = 0, mathTotal = 0, circuitTotal = 0, circuitRendered = 0
 const all = []
 
 const INCHIKEY_RE = /^[A-Z]{14}-[A-Z]{10}-[A-Z]$/
 const STYLES = new Set(['default', 'blue', 'mono'])
+const WHITE_FILL_RE = /fill\s*[:=]\s*"?(?:white|bg|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))/i
 
 ;(data.categories || []).forEach(cat => {
   (cat.concepts || []).forEach(k => {
@@ -60,7 +61,7 @@ const STYLES = new Set(['default', 'blue', 'mono'])
       return
     }
     Object.keys(f).forEach(key => {
-      if (key !== 'math' && key !== 'chem') fails.push('F1 ' + tag + ' formulas 含非法键 "' + key + '"（只允许 math / chem）')
+      if (key !== 'math' && key !== 'chem' && key !== 'circuit') fails.push('F1 ' + tag + ' formulas 含非法键 "' + key + '"（只允许 math / chem / circuit）')
     })
 
     ;(f.math || []).forEach((m, i) => {
@@ -117,6 +118,27 @@ const STYLES = new Set(['default', 'blue', 'mono'])
       }
       all.push({ conceptId: k.id, kind: 'chem', id: c.id, name: c.name, placeholder: !!c.placeholder, verified: !!c.verified, where })
     })
+
+    ;(f.circuit || []).forEach((cir, i) => {
+      circuitTotal++
+      const where = tag + ' circuit[' + i + ']'
+      if (!cir || typeof cir !== 'object') { fails.push('F13 ' + where + ' 不是对象'); return }
+      if (!cir.id) fails.push('F2 ' + where + ' 缺 id')
+      if (!cir.name) fails.push('F13 ' + where + ' 缺 name（电路图名称）')
+      if (!cir.code && !cir.svg) fails.push('F13 ' + where + ' 缺 code（schemdraw 片段）或 svg')
+      if (cir.svg) {
+        circuitRendered++
+        if (!String(cir.svg).trim().startsWith('<svg')) fails.push('F14 ' + where + ' svg 不是合法 <svg> 元素')
+        if (WHITE_FILL_RE.test(String(cir.svg))) fails.push('F14 ' + where + ' svg 含白色填充（必须全透明，请运行 render-circuit.py 净化）')
+      } else if (requireVerified) {
+        fails.push('F14 ' + where + ' 尚未渲染出 svg（请运行 render-circuit.py <data.json> --write）')
+      }
+      if (cir.id) {
+        if (ids.has(cir.id)) fails.push('F2 id 重复 "' + cir.id + '"（' + ids.get(cir.id) + ' 与 ' + where + '）')
+        else ids.set(cir.id, where)
+      }
+      all.push({ conceptId: k.id, kind: 'circuit', id: cir.id, name: cir.name || '' })
+    })
   })
 })
 
@@ -134,6 +156,8 @@ const result = {
   chem_pending: chemPending,
   chem_placeholder: chemPlaceholder,
   math_total: mathTotal,
+  circuit_total: circuitTotal,
+  circuit_rendered: circuitRendered,
   fail: fails.length,
   warn: warns.length,
   fails,
@@ -144,7 +168,7 @@ if (asJson) {
   console.log(JSON.stringify(result, null, 2))
 } else {
   console.log('=== formulas 结构校验 ===')
-  console.log('chem ' + chemTotal + ' 条（verified ' + chemVerified + ' / 待查库 ' + chemPending + ' / 占位 ' + chemPlaceholder + '）| math ' + mathTotal + ' 条')
+  console.log('chem ' + chemTotal + ' 条（verified ' + chemVerified + ' / 待查库 ' + chemPending + ' / 占位 ' + chemPlaceholder + '）| math ' + mathTotal + ' 条 | circuit ' + circuitTotal + ' 条（已渲染 ' + circuitRendered + '）')
   if (fails.length) {
     console.log('\n[FAIL] ' + fails.length + ' 项')
     fails.slice(0, 40).forEach(s => console.log('  ✗ ' + s))
