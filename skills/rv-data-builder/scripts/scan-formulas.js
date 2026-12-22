@@ -30,18 +30,26 @@ const strict = argv.includes('--strict')
 
 let data
 try {
-  data = JSON.parse(fs.readFileSync(path.resolve(dataPath), 'utf8'))
+  data = JSON.parse(fs.readFileSync(path.resolve(dataPath), 'utf8').replace(/^\uFEFF/, ''))
 } catch (e) {
   console.error('读取/解析 data.json 失败（请确认 UTF-8 JSON）: ' + e.message)
   process.exit(1)
 }
 
-/* ── 文本归一化：去 HTML 标签、去实体、压缩空白 ── */
+/* ── 文本归一化：先剥除已标占位符与代码标签，保留 sub/sup 结构线索，再压缩空白 ── */
 const plain = s => String(s || '')
+  .replace(/\[\[(?:math|chem|circuit):[A-Za-z0-9_\-]+\]\]/g, ' ')
+  .replace(/<math\b[\s\S]*?<\/math>/gi, ' ')
+  .replace(/<code\b[\s\S]*?<\/code>/gi, ' ')
+  .replace(/<sub[^>]*>([^<]{1,12})<\/sub>/gi, '_$1')
+  .replace(/<sup[^>]*>([^<]{1,12})<\/sup>/gi, '^$1')
   .replace(/<br\s*\/?>/gi, ' ')
   .replace(/<\/(p|div|li|tr|h[1-6])>/gi, ' ')
   .replace(/<[^>]*>/g, '')
   .replace(/&nbsp;/g, ' ')
+  .replace(/&minus;/gi, '−')
+  .replace(/&middot;/gi, '·')
+  .replace(/&times;/gi, '×')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
   .replace(/\s+/g, ' ')
   .trim()
@@ -77,8 +85,9 @@ function looksLikeFormula(tok) {
  */
 const STRONG_SYMBOL = /[√∑∫∮∂≈≤≥≠∝∞]/
 const SUBSUP = /[A-Za-z\u0391-\u03c9][²³⁴ⁿ⁰¹⁵⁶⁷⁸⁹]|[A-Za-z\u0391-\u03c9][_^]\{?[A-Za-z0-9]/
-/* 真等式：等号左侧以字母/希腊字母开头，右侧紧跟非等号非空白（排掉「幂=指数」这类中文对释） */
-const TRUE_EQ = /(?<![A-Za-z0-9\u0391-\u03c9])[A-Za-z\u0391-\u03c9\u2080-\u209c][A-Za-z0-9\u0391-\u03c9\u2080-\u209c_^()\[\]{}\s'′″*\/\-+.]{0,26}=\s*[^=\s][^\s]{0,14}/g
+/* 真等式：先剥离 URL，匹配含运算或复杂右侧的代数等式（兼容 ASCII 与 Unicode − · × 及 _/^ 上下标） */
+const TRUE_EQ = /(?<![A-Za-z0-9\u0391-\u03c9\/:])[A-Za-z\u0391-\u03c9][A-Za-z0-9\u0391-\u03c9\u2080-\u209c_^()\[\]{}\s'′″*\/\-+−·×]{0,36}=\s*[^=\s，。；！？、）)][^，。；！？]{1,64}/g
+const RAW_FRAC = /[A-Za-z\u0391-\u03c9][A-Za-z0-9_^]{0,6}\s*\/\s*\([^()]{2,28}\)|\([^()]{2,28}\)\s*\/\s*[A-Za-z0-9_^()]{1,16}/g
 const GREEK = /[\u0391-\u03c9]/
 const MATH_WORD = /(公式|方程|方程式|定理|定律|表达式|运动方程|平衡方程|特征方程|频率方程|微分方程|积分|导数|偏导|矩阵|行列式)/
 const CHEM_WORD = /(分子式|结构式|结构简式|化学式|分子结构|骨架式|构造式|官能团|同分异构|立体结构)/
@@ -112,16 +121,20 @@ function scanText(text, where) {
     hits.push({ kind: 'chem', level: 'strong', why: '含「' + mChem[0] + '」，需结构图' })
   }
 
-  /* ── 公式：强信号 ── */
-  const eqs = [...new Set((t.match(TRUE_EQ) || []).map(s => s.trim()).filter(s => s.length >= 4))]
-  const strongSymbol = t.match(STRONG_SYMBOL)
-  const subSup = t.match(SUBSUP)
+  /* ── 公式：强信号（已剥离 [[math:id]]，故此处命中的均为正文残留未转公式） ── */
+  const tNoUrl = t.replace(/https?:\/\/\S+/gi, ' ')
+  const eqs = [...new Set((tNoUrl.match(TRUE_EQ) || []).map(s => s.trim()).filter(s => s.length >= 4 && !/^\d{4}\/\d{1,2}/.test(s)))]
+  const fracs = [...new Set((tNoUrl.match(RAW_FRAC) || []).map(s => s.trim()))]
+  const strongSymbol = tNoUrl.match(STRONG_SYMBOL)
+  const subSup = tNoUrl.match(SUBSUP)
   if (eqs.length) {
-    hits.push({ kind: 'math', level: 'strong', why: '等式 ×' + eqs.length, expr: eqs.slice(0, 3).join('  ／  ') })
+    hits.push({ kind: 'math', level: 'strong', why: '未转裸等式 ×' + eqs.length, expr: eqs.slice(0, 4).join('  ／  ') })
+  } else if (fracs.length) {
+    hits.push({ kind: 'math', level: 'strong', why: '未转裸分式 ×' + fracs.length, expr: fracs.slice(0, 4).join('  ／  ') })
   } else if (strongSymbol) {
     hits.push({ kind: 'math', level: 'strong', why: '数学符号 ' + strongSymbol[0] })
-  } else if (subSup) {
-    hits.push({ kind: 'math', level: 'strong', why: '带上下标记号 ' + subSup[0] })
+  } else if (subSup && /[=+\-−\/·×()]/.test(tNoUrl)) {
+    hits.push({ kind: 'math', level: 'strong', why: '带上下标裸算式 ' + subSup[0] })
   } else {
     /* ── 弱信号：只提示 ── */
     const mWord = t.match(MATH_WORD)
@@ -179,7 +192,12 @@ for (const [k, list] of chemMap) {
 for (const [k, list] of mathMap) {
   const cid = k.split(':')[1]
   const key = cid + '|math'
-  if (strongOf(list) && !declaredByConcept.has(cid) && !missingSeen.has(key)) { missingSeen.add(key); missing.push({ conceptId: cid, kind: 'math', where: k, why: list[0].why }) }
+  /* 关键修复：不再因该概念卡「已有 1 条 formulas」就放过正文剩余裸公式！
+     plain() 已提前剥掉 [[math:id]]，此处仍命中强信号说明该卡仍有漏网未转公式。 */
+  if (strongOf(list) && !missingSeen.has(key)) {
+    missingSeen.add(key)
+    missing.push({ conceptId: cid, kind: 'math', where: k, why: list[0].why, expr: list[0].expr || '' })
+  }
 }
 const strongChem = [...chemMap].filter(([, v]) => strongOf(v))
 const strongMath = [...mathMap].filter(([, v]) => strongOf(v))

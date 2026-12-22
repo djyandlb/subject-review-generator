@@ -112,7 +112,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 **标记规则（逐条执行）**：
 - **id 命名**：`<概念id>-m<n>`（公式）/ `<概念id>-h<n>`（化学式）/ `<概念id>-c<n>`（电路图），全局唯一（跨概念不许重名，页面按 id 全局替换占位符）
 - **circuit 字段**：优先关联 `rv-doc-extractor` 从原文档提取到 `data/raw/media/` 的原图路径（填 `sourceImage` + `name` + `note`，下游直接去白底真透明化，100% 忠于原图绝不盲画错线）；仅无原图的极简模型（≤6 元件）才留待下游用 `schemdraw` 重绘，此时必填 `components[]` 元件清单防漏画
-- **math.latex**：写成标准 LaTeX，**不带 `$` 定界符**；希腊字母、上下标、分式、根号、求和、积分一律 LaTeX 表达；`\boldsymbol{\phi}` 出粗体向量、`^{\mathrm{T}}` 出正体转置
+- **math.latex**：写成标准 LaTeX，**不带 `$` 定界符**；希腊字母、上下标、分式、根号、求和、积分一律 LaTeX 表达；`\boldsymbol{\phi}` 出粗体向量、`^{\mathrm{T}}` 出正体转置。**行文中的短匹配条件/关系式（如 $R_f/R_1 = R_3/R_2$）设 `"display": "inline"` 优雅嵌句，独立大推导式用默认块级展示**——**严禁用 `<sub>` + `/` 裸手打代数等式或分式！**
 - **chem.name**：中文名必填；有英文名填 `nameEn`（PubChem 检索优先用英文名，命中率高得多）
 - **chem.smiles**：**一律留空**。结构由下游从权威库取值并校验后写入，建模阶段填了也算「待验证主张」，会被逐个比对（不一致报 `E_LOCAL_MISMATCH`）。**禁止凭记忆补全**
 - **chem.salt**：结构是盐/水合物（含 `·HCl`、`·H2O`）时置 `true`，否则下游的片段数检查会把它判成非法
@@ -132,11 +132,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 **验收**：`node ./scripts/check-formulas.js xxx/data/processed/data.json` 退出码 0（结构合法、id 不重、占位有 note、非占位必须有完整 `inchi`）
 **铁律**：**公式与化学式在建模这一遍就标完**——下游 rv-content-refiner 只负责校验与出图，不再承担「从正文里找公式」的活；漏标了它只能重读一遍全文，成本翻倍
 
-**可选自查（非必经关卡）**：交付前想核对有没有整片漏掉时，可跑
-```bash
-node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temporary/formula-candidates.json
-```
-它按等式形态、强数学符号、化学式字面量给候选，**只供回看是否漏卡**。误报直接忽略，不为它改数据，不当关卡、不进退出码。
+**全量查漏（必跑辅助）**：建模完毕跑一次 `node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temporary/formula-candidates.json`（新版会先剥除已标 `[[math:id]]` 再逐表达式查漏，哪怕该卡已标了 1 条公式也不会放过剩下的裸等式/分式！）。逐条核对强候选，确保零漏网。
 
 ### 第 6 步 · 习题字段规格 + 检索分类（🔴 必做）
 **命令**：`id / chapter(挂分类id) / type(single|multi|tf|fill|terminology|essay) / stem / options / answer / explanation`；按检索特征分型｜**产物**：questions[]｜**依赖**：第5.5步

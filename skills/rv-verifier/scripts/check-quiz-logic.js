@@ -152,6 +152,45 @@ if (isV3Template) {
     check('内联电路图 SVG 全透明无白色填充块（' + circuitSvgs.length + ' 张）', dirty.length === 0,
       dirty.length ? dirty.length + ' 张电路图残留白色填充，请用 render-circuit.py 净化' : '');
   }
+
+  /* ── 成品数据裸手打数学公式残留检测（护栏 #63：防漏网公式进成品） ── */
+  const catMatch = src.match(/const KNOWLEDGE_CATEGORIES = (\[[\s\S]*?\]);\r?\n/);
+  if (catMatch && !isBlankTemplate) {
+    let cats = null;
+    try { cats = JSON.parse(catMatch[1]); } catch (e) { cats = null; }
+    if (Array.isArray(cats)) {
+      const leakList = [];
+      const eqRe = /(?<![A-Za-z0-9\u0391-\u03c9\/:])([A-Za-z\u0391-\u03c9][A-Za-z0-9\u0391-\u03c9_^()\/·×+\-−\s]{0,28})=\s*([A-Za-z0-9\u0391-\u03c9_^()\/·×+\-−√∑∫.\s]{2,72})/g;
+      for (const cat of cats) {
+        for (const k of (cat.concepts || [])) {
+          let txt = String(k.content || '')
+            .replace(/<math\b[\s\S]*?<\/math>/gi, ' ')
+            .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ')
+            .replace(/<code\b[\s\S]*?<\/code>/gi, ' ')
+            .replace(/https?:\/\/\S+/gi, ' ')
+            .replace(/<sub[^>]*>([^<]{1,12})<\/sub>/gi, '_$1')
+            .replace(/<sup[^>]*>([^<]{1,12})<\/sup>/gi, '^$1')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&minus;/gi, '−').replace(/&middot;/gi, '·').replace(/&times;/gi, '×')
+            .replace(/\s+/g, ' ');
+          let m;
+          eqRe.lastIndex = 0;
+          while ((m = eqRe.exec(txt))) {
+            const lhs = m[1].trim();
+            const rhs = m[2].trim().replace(/[，。；！？、）)]+$/, '');
+            const hasOp = /[\/+−·×^√∑∫]|\([^()]{2,}\)|[A-Za-z0-9_]\s*-\s*[A-Za-z0-9_]/.test(lhs + ' ' + rhs);
+            const isAsciiIdOnly = /^[A-Za-z_][A-Za-z0-9_]*$/.test(lhs) && /^[A-Za-z0-9_.+-]+$/.test(rhs) && !/[\/·×^()]/.test(rhs);
+            if (hasOp && !isAsciiIdOnly && (lhs.length + rhs.length) >= 5) {
+              leakList.push(k.id + ': ' + (lhs + ' = ' + rhs).slice(0, 48));
+              break;
+            }
+          }
+        }
+      }
+      check('知识卡正文无漏网裸手打数学公式', leakList.length === 0,
+        leakList.length ? '发现 ' + leakList.length + ' 张卡残留裸公式: ' + leakList.slice(0, 4).join(' ｜ ') : '');
+    }
+  }
 }
 
 /* ── 主题 RGB 同步与扩展组件 CSS 挂载统一校验（护栏 #54 / #55） ── */

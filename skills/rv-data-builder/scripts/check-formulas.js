@@ -35,7 +35,7 @@ const asJson = argv.includes('--json')
 
 let data
 try {
-  data = JSON.parse(fs.readFileSync(path.resolve(dataPath), 'utf8'))
+  data = JSON.parse(fs.readFileSync(path.resolve(dataPath), 'utf8').replace(/^\uFEFF/, ''))
 } catch (e) {
   console.error('读取/解析 data.json 失败: ' + e.message)
   process.exit(1)

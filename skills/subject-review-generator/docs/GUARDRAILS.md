@@ -5,7 +5,7 @@
 > - **第二部分 · v3 统一模板与扩展组件专项护栏**：三栏 Soft UI 骨架、主题变量闭环、增强标记与扩展组件 CSS 挂载/视觉统一红线。
 > - **第三部分 · 学科扩展组件设计范式（持续成长）**：记录实践中验证过、适合在原模板上通过 `RV_KIT` 挂载的高价值互动组件范式。
 >
-> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#63`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
+> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#64`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
 
 ---
 
@@ -144,6 +144,8 @@
 - **`#61`** **第 3 步头脑风暴是强制暂停点（Hard Stop），并用 `export-content.js` 机器加锁防跳过**——此前 `rv-data-builder/SKILL.md` 文末写「PASS 才交付 `rv-content-refiner`」，叠加「开场零提问」与「自动推进」，导致 Agent 产出 `data.json` 后顺着下游指引直接冲进第 4 步，跳过头脑风暴且替用户默认决定。规则：① `rv-data-builder` 结束必须交回主编排第 3 步，严禁直通 `rv-content-refiner`；② 第 3 步展示提案后必须立即停止本轮工具调用等待用户回复，确认后写入 `config.brainstormConfirmed = true` 与 `config.theme`；③ `rv-content-refiner/scripts/export-content.js` 导出前强制校验这两个字段，缺失直接退出码 2 拦截。
 
 - **`#62`** **复杂电路严禁盲画——有原图优先真透明提取，重绘必须过「元件清单 + 标签碰撞 + 视觉并排对比」三关**——真实事故：三级阻容耦合反馈放大电路（图 3）被 Agent 盲写 `schemdraw` 重绘，直接漏画旁路电容 `Ce2`、反馈电阻 `Rf` 绕飞乱交叉、`Re2` 标签叠线、三极管极性错乱，且画完未与原图对比。规则：① 源文档含原图时，先由 `rv-doc-extractor/scripts/extract-media.py` 拆出原图，再由 `render-circuit.py` 走 `sourceImage` 一键抗锯齿去白底真透明化（连圆圈和电阻框内部全透明），100% 忠于原卷；② 仅无原图的极简模型（≤6 元件）或有视觉复核能力时才允许 `schemdraw` 重绘，且必须填 `components[]` 过 `E_MISSING_COMPONENT`（防漏元件）与 `E_LABEL_OVERLAP`（防字重叠），有原图时自动生成左右并排对比页 `circuit-check/<id>-compare.html` 供视觉核验；③ 纯文本 Agent 严禁盲画复杂电路。
+
+- **`#63`** **数学公式全量防漏：禁止用 `<sub>` + `/` 手打裸公式，且不得因同卡已有 1 条公式就放过剩余裸公式**——真实事故：模电「减法运算电路」卡片中，`Rf/R1 = R3/R2`、`uo = (Rf/R1)(ui2 − ui1)`、`uo = -(Rf/R1)ui1 + (R3/(R2+R3))·(1+Rf/R1)·ui2` 全以纯文本 `<sub>` 与 `/` 裸打在正文中，未被转为 MathML。根因有三：(1) `scan-formulas.js` 曾写 `!declaredByConcept.has(cid)`，只要同卡标过 1 条公式就放过剩余 10 条；(2) `rv-content-refiner` 重构补写的推导式无人回扫；(3) `check-formula-coverage.js` 只查定义↔占位闭环，不查正文裸公式残留。规则：① 短匹配条件/关系式用 `"display":"inline"` 放进 `formulas.math[]`，独立推导用块级，严禁手打 `<sub>`+`/`；② `scan-formulas.js` 先剥除已有 `[[math:id]]` 再逐表达式查漏；③ `check-formula-coverage.js`（C10）与 `check-quiz-logic.js` 双关强制拦截正文/题库残留的高置信度裸公式（不过直接 FAIL）。
 
 ---
 

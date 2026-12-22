@@ -29,10 +29,11 @@ if (!dataPath) {
 }
 const katexArgIdx = argv.indexOf('--katex')
 const katexArg = katexArgIdx >= 0 ? argv[katexArgIdx + 1] : null
+const allowRawMath = argv.includes('--allow-raw-math')
 
 let data
 try {
-  data = JSON.parse(fs.readFileSync(path.resolve(dataPath), 'utf8'))
+  data = JSON.parse(fs.readFileSync(path.resolve(dataPath), 'utf8').replace(/^\uFEFF/, ''))
 } catch (e) {
   console.error('读取/解析 data.json 失败: ' + e.message)
   process.exit(1)
@@ -141,6 +142,81 @@ for (const [id, def] of defined) {
       }
     }
   }
+}
+
+/* ── C10：正文/题库残留高置信度裸数学公式检测（防 AI 偷懒用 <sub> + / 手打公式漏网） ── */
+function detectRawMathLeaks(text) {
+  let s = String(text || '')
+  /* 剥离已占位公式、已渲染 MathML、代码块、URL、HTML 实体与增强标记块头 */
+  s = s
+    .replace(/\[\[(?:math|chem|circuit):[A-Za-z0-9_\-]+\]\]/g, ' ')
+    .replace(/<math\b[\s\S]*?<\/math>/gi, ' ')
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<code\b[\s\S]*?<\/code>/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/<sub[^>]*>([^<]{1,12})<\/sub>/gi, '_$1')
+    .replace(/<sup[^>]*>([^<]{1,12})<\/sup>/gi, '^$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&minus;/gi, '−')
+    .replace(/&middot;/gi, '·')
+    .replace(/&times;/gi, '×')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!s) return []
+
+  const leaks = []
+  /* 1) 裸 LaTeX 命令残留 */
+  const rawTex = s.match(/\\(?:frac|sqrt|sum|int|partial|ddot|dot|boldsymbol|alpha|beta|omega|theta|lambda)\b/g)
+  if (rawTex) leaks.push('裸 LaTeX: ' + [...new Set(rawTex)].slice(0, 3).join(', '))
+
+  /* 2) 高置信度代数方程/推导式：左侧变量（或比值）= 右侧含运算符（/、+、-、−、·、×、^、()） */
+  const eqRe = /(?<![A-Za-z0-9\u0391-\u03c9\/:])([A-Za-z\u0391-\u03c9][A-Za-z0-9\u0391-\u03c9_^()\/·×+\-−\s]{0,28})=\s*([A-Za-z0-9\u0391-\u03c9_^()\/·×+\-−√∑∫.\s]{2,72})/g
+  let m
+  while ((m = eqRe.exec(s))) {
+    const lhs = m[1].trim()
+    const rhs = m[2].trim().replace(/[，。；！？、）)]+$/, '')
+    const full = (lhs + ' = ' + rhs).trim()
+    /* 排除纯数值参数赋值（如 RL = 8、V = 12V）和纯单变量等式（如 R1 = R2）；
+       只要左右任一侧出现运算符号（/、+、-、−、·、×、^、括号嵌套、√∑∫）即为漏网公式 */
+    const hasOp = /[\/+−·×^√∑∫]|\([^()]{2,}\)|[A-Za-z0-9_]\s*-\s*[A-Za-z0-9_]/.test(lhs + ' ' + rhs)
+    const isAsciiIdOnly = /^[A-Za-z_][A-Za-z0-9_]*$/.test(lhs) && /^[A-Za-z0-9_.+-]+$/.test(rhs) && !/[\/·×^()]/.test(rhs)
+    if (hasOp && !isAsciiIdOnly && full.length >= 7) {
+      leaks.push(full.slice(0, 64))
+    }
+  }
+
+  /* 3) 无等号但明显的嵌套括号分式，如 (R3/(R2+R3)) 或 R3/(R2+R3) */
+  const fracRe = /[A-Za-z\u0391-\u03c9][A-Za-z0-9_]{0,6}\s*\/\s*\([A-Za-z0-9\u0391-\u03c9_+\-−·×\s]{3,28}\)/g
+  while ((m = fracRe.exec(s))) {
+    const hit = m[0].trim()
+    if (!leaks.some(l => l.includes(hit))) leaks.push(hit)
+  }
+
+  return [...new Set(leaks)]
+}
+
+const rawMathLeaks = []
+if (!allowRawMath) {
+  concepts.forEach(k => {
+    const hits = detectRawMathLeaks(k.content)
+    if (hits.length) rawMathLeaks.push({ where: 'concept:' + k.id + '「' + (k.title || '') + '」', hits })
+  })
+  ;(data.questions || []).forEach(q => {
+    const hits = [
+      ...detectRawMathLeaks(q.stem),
+      ...detectRawMathLeaks(q.explanation),
+      ...detectRawMathLeaks(q.answer)
+    ]
+    if (hits.length) rawMathLeaks.push({ where: 'question:' + q.id, hits: [...new Set(hits)] })
+  })
+  rawMathLeaks.forEach(item => {
+    fails.push(
+      'C10 漏网裸公式 ' + item.where + ' → ' + item.hits.slice(0, 3).join(' ｜ ') +
+      '（禁止用 <sub> + / 手打公式，请转入 formulas.math[] 并插 [[math:id]]，行内短式可设 "display":"inline"）'
+    )
+  })
 }
 
 if (!katex) warns.push('未找到 KaTeX，C4（latex 语法）本轮跳过——可用 --katex <path> 指定')
