@@ -43,7 +43,7 @@ bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能�
 
 | 步骤 | 工位 | 核心动作与硬性闸门 |
 |---|---|---|
-| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#61` + `P1–P3`），明确全部红线 |
+| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#62` + `P1–P3`），明确全部红线 |
 | **1** | 初始化 | 提取路径与学科名 → 建 `data/{raw,processed,sample,temporary}` 与 `<学科名>/` → 预置 `基础模板-复习页-v3.html` 副本 |
 | **2** | `rv-doc-extractor` + `rv-data-builder` | 多格式提取 → 清洗去噪 → `check-extraction.js` 防静默少提 → AI 通读建模 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` |
 | **3** | **头脑风暴（必做）** | **在 `data.json` 产出并通读后执行**：Agent 查模块库并自主判断是否建议 1～3 个 `RV_KIT` 学科互动组件，连同配色偏好一次性向用户确认并写入 `config` |
@@ -127,9 +127,9 @@ node skills/subject-review-generator/scripts/build-from-kit.js --out-template
 | 技能 | 职责 |
 |---|---|
 | `subject-review-generator` | 主编排：14 步刚性流水线、模板结构件 `template-kit/`、`fill-template.js`、`build-from-kit.js`、公共 `lib/formula-renderer.js`、成长文档 `GUARDRAILS.md` & `EVOLUTION.md` |
-| `rv-doc-extractor` | 文档提取与清洗：`extract-any.py`、`clean-text.js`、`check-extraction.js` |
+| `rv-doc-extractor` | 文档提取与清洗：`extract-any.py`、`extract-media.py`（无损拆原图）、`clean-text.js`、`check-extraction.js` |
 | `rv-data-builder` | 知识与习题建模：`renumber-chapters.js`、`dedup-questions.js`、`check-categories.js`、`check-explanation.js`、`check-enhance.js`、`check-formulas.js` |
-| `rv-content-refiner` | 标准三段式内容结构化、权威化学式与电路图出图：`export-content.js`、`build-formulas.py`、`render-circuit.py`（内置零安装 `schemdraw`）、`check-formula-coverage.js`、`check-enhance-coverage.js` |
+| `rv-content-refiner` | 标准三段式内容结构化、权威化学式与电路图出图：`export-content.js`（带第 3 步头脑风暴硬闸门）、`build-formulas.py`、`render-circuit.py`（原图真透明去白底 + 内置 `schemdraw` 防漏/防重叠校验）、`check-formula-coverage.js`、`check-enhance-coverage.js` |
 | `rv-quiz-designer` | `isKey` 必背覆盖与六类独立题型出题 |
 | `rv-answer-verifier` | 逐题资料原文与联网双源答案核对，输出 `answer-audit.md` |
 | `rv-builder` | 主题定制、`patch-enhance.js`（自动同步 `--accent-rgb`/`--header-rgb`）与 `RV_KIT` 扩展组件开发 |
@@ -143,7 +143,7 @@ node skills/subject-review-generator/scripts/build-from-kit.js --out-template
 
 ## 五、持续成长机制
 
-- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#61`**（不重排、不删历史编号，新通用坑从 `#62` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
+- **`skills/subject-review-generator/docs/GUARDRAILS.md`**：持续成长的活护栏文档，保留原始永久编号 **`#1–#62`**（不重排、不删历史编号，新通用坑从 `#63` 顺延）与扩展组件范式 **`P1–P3`**（新范式从 `P4` 顺延）。
 - **`skills/subject-review-generator/docs/EVOLUTION.md`**：记录重大架构演进与踩坑根因的来龙去脉。
 - **`skills/subject-review-generator/modules/manifest.json`**：公共可复用交互模块注册表。
 

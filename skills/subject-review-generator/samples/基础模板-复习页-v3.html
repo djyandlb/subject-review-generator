@@ -112,6 +112,7 @@
   --cmp-flow-bg:var(--bg-soft);
   --cmp-flow-fg:var(--text-main);
   --cmp-fc-a-fg:var(--color-primary);
+  --circuit-img-filter:none;
 }
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -1228,6 +1229,7 @@ img,svg{display:block}
 }
 .formula-chem .formula-svg svg{max-height:190px}
 .formula-circuit .formula-svg svg{max-height:300px;color:var(--text-main);background:transparent}
+.formula-circuit .circuit-img{display:block;max-width:100%;max-height:320px;width:auto;height:auto;margin:0 auto;background:transparent;filter:var(--circuit-img-filter,none)}
 .formula-eq{font-size:.92rem;line-height:1.8;color:var(--text-main);overflow-x:auto;overflow-y:hidden;padding:6px 4px}
 .formula-eq math{display:inline-block;font-size:1.05em;padding:2px 0;vertical-align:middle}
 .formula-cap{

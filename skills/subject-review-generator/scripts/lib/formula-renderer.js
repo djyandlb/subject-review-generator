@@ -74,10 +74,18 @@ function createRenderer(data, opts = {}) {
 
   function renderCircuitFigure(e) {
     const svg = slimSvg(e.svg, true)
+    const imgUri = (e.imageDataUri && /^data:image\/(png|svg\+xml|webp);base64,/i.test(String(e.imageDataUri)))
+      ? String(e.imageDataUri)
+      : ''
     const cap = [e.name, e.note].filter(Boolean).join(' · ')
-    const body = svg
-      ? '<div class="formula-svg">' + svg + '</div>'
-      : '<div class="formula-missing">电路图未生成（' + escHtml(e.name || e.id) + '）</div>'
+    let body = ''
+    if (svg) {
+      body = '<div class="formula-svg">' + svg + '</div>'
+    } else if (imgUri) {
+      body = '<div class="formula-svg"><img class="circuit-img" src="' + imgUri + '" alt="' + escHtml(e.name || e.id) + '" loading="lazy"></div>'
+    } else {
+      body = '<div class="formula-missing">电路图未生成（' + escHtml(e.name || e.id) + '）</div>'
+    }
     return '<figure class="formula-figure formula-circuit">' + body +
       (cap ? '<figcaption class="formula-cap">' + escHtml(cap) + '</figcaption>' : '') + '</figure>'
   }

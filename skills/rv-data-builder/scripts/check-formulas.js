@@ -125,14 +125,21 @@ const WHITE_FILL_RE = /fill\s*[:=]\s*"?(?:white|bg|#fff(?:fff)?|rgb\(\s*255\s*,\
       if (!cir || typeof cir !== 'object') { fails.push('F13 ' + where + ' 不是对象'); return }
       if (!cir.id) fails.push('F2 ' + where + ' 缺 id')
       if (!cir.name) fails.push('F13 ' + where + ' 缺 name（电路图名称）')
-      /* 建模阶段允许仅填 id + name + note 待内容结构化（2.5.6）编写 code 并出图；--require-verified 强制要求已出透明 SVG */
-      if (!cir.code && !cir.svg && !cir.note) fails.push('F13 ' + where + ' 缺 code/svg 且未填拓扑 note')
+      /* 建模阶段允许仅填 id + name + (sourceImage/note) 待内容结构化（2.5.6）提取透明图或重绘；--require-verified 强制要求已产出 svg 或 imageDataUri */
+      if (!cir.code && !cir.svg && !cir.imageDataUri && !cir.sourceImage && !cir.note) {
+        fails.push('F13 ' + where + ' 缺 sourceImage/code/svg/imageDataUri 且未填拓扑 note')
+      }
       if (cir.svg) {
         circuitRendered++
         if (!String(cir.svg).trim().startsWith('<svg')) fails.push('F14 ' + where + ' svg 不是合法 <svg> 元素')
         if (WHITE_FILL_RE.test(String(cir.svg))) fails.push('F14 ' + where + ' svg 含白色填充（必须全透明，请运行 render-circuit.py 净化）')
+      } else if (cir.imageDataUri) {
+        circuitRendered++
+        if (!/^data:image\/(png|svg\+xml|webp);base64,/i.test(String(cir.imageDataUri))) {
+          fails.push('F14 ' + where + ' imageDataUri 格式非法（需为去白底透明 PNG/SVG Data URI）')
+        }
       } else if (requireVerified) {
-        fails.push('F14 ' + where + ' 尚未渲染出 svg（请在第 4 步运行 render-circuit.py <data.json> --write）')
+        fails.push('F14 ' + where + ' 尚未生成 svg 或 imageDataUri（请在第 4 步运行 render-circuit.py <data.json> --write）')
       }
       if (cir.id) {
         if (ids.has(cir.id)) fails.push('F2 id 重复 "' + cir.id + '"（' + ids.get(cir.id) + ' 与 ' + where + '）')

@@ -22,6 +22,7 @@ description: 资料提取清洗工位。输入 /rv-doc-extractor + 资料文件�
 ## 输出
 
 - `xxx/data/raw/<文件名>_clean.txt`：每个源文档一份清洗后文本（**命名必须 `<文件名>_clean.txt` 下划线，去源扩展名**；原始提取物清洗成功后**立即删除**，raw 下只留 `_clean.txt`）
+- `xxx/data/raw/media/`（可选，当源文档 `.docx`/`.pptx`/`.pdf` 含电路图、结构图等嵌入插图时）：通过 `python ./scripts/extract-media.py <文件> xxx/data/raw/media/` 无损提取原图及 `media-manifest.json`，供下游 `rv-content-refiner` 做真透明去白底复用（防盲画复杂图）
 - `xxx/data/temporary/parse-report.md`：文件清单、成功/失败、每份行数/有效字符、提取完整性校验结果
 
 ## 工作流程（每步必做 + 验收）
@@ -37,6 +38,7 @@ description: 资料提取清洗工位。输入 /rv-doc-extractor + 资料文件�
 ### 第 2 步 · 逐文档提取（🔴 必做，含备选方案）
 **命令**：`python ./scripts/extract-any.py <文件> xxx/data/raw/`（输出 `<文件名>.txt`，含 `=== PAGE/SLIDE N ===` 页标记，**仅供清洗用，清洗成功后即删**）｜**产物**：每个源文档一份原始提取物｜**依赖**：第1步
 - 格式方案：`.pdf`→pymupdf（`extract-any.py` 默认）；`.pptx`→文本框+演讲者备注；`.docx`→段落+表格；`.doc`→antiword；`.txt/.md`→UTF-8/GBK 检测；`.ppt`→提示 LibreOffice
+- **嵌入原图提取（模电/数电/工程含插图文档必跑）**：若 `.docx`/`.pptx`/`.pdf` 含电路图或原理插图，顺手执行 `python ./scripts/extract-media.py <文件> xxx/data/raw/media/` 将原图无损拆出并登记 `media-manifest.json`，严禁下游跳过原图去盲画复杂电路！
 - **异常与备选（🔴 关键）**：**任何文档提取后先自查有效字符量**——PDF/DOC/DOCX/PPTX 提取结果**有效字符 < 500 即视为疑似失败**（扫描版 PDF / antiword 未装 / 格式异常），**不得静默通过**：
   - `.pdf` 异常/字符量低 → 补跑备选 `bash ./scripts/extract-pdf-pdftotext.sh <文件> xxx/data/raw/<文件名>-pdftotext.txt`，再 `python ./scripts/compare-extract.py` 按有效字符/结构线索/行宽对比取「推荐使用」者，落选移 `data/temporary/`
   - `.doc` 异常 → 检查 antiword 是否可用；不可用改用 `libreoffice --headless --convert-to txt` 备选

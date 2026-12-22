@@ -128,8 +128,8 @@ for (const [id, def] of defined) {
     }
   } else if (def.kind === 'circuit') {
     const cir = def.entry
-    if (!cir.svg) fails.push('C9 circuit "' + id + '" 缺 svg（未渲染，请运行 render-circuit.py <data.json> --write）')
-    else if (WHITE_FILL_RE.test(String(cir.svg))) fails.push('C9 circuit "' + id + '" svg 含白色填充（必须全透明背景无白块）')
+    if (!cir.svg && !cir.imageDataUri) fails.push('C9 circuit "' + id + '" 缺 svg 或 imageDataUri（未出图，请运行 render-circuit.py <data.json> --write）')
+    else if (cir.svg && WHITE_FILL_RE.test(String(cir.svg))) fails.push('C9 circuit "' + id + '" svg 含白色填充（必须全透明背景无白块）')
   } else {
     const m = def.entry
     if (!m.latex) fails.push('C4 math "' + id + '" 缺 latex')

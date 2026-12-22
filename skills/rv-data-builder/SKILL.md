@@ -111,7 +111,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 
 **标记规则（逐条执行）**：
 - **id 命名**：`<概念id>-m<n>`（公式）/ `<概念id>-h<n>`（化学式）/ `<概念id>-c<n>`（电路图），全局唯一（跨概念不许重名，页面按 id 全局替换占位符）
-- **circuit 字段**：建模阶段必填 `id`、`name`、`note`（写明原图编号与主要元件拓扑，供下游 `rv-content-refiner` 第 2.5.6 步写 `code` 并运行 `render-circuit.py` 渲染纯透明 SVG）；`style` 默认 `"iec"`（国标矩形电阻）
+- **circuit 字段**：优先关联 `rv-doc-extractor` 从原文档提取到 `data/raw/media/` 的原图路径（填 `sourceImage` + `name` + `note`，下游直接去白底真透明化，100% 忠于原图绝不盲画错线）；仅无原图的极简模型（≤6 元件）才留待下游用 `schemdraw` 重绘，此时必填 `components[]` 元件清单防漏画
 - **math.latex**：写成标准 LaTeX，**不带 `$` 定界符**；希腊字母、上下标、分式、根号、求和、积分一律 LaTeX 表达；`\boldsymbol{\phi}` 出粗体向量、`^{\mathrm{T}}` 出正体转置
 - **chem.name**：中文名必填；有英文名填 `nameEn`（PubChem 检索优先用英文名，命中率高得多）
 - **chem.smiles**：**一律留空**。结构由下游从权威库取值并校验后写入，建模阶段填了也算「待验证主张」，会被逐个比对（不一致报 `E_LOCAL_MISMATCH`）。**禁止凭记忆补全**

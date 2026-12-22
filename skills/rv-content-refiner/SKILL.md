@@ -133,40 +133,60 @@ python ./scripts/build-formulas.py xxx/data/processed/data.json --write
 
 **改完必须重跑直到退出码 0**（退出码 2 = 有未通过；退出码 3 = 离线半验证，不算通过）。不许手工伪造 `verified: true`。
 
-#### 2.5.6 电路图（circuit）判定与内置纯透明出图 —— 与化学式同在本步统一处理
+#### 2.5.6 电路图（circuit）判定、原图优先与防乱画硬闸门 —— 与化学式同在本步统一处理
 
-**什么时候需要配电路图（与化学式同级判定）**：
+**核心防幻觉原则（与化学式同级严管）**：
+复杂电路（多级放大、跨级反馈环路、运放网络、元件 > 6 个）让模型凭文本或一眼扫过手写 `schemdraw` 极易漏元件（如漏画 $C_{e2}$）、接错反馈点、文字叠线。**严格执行以下双路径分级铁律**：
+
+| 路径 | 适用条件 | 做法 | 准确度保障 |
+|---|---|---|---|
+| **① 原图真透明提取（强烈优先默认）** | 源文档（PDF/DOCX/PPTX/图片）已有电路原图（由 `rv-doc-extractor/scripts/extract-media.py` 拆在 `data/raw/media/`），尤其是元件 > 6 个或含多级反馈的试卷/教材原图 | 在 `formulas.circuit[]` 填 `sourceImage`（及可选 `crop`），运行 `render-circuit.py` **一键去白底、抗锯齿真透明化（连圆圈和电阻框内部都 100% 透明）并紧裁切**，内联为 `imageDataUri` | **100% 忠于原图，零漏元件、零接错线、零白块**，纯文本 Agent 也能做到零误差 |
+| **② `schemdraw` 矢量重绘（受限使用）** | 仅限：① 源资料为纯文字无原图的极简基础模型（**≤ 6 个主要元件**）；② 或多模态 Agent 具备视觉能力并完成并排对比核验 | 必须先填 `components[]` 全部元件清单与 `nets[]` 关键连线，再写 `code`，跑 `render-circuit.py` 过**漏元件校验 + 标签碰撞校验 + 并排对比验收页** | 脚本自动拦截漏画元件（`E_MISSING_COMPONENT`）与字重叠（`E_LABEL_OVERLAP`） |
+
+**硬禁止**：
+- ❌ **纯文本 Agent（无视觉看图能力）严禁对元件 > 6 个或含跨级反馈的复杂电路盲写 `schemdraw`！** 有原图必须走路径① `sourceImage` 真透明提取；无原图宁可文字说明拓扑也不准乱画误导学生。
+- ❌ 严禁画完不对比原图就交付：走路径②且存在 `sourceImage` 时，`render-circuit.py` 会自动生成左右 1:1 透明棋盘格对比页 `data/temporary/circuit-check/<id>-compare.html`，多模态 Agent 必须视觉核对通过后方可交付。
+- ❌ 严禁任何白色背景或白色填充块（电阻框/电压源圆/空心端钮内部必须 100% 透明）。
+
+**什么时候需要配电路图**：
 
 | 应该出图（记入 `formulas.circuit[]` + 插 `[[circuit:id]]`） | 不该出图 |
 |---|---|
-| 模电核心拓扑：共射/共集/共基放大电路、微变等效电路、差分放大、功放、运放（反相/同相/积分/微分/比较器）、滤波/整流/稳压电路 | 纯文字概念定义、无连接拓扑描述的术语 |
-| 数电核心电路：组合逻辑门电路（与/或/非/与非/异或）、触发器（RS/JK/D/T）、寄存器/计数器、555 定时器应用电路 | 真值表、卡诺图、状态转移表（这些走 `<table>` / `【对比表】`） |
-| 教材原文明确提到「如图 X 所示」且理解该考点必须依赖元件连接关系 | 复杂整页芯片内部框图（不强行手绘，保留文字说明或原图抽取） |
+| 模电核心拓扑：共射/共集/共基放大、多级反馈放大、微变等效、差分放大、运放应用电路、滤波/整流/稳压 | 纯文字概念定义、无连接拓扑描述的术语 |
+| 数电核心电路：组合逻辑门电路、触发器（RS/JK/D/T）、寄存器/计数器、555 定时器电路 | 真值表、卡诺图、状态转移表（走 `<table>` / `【对比表】`） |
 
-**分工边界**：模型负责读懂电路拓扑、核对每个元件与引脚连线并写出简洁的 `schemdraw` 片段（`code`）；**图形绘制与真透明净化一律交给内置脚本 `render-circuit.py`**（自动加载内置 `vendor/wheels/schemdraw-*.whl`，零 `pip install`、默认 `STYLE_IEC` 国标矩形电阻、`bgcolor='none'`），禁止模型直接手写带白底或 `fill="#ffffff"` 盖线的脏 SVG。
-
-**数据写法**（写在对应概念卡的 `formulas.circuit[]` 中，正文插 `[[circuit:<概念id>-c<n>]]`）：
+**数据写法（路径① 原图真透明提取，推荐）**：
 ```json
 "circuit": [
   {
     "id": "k7-c1",
-    "name": "共射极基本放大电路",
-    "note": "含发射极电阻 Re 与旁路电容 Ce（IEC 国标样式）",
+    "name": "图 3 三级放大电路反馈分析",
+    "note": "原卷分析题 3（原图真透明去白底）",
+    "sourceImage": "data/raw/media/试卷_fig03.png"
+  }
+]
+```
+
+**数据写法（路径② 极简模型 `schemdraw` 重绘，必填 `components` 防漏画）**：
+```json
+"circuit": [
+  {
+    "id": "k2-c1",
+    "name": "基本共射放大电路",
+    "note": "IEC 国标矩形电阻 · 全透明矢量 SVG",
     "style": "iec",
+    "components": ["T", "Rc", "Re", "C1", "+VCC", "ui"],
+    "nets": ["Rc: +VCC <-> T.collector", "Re: T.emitter <-> GND", "C1: ui <-> T.base"],
     "code": "Q = elm.BjtNpn(circle=False).at((4.5, 0)).anchor('base').label('T', loc='right')\nd += Q\nd += elm.Resistor().up(2.0).at(Q.collector).label('Rc', loc='top')\nd += elm.Dot(open=True).label('+VCC', loc='right')\nd += elm.Resistor().down(2.0).at(Q.emitter).label('Re', loc='top')\nd += elm.Ground()\nd += elm.Capacitor().left(1.8).at(Q.base).label('C1', loc='top')\nd += elm.Dot(open=True).label('ui', loc='left')"
   }
 ]
 ```
 
-**执行命令（自动渲染 + 强制去白底透明净化 + 写回 `data.json`）**：
+**执行命令（自动处理路径①透明提取 + 路径②矢量渲染/防漏元件/防重叠校验 + 写回 `data.json`）**：
 ```bash
 python ./scripts/render-circuit.py xxx/data/processed/data.json --write
 ```
-
-**硬红线**：
-- 电阻框、电压源圆圈、空心端钮内部**必须 100% 透明（`fill:none`）**，绝不允许出现白色背景或白色填充块（`render-circuit.py` 会自动净化并断言零白色填充，网页内联默认转为 `currentColor` 适配浅/暗主题）；
-- 严禁跳线错接：写完 `code` 逐条核对每个元件引脚（如 BJT 的 `base` / `collector` / `emitter`、运放的 `+`/`-`/输出、旁路电容并联节点、接地节点）与原文一致；
-- `render-circuit.py` 退出码非 0 时必须修正 `code` 重跑直到退出码 0。
+退出码非 0（如报 `E_MISSING_COMPONENT` / `E_LABEL_OVERLAP`）必须修完重跑直到退出码 0，或直接切回路径① `sourceImage` 原图真透明提取。
 
 #### 2.5.7 引用闭环
 
