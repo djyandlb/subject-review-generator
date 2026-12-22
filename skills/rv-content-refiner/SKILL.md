@@ -1,6 +1,6 @@
 ---
 name: rv-content-refiner
-description: 内容结构化（内容优化工位，主编排第 4 步）。输入 /rv-content-refiner + data.json，保证考点 100% 保真并统一重构为标准三段式与增强标记，同时将公式与化学结构式严格走权威库（PubChem + ChEBI + RDKit）校验出图。
+description: 内容结构化（内容优化工位，主编排第 4 步）。输入 /rv-content-refiner + data.json，保证考点 100% 保真并统一重构为标准三段式与增强标记，同时统一完成数学公式（KaTeX）、化学结构式（PubChem + ChEBI + RDKit）与模电/数电电路图（内置零安装 Schemdraw 纯透明 SVG）的判定、校验与出图。
 ---
 > **护栏必读**：执行前必须先读 `<review-page-skill>/docs/GUARDRAILS.md` 全文。
 
@@ -24,7 +24,7 @@ description: 内容结构化（内容优化工位，主编排第 4 步）。输�
 ## 输出
 
 - 更新 `data.json`：优化每个概念的 `content`（**考点 100% 保真、关键术语突出、逻辑清晰易读**），统一采用「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」标准三段式，末尾按内容特征追加 `【对比表/树/流程/速记】` 增强标记供模板解析。
-- 更新 `data.json`：每个概念 `formulas` 里的化学结构式完成联网权威库校验与矢量出图（`verified=true` + `inchikey` + `inchi` + `svg`），占位条目补全或明确标注待人工确认。
+- 更新 `data.json`：每个概念 `formulas` 里的化学结构式完成联网权威库校验与矢量出图（`verified=true` + `inchikey` + `inchi` + `svg`）；模电/数电等电路图完成拓扑判断、内置 `schemdraw` 渲染与真透明净化（`verified=true` + 纯透明 `svg`，零白色填充块）。
 - 其余核心标识字段（`id`/`title`/`subcategory`/`mastery`/`summary`/`tags`/`isKey`）保持稳定。
 
 ## 工作流程（先优化后标记，全覆盖，每步必做 + 验收）
@@ -40,15 +40,15 @@ description: 内容结构化（内容优化工位，主编排第 4 步）。输�
 ### 第 1 步 · 逐卡优化表达与结构（🔴必做，主体动作）
 **命令**：按章分批（建议每批 20-40 卡写 `refine-part-N.json`）严格参照文末子 agent 提示词将每张概念卡重构为标准三段式｜**产物**：清晰易读、考点无损的 `content`｜**依赖**：第0步
 **验收**：N卡→N份；原文每个考点（定义/分类项/特征/数值/机制环节/鉴别点/结论）在输出中都有清晰对应；**原卡 `formulas` 的每个条目在输出正文里都有对应占位符**｜**铁律**：逐一覆盖不许漏；**考点保真**——允许改写语句、调整组织方式，但**禁止删考点**（多考点压成一句/丢数值/分类项/术语 = 不合格）
-**公式/结构式占位符（必守）**：重组段落时，把式子本体保留为 `[[math:id]]` / `[[chem:id]]` 占位符并保留上下文句子骨架，**不要自作主张展开成图片或改 id**
+**公式/结构式/电路图占位符（必守）**：重组段落时，把式子与图示本体保留为 `[[math:id]]` / `[[chem:id]]` / `[[circuit:id]]` 占位符并保留上下文句子骨架，**不要自作主张展开成图片或改 id**
 
 ### 第 2 步 · 识别并追加增强标记（🔴必做，有特征才加）
 **动作**：在优化内容后，识别适合对比、分类树、流程或速记的结构，按文末「增强标记格式规范」在正文末尾追加 `【对比表:A vs B】` / `【树:标题】` / `【流程:标题】` / `【速记:标题】`（有特征才加，无特征不强凑）。
 
-### 第 2.5 步 · 公式与化学式结构化（🔴必做，权威库定案 + 出图）
+### 第 2.5 步 · 公式、化学式与电路图结构化（🔴必做，权威校验 + 内置矢量出图）
 
-> **输入**：rv-data-builder 第 5.5 步标记的 `concept.formulas`，以及正文里的 `[[math:id]]` / `[[chem:id]]` 占位符。
-> **本步的活**：把「公式」从一句 LaTeX 变成页面上排得好看的式子，把「化学式」从一句名字变成一张**经过权威库比对确认无误**的结构图。
+> **输入**：rv-data-builder 第 5.5 步标记的 `concept.formulas`（`math` / `chem` / `circuit`），以及正文里的 `[[math:id]]` / `[[chem:id]]` / `[[circuit:id]]` 占位符（本步逐卡优化内容时若发现遗漏的电路图/公式，一并补齐）。
+> **本步的活**：把「公式」从一句 LaTeX 变成页面上排得好看的式子，把「化学式」从一句名字变成一张**经过权威库比对确认无误**的结构图，把「模电/数电电路图」变成一张**国标 IEC 风格、100% 真透明背景零白块**的纯矢量 SVG。
 
 #### 2.5.0 职责边界 —— 这是整步的前提，先读
 
@@ -133,17 +133,53 @@ python ./scripts/build-formulas.py xxx/data/processed/data.json --write
 
 **改完必须重跑直到退出码 0**（退出码 2 = 有未通过；退出码 3 = 离线半验证，不算通过）。不许手工伪造 `verified: true`。
 
-#### 2.5.6 引用闭环
+#### 2.5.6 电路图（circuit）判定与内置纯透明出图 —— 与化学式同在本步统一处理
 
-- 每个 `formulas` 条目都必须在正文（或题干）里有对应 `[[chem:id]]` / `[[math:id]]` 占位符——**定义了不引用 = 读者看不到**
-- 正文里每个占位符也必须有定义——**引用了没定义 = 页面露出 `[[chem:xxx]]` 原文**
+**什么时候需要配电路图（与化学式同级判定）**：
+
+| 应该出图（记入 `formulas.circuit[]` + 插 `[[circuit:id]]`） | 不该出图 |
+|---|---|
+| 模电核心拓扑：共射/共集/共基放大电路、微变等效电路、差分放大、功放、运放（反相/同相/积分/微分/比较器）、滤波/整流/稳压电路 | 纯文字概念定义、无连接拓扑描述的术语 |
+| 数电核心电路：组合逻辑门电路（与/或/非/与非/异或）、触发器（RS/JK/D/T）、寄存器/计数器、555 定时器应用电路 | 真值表、卡诺图、状态转移表（这些走 `<table>` / `【对比表】`） |
+| 教材原文明确提到「如图 X 所示」且理解该考点必须依赖元件连接关系 | 复杂整页芯片内部框图（不强行手绘，保留文字说明或原图抽取） |
+
+**分工边界**：模型负责读懂电路拓扑、核对每个元件与引脚连线并写出简洁的 `schemdraw` 片段（`code`）；**图形绘制与真透明净化一律交给内置脚本 `render-circuit.py`**（自动加载内置 `vendor/wheels/schemdraw-*.whl`，零 `pip install`、默认 `STYLE_IEC` 国标矩形电阻、`bgcolor='none'`），禁止模型直接手写带白底或 `fill="#ffffff"` 盖线的脏 SVG。
+
+**数据写法**（写在对应概念卡的 `formulas.circuit[]` 中，正文插 `[[circuit:<概念id>-c<n>]]`）：
+```json
+"circuit": [
+  {
+    "id": "k7-c1",
+    "name": "共射极基本放大电路",
+    "note": "含发射极电阻 Re 与旁路电容 Ce（IEC 国标样式）",
+    "style": "iec",
+    "code": "Q = elm.BjtNpn(circle=False).at((4.5, 0)).anchor('base').label('T', loc='right')\nd += Q\nd += elm.Resistor().up(2.0).at(Q.collector).label('Rc', loc='top')\nd += elm.Dot(open=True).label('+VCC', loc='right')\nd += elm.Resistor().down(2.0).at(Q.emitter).label('Re', loc='top')\nd += elm.Ground()\nd += elm.Capacitor().left(1.8).at(Q.base).label('C1', loc='top')\nd += elm.Dot(open=True).label('ui', loc='left')"
+  }
+]
+```
+
+**执行命令（自动渲染 + 强制去白底透明净化 + 写回 `data.json`）**：
+```bash
+python ./scripts/render-circuit.py xxx/data/processed/data.json --write
+```
+
+**硬红线**：
+- 电阻框、电压源圆圈、空心端钮内部**必须 100% 透明（`fill:none`）**，绝不允许出现白色背景或白色填充块（`render-circuit.py` 会自动净化并断言零白色填充，网页内联默认转为 `currentColor` 适配浅/暗主题）；
+- 严禁跳线错接：写完 `code` 逐条核对每个元件引脚（如 BJT 的 `base` / `collector` / `emitter`、运放的 `+`/`-`/输出、旁路电容并联节点、接地节点）与原文一致；
+- `render-circuit.py` 退出码非 0 时必须修正 `code` 重跑直到退出码 0。
+
+#### 2.5.7 引用闭环
+
+- 每个 `formulas` 条目（`math` / `chem` / `circuit`）都必须在正文（或题干）里有对应 `[[math:id]]` / `[[chem:id]]` / `[[circuit:id]]` 占位符——**定义了不引用 = 读者看不到**
+- 正文里每个占位符也必须有定义——**引用了没定义 = 页面露出 `[[xxx:id]]` 原文**
 
 **验收**：
 ```bash
-python ./scripts/build-formulas.py xxx/data/processed/data.json --write   # 退出码 0，两库无冲突
-node ./scripts/check-formula-coverage.js xxx/data/processed/data.json     # 退出码 0，闭环成立
+python ./scripts/build-formulas.py xxx/data/processed/data.json --write    # 含 chem 时必跑，退出码 0
+python ./scripts/render-circuit.py xxx/data/processed/data.json --write    # 含 circuit 时必跑，退出码 0
+node ./scripts/check-formula-coverage.js xxx/data/processed/data.json      # 退出码 0，三类闭环全成立
 ```
-**铁律**：**没通过四级校验 + 两库交叉确认的结构式一律不出图、不入库**——宁可在页面写「结构见教材 P123」，也不放一张似是而非的图。
+**铁律**：**没通过四级校验 + 两库交叉确认的结构式一律不出图、不入库**；**含白色背景或白色填充块的电路图一律不放行**。
 
 ### 第 3 步 · 标记格式校验（🔴必做）
 **动作**：写回前必跑 `node <同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 确认块内真换行 `\n`、带标题、树用连字符层级、速记分行问答（退出码 0）。
