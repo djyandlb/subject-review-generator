@@ -28,11 +28,11 @@ const minIdx = argv.indexOf('--min')
 const minRatio = minIdx >= 0 ? parseFloat(argv[minIdx + 1]) : (requireAll ? 1 : 0.3)
 
 let d
-try { d = JSON.parse(fs.readFileSync(file, 'utf8')) }
+try { d = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) }
 catch (e) { console.error('读取/解析 data.json 失败: ' + e.message); process.exit(1) }
 
-const TAGS = ['【对比表', '【树', '【流程', '【速记']
-const dist = { 对比表: 0, 树: 0, 流程: 0, 速记: 0 }
+const TAGS = ['【对比表', '【表格', '【树', '【流程', '【速记']
+const dist = { 对比表: 0, 表格: 0, 树: 0, 流程: 0, 速记: 0 }
 const bare = []
 let total = 0
 
@@ -50,7 +50,7 @@ const tagged = total - bare.length
 const ratio = tagged / total
 console.log('增强标记覆盖率检查: ' + file)
 console.log('  概念总数: ' + total + '  含标记: ' + tagged + '  无标记: ' + bare.length)
-console.log('  覆盖率: ' + (ratio * 100).toFixed(1) + '%  （四类分布 对比表 ' + dist.对比表 + ' / 树 ' + dist.树 + ' / 流程 ' + dist.流程 + ' / 速记 ' + dist.速记 + '）')
+console.log('  覆盖率: ' + (ratio * 100).toFixed(1) + '%  （五类分布 对比表 ' + dist.对比表 + ' / 表格 ' + dist.表格 + ' / 树 ' + dist.树 + ' / 流程 ' + dist.流程 + ' / 速记 ' + dist.速记 + '）')
 
 if (tagged === 0) {
   console.error('\n❌ 零标记：页面「速览」聚合视图会整页显示「暂无增强内容」。')

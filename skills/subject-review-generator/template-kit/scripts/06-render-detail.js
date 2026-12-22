@@ -55,6 +55,22 @@ function renderDetailPanel() {
       html += '</div>';
     }
     dom.detailBody.innerHTML = html;
+    /* 自动美化正文原生 <table>：统一套用模板 .cmp-wrap > .cmp-scroll > .cmp-table 卡片样式，防裸表无样式与首列压扁 */
+    if (typeof dom.detailBody.querySelectorAll === 'function') {
+      dom.detailBody.querySelectorAll('table').forEach(function (tbl) {
+        if (tbl.classList && (tbl.classList.contains('cmp-table') || tbl.classList.contains('enh-cmp-table') || tbl.classList.contains('rv-table'))) return;
+        if (tbl.closest && tbl.closest('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap, .detail-table-wrap')) return;
+        if (!tbl.parentNode || typeof tbl.parentNode.insertBefore !== 'function') return;
+        var wrap = document.createElement('div');
+        wrap.className = 'cmp-wrap detail-table-wrap';
+        var scroll = document.createElement('div');
+        scroll.className = 'cmp-scroll';
+        tbl.classList.add('cmp-table');
+        tbl.parentNode.insertBefore(wrap, tbl);
+        scroll.appendChild(tbl);
+        wrap.appendChild(scroll);
+      });
+    }
     if (window.RV_KIT && typeof window.RV_KIT._mountDetailWidgets === 'function') { window.RV_KIT._mountDetailWidgets(concept, dom.detailBody); }
   } else if (type === 'question') {
     const bank = getQuestionBank();

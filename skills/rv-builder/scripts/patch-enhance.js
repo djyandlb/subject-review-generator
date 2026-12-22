@@ -141,13 +141,13 @@ function patchEnhance() {
 // ============================================================
 // 增强能力：对比表 / 分类树 / 流程 / 速记卡（数据约定见 rv-builder SKILL.md）
 // ============================================================
-/* 剥离增强标记块：从 content 去掉【对比表】【树】【流程】【速记】【结构卡】【分期】原文块，只留正文，
+/* 剥离增强标记块：从 content 去掉【对比表】【表格】【树】【流程】【速记】【结构卡】【分期】原文块，只留正文，
  * 防止「纯文本标记 + 排版增强卡」重复显示（增强卡由 parseContentEnhancements 单独渲染） */
 function stripEnhanceMarkers(content) {
   if (!content) return ''
   var s = String(content)
   /* 剥离整块：可选引导行 <p><b>xxx</b></p> + 【标记:标题】+ 内容到下一个 <p>/<ul> 或结尾 */
-  s = s.replace(/(?:<p><b>[^<]*<\\/b><\\/p>\\s*)?【(?:对比表|树|流程|速记|结构卡|分期)[^】]*】[^\\n]*[\\s\\S]*?(?=(?:<p>|<ul>|【(?:对比表|树|流程|速记|结构卡|分期)|\\n\\s*\\n|$))/g, '')
+  s = s.replace(/(?:<p><b>[^<]*<\\/b><\\/p>\\s*)?【(?:对比表|表格|树|流程|速记|结构卡|分期)[^】]*】[^\\n]*[\\s\\S]*?(?=(?:<p>|<ul>|【(?:对比表|表格|树|流程|速记|结构卡|分期)|\\n\\s*\\n|$))/g, '')
   return s
 }
 function parseContentEnhancements(content) {
@@ -163,7 +163,7 @@ function parseContentEnhancements(content) {
    * 标题支持两种写法：
    *   ①【对比表:A vs B vs C】          → 卡片头「A vs B vs C」，表头列名 A / B / C
    *   ②【对比表:表名（A vs B vs C）】  → 卡片头「表名」，表头列名 A / B / C（推荐，可保留概括名） */
-  var cmpRe = /【对比表\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【对比表|【树|【流程|【速记|【结构卡|【分期|\\n\\s*\\n|$))/g
+  var cmpRe = /【对比表\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【对比表|【表格|【树|【流程|【速记|【结构卡|【分期|\\n\\s*\\n|$))/g
   while ((m = cmpRe.exec(text))) {
     var cmpTitle = (m[1] || '').trim()
     var splitSides = function (str) {
@@ -213,10 +213,41 @@ function parseContentEnhancements(content) {
       '<table class="cmp-table cmp-cols-' + maxCols + '"><thead><tr class="cmp-header">' + ths + '</tr></thead><tbody>' +
       rows.join('') + '</tbody></table></div></div>'
   }
-  /* 分类树 */
-  var treeRe = /【树\\s*[:：]\\s*([^\\n]+)】\\s*\\n([\\s\\S]*?)(?=(?:【树|【流程|【速记|【对比表|【结构卡|【分期|\\n\\s*\\n|$))/
-  var tm = treeRe.exec(text)
-  if (tm) {
+  /* 标准多列数据表 / 演进总表（支持同一概念卡多块）：第一行为表头，后续行为数据 */
+  var tblRe = /【表格\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【对比表|【表格|【树|【流程|【速记|【结构卡|【分期|\\n\\s*\\n|$))/g
+  while ((m = tblRe.exec(text))) {
+    var tblTitle = (m[1] || '').trim() || '数据表'
+    var tblRows = []
+    var tblMaxCols = 0
+    ;(m[2] || '').split('\\n').forEach(function (line) {
+      line = line.trim().replace(/^[-*]\\s*/, '')
+      if (!line || line.indexOf('【') === 0) return
+      var cols = line.split('|').map(function (s) { return s.trim() })
+      if (cols.length >= 2) { tblRows.push(cols); if (cols.length > tblMaxCols) tblMaxCols = cols.length }
+    })
+    if (tblRows.length < 2) continue
+    var hdr = tblRows[0]
+    var thHtml = ''
+    for (var hi = 0; hi < tblMaxCols; hi++) {
+      thHtml += '<th' + (hi === 0 ? ' class="cmp-key"' : '') + '>' + escHtml(hdr[hi] || ('列' + (hi + 1))) + '</th>'
+    }
+    var bodyHtml = tblRows.slice(1).map(function (r) {
+      var tds = '<td class="cmp-key">' + escHtml(r[0] || '') + '</td>'
+      for (var ci = 1; ci < tblMaxCols; ci++) {
+        tds += '<td class="cmp-cell" data-col="' + escHtml(hdr[ci] || '') + '">' + escHtml(r[ci] || '') + '</td>'
+      }
+      return '<tr>' + tds + '</tr>'
+    }).join('')
+    html += '<div class="cmp-wrap">' +
+      '<div class="cmp-head">📊 ' + escHtml(tblTitle) + '</div>' +
+      '<div class="cmp-scroll">' +
+      '<table class="cmp-table cmp-cols-' + tblMaxCols + '"><thead><tr class="cmp-header">' + thHtml + '</tr></thead><tbody>' +
+      bodyHtml + '</tbody></table></div></div>'
+  }
+  /* 分类树（支持同一概念卡多块） */
+  var treeRe = /【树\\s*[:：]\\s*([^\\n]+)】\\s*\\n([\\s\\S]*?)(?=(?:【树|【流程|【速记|【对比表|【表格|【结构卡|【分期|\\n\\s*\\n|$))/g
+  var tm
+  while ((tm = treeRe.exec(text))) {
     var treeLines = tm[2].split('\\n').map(function (s) { return s.trim() }).filter(Boolean)
     var treeHtml = '<div class="enh-tree">' +
       '<div class="enh-tree-title">🌳 ' + escHtml(tm[1].trim()) + '</div>'
@@ -230,10 +261,10 @@ function parseContentEnhancements(content) {
     treeHtml += '</div>'
     html += treeHtml
   }
-  /* 流程链 */
-  var flowRe = /【流程\\s*[:：]\\s*([^\\n]+)】\\s*\\n([\\s\\S]*?)(?=(?:【树|【流程|【速记|【对比表|【结构卡|【分期|\\n\\s*\\n|$))/
-  var fm = flowRe.exec(text)
-  if (fm) {
+  /* 流程链（支持同一概念卡多块） */
+  var flowRe = /【流程\\s*[:：]\\s*([^\\n]+)】\\s*\\n([\\s\\S]*?)(?=(?:【树|【流程|【速记|【对比表|【表格|【结构卡|【分期|\\n\\s*\\n|$))/g
+  var fm
+  while ((fm = flowRe.exec(text))) {
     var body = fm[2].trim()
     var steps = body.indexOf('→') >= 0 ? body.split('→').map(function (s) { return s.trim() }).filter(Boolean)
       : body.split('\\n').map(function (s) { return s.trim().replace(/^[①②③④⑤⑥⑦⑧⑨⑩]+\\s*/, '') }).filter(Boolean)
@@ -243,10 +274,10 @@ function parseContentEnhancements(content) {
         '<div class="enh-flow-steps">' + steps.map(function (s) { return '<span class="enh-flow-step">' + escHtml(s) + '</span>' }).join('<span class="enh-flow-arrow">→</span>') + '</div></div>'
     }
   }
-  /* 速记卡 */
-  var fcRe = /【速记\\s*[:：]\\s*([^\\n]+)】\\s*\\n([\\s\\S]*?)(?=(?:【速记|【树|【流程|【对比表|【结构卡|【分期|\\n\\s*\\n|$))/
-  var fm2 = fcRe.exec(text)
-  if (fm2) {
+  /* 速记卡（支持同一概念卡多块） */
+  var fcRe = /【速记\\s*[:：]\\s*([^\\n]+)】\\s*\\n([\\s\\S]*?)(?=(?:【速记|【树|【流程|【对比表|【表格|【结构卡|【分期|\\n\\s*\\n|$))/g
+  var fm2
+  while ((fm2 = fcRe.exec(text))) {
     var cards = fm2[2].split('\\n').map(function (line) {
       line = line.trim().replace(/^[-*]\\s*/, '')
       if (!line) return null
@@ -263,7 +294,7 @@ function parseContentEnhancements(content) {
     }
   }
   /* 结构卡（多栏面板） */
-  var scRe = /【结构卡\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【结构卡|【分期|【对比表|【树|【流程|【速记|\\n\\s*\\n|$))/g
+  var scRe = /【结构卡\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【结构卡|【分期|【对比表|【表格|【树|【流程|【速记|\\n\\s*\\n|$))/g
   while ((m = scRe.exec(text))) {
     var panels = []
     ;(m[2] || '').split('\\n').forEach(function (line) {
@@ -284,7 +315,7 @@ function parseContentEnhancements(content) {
     }
   }
   /* 分期时间轴 */
-  var stRe = /【分期\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【分期|【结构卡|【对比表|【树|【流程|【速记|\\n\\s*\\n|$))/g
+  var stRe = /【分期\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【分期|【结构卡|【对比表|【表格|【树|【流程|【速记|\\n\\s*\\n|$))/g
   while ((m = stRe.exec(text))) {
     var stages = []
     ;(m[2] || '').split('\\n').forEach(function (line) {
@@ -373,6 +404,7 @@ function renderMainEnhance() {
     const txt = String(c.content || '');
     const flags = [];
     if (txt.indexOf('【对比表') >= 0) flags.push('⚖️ 对比');
+    if (txt.indexOf('【表格') >= 0) flags.push('📊 表格');
     if (txt.indexOf('【树') >= 0) flags.push('🌳 树');
     if (txt.indexOf('【流程') >= 0) flags.push('🔀 流程');
     if (txt.indexOf('【速记') >= 0) flags.push('🎴 速记');

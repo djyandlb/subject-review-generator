@@ -16,15 +16,15 @@ if (process.argv.length < 3) {
   console.error('用法: node check-enhance.js <data.json>')
   process.exit(1)
 }
-const d = JSON.parse(fs.readFileSync(path.resolve(process.argv[2]), 'utf8'))
+const d = JSON.parse(fs.readFileSync(path.resolve(process.argv[2]), 'utf8').replace(/^\uFEFF/, ''))
 const fails = []
 let total = 0
 
 ;(d.categories || []).forEach(function (c) {
   ;(c.concepts || []).forEach(function (k) {
     const s = String(k.content || '')
-    /* 找所有增强标记 */
-    const re = /【(对比表|树|流程|速记)([^】]*)】/g
+    /* 找所有增强标记（支持一卡自由组合多块） */
+    const re = /【(对比表|表格|树|流程|速记)([^】]*)】/g
     let m
     while ((m = re.exec(s))) {
       total++
@@ -85,6 +85,13 @@ let total = 0
               why: '列名与数据列不匹配：标题切成 ' + sides.length + ' 段（' + sides.join(' / ') + '），数据行却是 ' + maxCols + ' 列（应为 ' + (sides.length + 1) + ' 列，含「对比项」）'
             })
           }
+        }
+      }
+      /* 6. 标准多列表格【表格:标题】：首行为表头，至少 2 行（表头 + 数据行）且用 | 分隔 */
+      if (tag === '表格') {
+        const rows = block.split(/\r?\n/).map(l => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean).filter(l => l.includes('|'))
+        if (rows.length < 2) {
+          fails.push({ k: k.id, tag: '表格', why: '【表格:' + title + '】至少需 2 行含 "|" 分隔的内容（首行表头 + 至少 1 行数据）' })
         }
       }
     }
