@@ -29,7 +29,7 @@ description: 质检验收工位（主编排第 7 步与第 10 步）。阶段①
 2. **概念质量与三档分级**：`id` 全局唯一；`title` / `summary` / `content` 非空；`subcategory` 引用存在且 `name` 为人类可读名称；`mastery ∈ {掌握, 熟悉, 了解}` 且非全标同一档 → 跑 `<同级skill:rv-data-builder>/scripts/check-categories.js <data.json>`（退出码 0）。
 3. **题库与实质解析**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`；`options` 纯文本无 `A.` 前缀且 `answer` 合法；`explanation` 为实质解析 → 跑 `<同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>`（退出码 0）。
 4. **必背考点全覆盖**：每个 `isKey: true` 概念至少关联 1 道题。
-5. **增强标记格式校验**：跑 `<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>`（退出码 0）。
+5. **增强标记格式与覆盖率校验**：跑 `<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 与 `<同级skill:rv-content-refiner>/scripts/check-enhance-coverage.js <data.json>`（均退出码 0，保证 `isKey: true` 核心卡 100% ≥1 块且按需克制不盲目堆砌）。
 6. **公式与化学结构式闭环（若含 `formulas`）**：跑 `<同级skill:rv-data-builder>/scripts/check-formulas.js` + `<同级skill:rv-content-refiner>/scripts/check-formula-coverage.js`（均退出码 0）。
 
 ---
@@ -57,7 +57,7 @@ node ./scripts/check-theme.js xxx/<学科名>/index.html
 | **AC6** | **错题本与进度持久化**：所有判错入口同步进错题本并即时刷新徽章；`localStorage` 键含学科标识防串味 | `check-quiz-logic.js` PASS |
 | **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、`🎯速览` 增强均完好 | `render-compare.js` PASS |
 | **AC8** | **主题与 RGB 变量完整同步**：无未覆盖浅色/冷色硬编码、无直角光圈、`--accent-rgb`/`--header-rgb` 与主色一致、WCAG AA ≥ 4.5:1 | `check-theme.js` PASS |
-| **AC9** | **增强标记渲染与原文剥离**：含 `【对比表/树/流程/速记】` 概念渲染为增强卡且正文不重复显示原始标记 | 抽查详情页与 `🎯速览` |
+| **AC9** | **增强标记渲染与原文剥离**：含 `【对比表/表格/树/流程/速记】` 概念渲染为增强卡且正文不重复显示原始标记 | 抽查详情页与 `🎯速览` |
 | **AC10** | **必背覆盖与答案双源审计**：`xxx/<学科名>/answer-audit.md` 覆盖全部题目且有证据来源 | 题数对账 |
 | **AC11** | **扩展组件 CSS 挂载校验（如有组件）**：成品 `<style>` 必含 `RV-KIT-STYLES` 统一样式块、自定义滑块样式、`.sidebar-creative-section` 左对齐留白及 `.rv-table` 样式 | `check-quiz-logic.js` 自动检 |
 | **AC12** | **扩展组件视觉统一与交互可用（如有组件）**：组件 HTML/CSS 走 `:root` 变量、无违和硬编码色值、无浏览器原生粗黑滑块、表格首列与按钮不挤压折行、全部按钮与状态联动可点 | `check-quiz-logic.js` + `test-boot.js` + 抽查 |

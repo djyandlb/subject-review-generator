@@ -112,8 +112,8 @@ xxx/
 **验收**：确实向用户发起了头脑风暴并收到回复（除非用户首条消息白纸黑字写明「跳过头脑风暴/你全权决定」）；`config.brainstormConfirmed === true` 且 `config.theme` 非空｜**铁律**：**第 3 步是全流程唯一且必须停下来等用户的节点，绝对不可跳过、绝对不可自顾自默认确认、绝对不可提前到 `data.json` 之前！**
 
 ### 第 4 步 · rv-content-refiner（内容三段式结构化 + 增强标记 + 公式/结构式/电路图出图，🔴必做）
-**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为标准三段式（「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」，考点 100% 保真、关键术语加粗）→ 按内容特征追加 `【对比表】/【树】/【流程】/【速记】` 增强标记 → `check-enhance.js` 校验 → `--import` 写回 → 含化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）→ 含模电/数电电路图时必跑 `render-circuit.py <data.json> --write`（内置零安装 `schemdraw` 国标 IEC 样式 + 真透明无白底净化）→ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成结构化与矢量出图｜**依赖**：第 3 步
-**验收**：N 卡 → N 份重构无遗漏；`check-enhance.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许凭记忆手写 SMILES。
+**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为标准三段式（「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」，考点 100% 保真、关键术语加粗）→ 自主判断内容特征选配最贴切的 `【对比表】/【表格】/【树】/【流程】/【速记】` 增强标记（`isKey: true` 必背核心卡必须至少 1 块，普通卡按需留白或选 1 块，复杂大卡确有多维互不重复结构才可叠加 2 块，严禁每卡上满堆砌）→ `check-enhance.js` 语法校验 → `--import` 写回 → `check-enhance-coverage.js` 守门（`isKey` 100% 覆盖 + 防单卡堆砌预警）→ 含化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）→ 含模电/数电电路图时必跑 `render-circuit.py <data.json> --write`（优先无损透明提取原图，重绘必过缺件/重叠/1:1 并排三关）→ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成结构化与矢量出图｜**依赖**：第 3 步
+**验收**：N 卡 → N 份重构无遗漏；`check-enhance.js`、`check-enhance-coverage.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许凭记忆手写 SMILES，绝不允许对裸数学公式漏标。
 
 ### 第 5 步 · rv-quiz-designer（出题，🔴必做）
 **命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题，每题配实质解析）→ 跑 `check-explanation.js` + `dedup-questions.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步

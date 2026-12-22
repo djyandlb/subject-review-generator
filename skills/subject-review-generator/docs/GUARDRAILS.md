@@ -113,7 +113,7 @@
 
 - **`#22`** **`config.modules` 在模板模式下只有一部分真的生效**——`patch-enhance.js` 不装配 `modules/*.js`：模板内置（`favorites`/`mastery`/`card-browser`/`search`/`detail-panel`/`navigation`/`choice`/`truefalse`/`quiz`/`wrongbook`/`rv-core`）天然存在，标记驱动（`comparison`/`tree`/`flashcard`）靠 content 里的 `【】` 块，**其余（`duel`/`guess`/`selfcheck`/`lesion-card`/`stage-timeline`）必须另写 patch 脚本**。传 `--modules` 时 patch-enhance 会打印核对结果，出现「模板模式不支持」就不要当成已启用。**另：`multi`/`fill`/`terminology`/`essay` 是题库六键的题型名，不是模块，写进 modules 会被报「未知模块」——题型入口由 `QUESTION_BANK` 动态生成，不进 modules**
 
-- **`#23`** **第 4 步的增强标记是「速览」视图的唯一数据源，不可省略**——`renderMainEnhance` 只认 content 里字面出现的 `【对比表`/`【树`/`【流程`/`【速记`，0 标记 = 速览整页「暂无增强内容」。**`check-enhance.js` 只校验已存在标记的格式，0 标记照样退出码 0（假通过）**，必须另跑覆盖率关卡：`rv-content-refiner/scripts/check-enhance-coverage.js <data.json> --require-all`，非 0 退出即返工。自检口径：含标记卡数 = 概念总数 + 抽出页面 `parseContentEnhancements` 实跑一遍确认渲染非空
+- **`#23`** **第 4 步的增强标记是「速览」视图的唯一数据源，`isKey` 核心卡保底 ≥ 1 个且不盲目堆砌**——`renderMainEnhance` 只认 content 里字面出现的五类标记（`【对比表`/`【表格`/`【树`/`【流程`/`【速记`），0 标记 = 速览整页「暂无增强内容」。**`check-enhance.js` 只校验格式，0 标记照样退出码 0（假通过）**，必须另跑覆盖率关卡：`rv-content-refiner/scripts/check-enhance-coverage.js <data.json>`——**默认强制每张 `isKey: true` 必背核心卡 ≥ 1 个增强块**（不达标退出码 1），普通卡按需 0～1 个不硬凑，同时预警大面积单卡堆 ≥ 3 块的注水行为。
 
 - **`#24`** **深色主题下的浅色渐变容器（徽章/胶囊/tag）必须整条重写**——模板里 `.app-detail-content .badge-master` 等写成 `background:linear-gradient(180deg,#fff5f5 0%,var(--color-master-bg) 100%)`，近白起点在深底上形成「粉白胶囊 + 亮字」，实测对比度仅 2.52:1（AA 需 4.5:1）。**`check-theme.js` 的六类规则扫不到这种「渐变里的近白 hex」**，必须人工 grep `#fff5f5`/`#fffbeb`/`#eff6ff`/`#f8fafc` 等近白色，把整个 `background` 换成「本色 RGB 低透明度渐变 + 更亮的文字色」，改完算一次 WCAG 对比度（目标 ≥4.5:1）
 
@@ -147,7 +147,7 @@
 
 - **`#63`** **数学公式全量防漏：禁止用 `<sub>` + `/` 手打裸公式，且不得因同卡已有 1 条公式就放过剩余裸公式**——真实事故：模电「减法运算电路」卡片中，`Rf/R1 = R3/R2`、`uo = (Rf/R1)(ui2 − ui1)`、`uo = -(Rf/R1)ui1 + (R3/(R2+R3))·(1+Rf/R1)·ui2` 全以纯文本 `<sub>` 与 `/` 裸打在正文中，未被转为 MathML。根因有三：(1) `scan-formulas.js` 曾写 `!declaredByConcept.has(cid)`，只要同卡标过 1 条公式就放过剩余 10 条；(2) `rv-content-refiner` 重构补写的推导式无人回扫；(3) `check-formula-coverage.js` 只查定义↔占位闭环，不查正文裸公式残留。规则：① 短匹配条件/关系式用 `"display":"inline"` 放进 `formulas.math[]`，独立推导用块级，严禁手打 `<sub>`+`/`；② `scan-formulas.js` 先剥除已有 `[[math:id]]` 再逐表达式查漏；③ `check-formula-coverage.js`（C10）与 `check-quiz-logic.js` 双关强制拦截正文/题库残留的高置信度裸公式（不过直接 FAIL）。
 
-- **`#64`** **支持一卡自由组合多块结构化 + 标准多列表格 `【表格:标题】` + 详情正文原生 `<table>` 自动套模板**——真实痛点：① 战略管理演进表（时间×理论×人物×观点）不是二元 `A vs B` 对比，硬写裸 `<table>` 进正文后缺少表格模板样式、无边框且首列压成竖条；② 旧版 `patch-enhance.js` 的 `treeRe`/`flowRe`/`fcRe` 漏写 `/g` 循环且文档限制「一卡同类最多一个」，束缚了结构化表达。规则：① 新增 `【表格:标题】`（首行表头、后续数据行，自动复用 `.cmp-wrap`/`.cmp-table` 样式并进速览）；② 五类标记（对比表/表格/树/流程/速记）全部支持一卡任意多块自由组合；③ `06-render-detail.js` + `05-enhancements-formulas.css` 自动把正文原生 `<table>` 包裹进 `.cmp-wrap.detail-table-wrap > .cmp-scroll > .cmp-table`，彻底消灭丑陋无样式裸表。
+- **`#64`** **支持按需灵活多块结构化 + 标准多列表格 `【表格:标题】` + 正文原生 `<table>` 自动套模板（克制求最优解，`isKey` 保底 ≥ 1 块）**——真实痛点：① 战略管理演进表（时间×理论×人物×观点）不是二元 `A vs B` 对比，硬写裸 `<table>` 进正文后缺少表格模板样式、无边框且首列压成竖条；② 旧版 `patch-enhance.js` 的 `treeRe`/`flowRe`/`fcRe` 漏写 `/g` 循环且文档限制「一卡同类最多一个」。规则：① 新增 `【表格:标题】`（首行表头、后续数据行，自动复用 `.cmp-wrap`/`.cmp-table` 样式并进速览）；② 五类标记（对比表/表格/树/流程/速记）全部支持按需多块组合，但**由 AI 自主判断最优解——`isKey: true` 卡必保底 ≥ 1 块，普通卡按特征 0～1 块，严禁每卡都塞满 3 块或重复包装同一信息**；③ `06-render-detail.js` + `05-enhancements-formulas.css` 自动把正文原生 `<table>` 包裹进 `.cmp-wrap.detail-table-wrap > .cmp-scroll > .cmp-table`，彻底消灭丑陋无样式裸表。
 
 ---
 
