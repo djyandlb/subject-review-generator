@@ -11,11 +11,12 @@ const path = require('path')
 if (process.argv.length < 3) { console.error('用法: node export-content.js <data.json> [--out f] [--import f]'); process.exit(1) }
 const P = path.resolve(process.argv[2])
 let data
-try { data = JSON.parse(fs.readFileSync(P, 'utf8')) }
+try { data = JSON.parse(fs.readFileSync(P, 'utf8').replace(/^\uFEFF/, '')) }
 catch (e) { console.error('读取/解析 data.json 失败（请确认 UTF-8 JSON）: ' + e.message); process.exit(1) }
 
 const modeImport = process.argv.indexOf('--import')
 const modeExport = process.argv.indexOf('--out')
+const skipBrainstorm = process.argv.includes('--skip-brainstorm-check')
 
 if (modeImport >= 0) {
   /* ---- 导入重构结果 ---- */
@@ -38,7 +39,19 @@ if (modeImport >= 0) {
   process.exit(0)
 }
 
-/* ---- 导出待重构清单 ---- */
+/* ---- 导出待重构清单（前置闸门：强制校验第 3 步头脑风暴已获用户确认） ---- */
+if (!skipBrainstorm) {
+  const cfg = (data && typeof data.config === 'object' && data.config) ? data.config : {}
+  const confirmed = cfg.brainstormConfirmed === true
+  const hasTheme = typeof cfg.theme === 'string' ? cfg.theme.trim().length > 0 : !!(cfg.theme && Object.keys(cfg.theme).length)
+  if (!confirmed || !hasTheme) {
+    console.error('[BLOCKED] 尚未完成主编排第 3 步「头脑风暴」并获得用户确认！')
+    console.error('  缺失字段: ' + [!confirmed ? 'config.brainstormConfirmed=true' : '', !hasTheme ? 'config.theme' : ''].filter(Boolean).join('、'))
+    console.error('  要求动作: 请立刻停止继续推进第 4 步，回到第 3 步基于已读资料向用户展示组件与配色提案，停下来等用户回复确认并写回 data.json 的 config 后再运行本脚本。')
+    console.error('  （仅独立单调测试时可传 --skip-brainstorm-check；主编排流程严禁使用该参数）')
+    process.exit(2)
+  }
+}
 const outArg = modeExport >= 0 ? process.argv[modeExport + 1] : null
 if (modeExport >= 0 && !outArg) { console.error('用法: node export-content.js <data.json> --out <输出文件>'); process.exit(1) }
 const outFile = outArg ? path.resolve(outArg) : path.join(path.dirname(P), 'content-to-refine.json')

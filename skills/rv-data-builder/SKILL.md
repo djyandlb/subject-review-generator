@@ -31,7 +31,7 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 
 > **流程铁律（防 AI 跳过）**：每步过「验收」不过返工；**先通读全部清洗文本再建模**；卡数从资料裁定不设上下限，但必须对照清洗文本量自查。
 >
-> **阶段自检（绝对铁律，防带错交付）**：每步「验收」是执行时核对点（**不逐行自检烧 token**）；**流程末尾做一次阶段自检**——按文末「阶段自检」小节核验产物（能跑脚本的跑脚本看退出码，不能的人工抽查）；**自检全部 PASS 才交付 rv-content-refiner**；任一项 FAIL → 返回返工，禁止带错交付。
+> **阶段自检（绝对铁律，防带错交付）**：每步「验收」是执行时核对点（**不逐行自检烧 token**）；**流程末尾做一次阶段自检**——按文末「阶段自检」小节核验产物（能跑脚本的跑脚本看退出码，不能的人工抽查）；**自检全部 PASS 后，严禁直接进入 `rv-content-refiner`，必须先回到主编排第 3 步向用户发起头脑风暴并停下来等待回复**；任一项 FAIL → 返回返工，禁止带错交付。
 
 ### 第 0 步 · 核对提取完整性（🔴 必做，防「残缺资料建模」）
 **命令**：读 `data/temporary/parse-report.md`，确认 rv-doc-extractor 的「提取完整性校验通过」结论；`ls data/raw/*_clean.txt` 确认全部源文档都有清洗版｜**产物**：确认可建模｜**依赖**：rv-doc-extractor 交付
@@ -182,7 +182,7 @@ node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temp
 
 **增量模式**：接收旧 data.json 时可只重抽变化的章节/知识点——按 `categories[].id`、`concept.id`、`question.id` 与旧数据合并（合并契约见 rv-updater「增量合并契约」），未变部分原样复用；缺省为全量建模。
 
-## 阶段自检（流程末尾必做，PASS 才交付 rv-content-refiner）
+## 阶段自检（流程末尾必做，PASS 后必须先交回主编排第 3 步头脑风暴！）
 
 - **分类校验**：`node ./scripts/check-categories.js xxx/data/processed/data.json` 退出码 0
 - **公式/化学式结构**：`node ./scripts/check-formulas.js xxx/data/processed/data.json` 退出码 0（允许 placeholder，但占位必须有 note）
@@ -190,7 +190,7 @@ node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temp
 - **标记格式**：`node ./scripts/check-enhance.js xxx/data/processed/data.json` 退出码 0（含增强标记时）
 - **卡数自查**：清洗总行数 ÷ 总卡数 > 150 → 回查重拆；与 parse-report 行数对得上
 - **对账**：id 唯一 / subcategory·chapter 引用完整 / mastery 三档 / type 六类
-- **FAIL → 返回返工，禁止带病交付内容结构化**
+- **FAIL → 返回返工，禁止带病流转；PASS → 🛑 严禁直接跳去 `rv-content-refiner`，必须先回到主编排第 3 步向用户输出头脑风暴菜单并停下来等用户确认！**
 
 ## 质量要求
 
@@ -203,6 +203,6 @@ node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temp
 ## 协作
 
 - 上游：`rv-doc-extractor`（必交付 `*_clean.txt` + parse-report.md；提取不完整退回）
-- 下游：`rv-content-refiner`（内容结构化）
+- 下游：**先交回主编排第 3 步头脑风暴（🛑 停下等用户确认 `config.brainstormConfirmed=true` 与 `config.theme`）** → 用户确认后再进 `rv-content-refiner`（内容结构化）
 - 解析失败可调 `research` skill；产出前可调 `需求转译`（barry-liu-888-requirement-translator）复核分类规则
 - 产出后必须交给 `rv-verifier`（阶段①数据校验）

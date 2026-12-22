@@ -5,7 +5,7 @@
 > - **第二部分 · v3 统一模板与扩展组件专项护栏**：三栏 Soft UI 骨架、主题变量闭环、增强标记与扩展组件 CSS 挂载/视觉统一红线。
 > - **第三部分 · 学科扩展组件设计范式（持续成长）**：记录实践中验证过、适合在原模板上通过 `RV_KIT` 挂载的高价值互动组件范式。
 >
-> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#61`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
+> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#62`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
 
 ---
 
@@ -140,6 +140,8 @@
 - **`#59`** **横向滚动容器禁止裸写 `overflow-x:auto`（防幽灵竖向滚动条）**——按 CSS 规范，仅设 `overflow-x:auto` 会把默认的 `overflow-y:visible` 隐式提升为 `overflow-y:auto`；MathML 分式/上下标或表格单元格哪怕只比行框高出 1px，就会在右侧画出难看的竖向滚动条（`▲ ▮ ▼`）。规则：`.formula-eq`、`.enh-cmp-scroll`/`.cmp-scroll`、`.rv-table-wrap` 一律写 `overflow-x:auto; overflow-y:hidden`，且 `.formula-eq` 留足垂直 `padding:6px 4px` 与 `line-height:1.8` 防裁切；外层 `.app-detail` 改为 `overflow:hidden`（仅内层 `.app-detail-content` 负责滚动）。校验：`check-quiz-logic.js` 自动检查。
 
 - **`#60`** **电路图（模电/数电）统一走内置 `render-circuit.py`（零安装 `schemdraw`），严禁出现任何白色填充块**——画电阻框、电压源圆圈或空心端钮时若偷懒用 `fill="#ffffff"` 盖住穿过元件的导线，在深色/透明背景下内部会变成刺眼的白色实心块。规则：① 统一使用内置 `rv-content-refiner/scripts/render-circuit.py`（自动加载 `vendor/wheels/schemdraw-*.whl`，默认 `STYLE_IEC` 国标矩形电阻 + `bgcolor='none'`），通过 `formulas.circuit[]` 与 `[[circuit:id]]` 接入构建管线；② 所有图形必须**真透明**（导线在元件边缘精准断开，元件内部 `fill:none`，无背景 `<rect>`），网页内联默认用 `currentColor` 自动适配浅/暗主题；③ `check-formulas.js`、`check-formula-coverage.js`、`check-quiz-logic.js` 三关强制拦截含 `fill:white` / `fill:#fff` / `fill:bg` 的脏电路 SVG。
+
+- **`#61`** **第 3 步头脑风暴是强制暂停点（Hard Stop），并用 `export-content.js` 机器加锁防跳过**——此前 `rv-data-builder/SKILL.md` 文末写「PASS 才交付 `rv-content-refiner`」，叠加「开场零提问」与「自动推进」，导致 Agent 产出 `data.json` 后顺着下游指引直接冲进第 4 步，跳过头脑风暴且替用户默认决定。规则：① `rv-data-builder` 结束必须交回主编排第 3 步，严禁直通 `rv-content-refiner`；② 第 3 步展示提案后必须立即停止本轮工具调用等待用户回复，确认后写入 `config.brainstormConfirmed = true` 与 `config.theme`；③ `rv-content-refiner/scripts/export-content.js` 导出前强制校验这两个字段，缺失直接退出码 2 拦截。
 
 ---
 

@@ -65,7 +65,10 @@ xxx/
 
 > **铁律 1 · 触发即执行（防「贴说明不干活」）**：收到触发指令后**直接进入第 0 步**——**禁止向用户复述/展示本 skill 手册**；从用户消息提取资料路径与学科名，能提取到就直接开工建目录、预置模板、启动提取。
 >
-> **铁律 2 · 开场零提问（用户零负担）**：从触发到**第 3 步之前**，**禁止向用户提任何「风格偏好 / 配色 / 布局 / 选路线 / 要不要加组件」类问题**——唯一允许的提问是「学科名从文件夹/资料推断不到时补问一句」。所有偏好与组件创意**全部集中到第 3 步头脑风暴**，一次问清确认后直通交付，后续不再打断。
+> **铁律 2 · 开场零提问 + 第 3 步强制停下头脑风暴（唯一打扰节点）**：
+> - 从触发到 **第 3 步之前**，禁止向用户提任何风格/配色/组件/路线问题（唯一例外：学科名无法从文件夹/资料推断时补问一句）；
+> - **到达第 3 步（`data.json` 产出并通读后）必须停下来向用户发起头脑风暴并等待回复**——严禁把「开场零提问」曲解为「全程不问用户」，严禁自己替用户默认确认直接冲进第 4 步；
+> - 用户在第 3 步确认后，第 4～13 步全程零打扰直通交付。
 >
 > **铁律 3 · 死流程防跳过**：上一步产物 = 下一步输入；**严禁以「资料薄」「创意发挥」为由跳过或合并必做步骤**；每步验收不过必须返工。
 >
@@ -84,19 +87,29 @@ xxx/
 1. **`rv-doc-extractor`**：`extract-any.py` 逐份提取（字符量低/异常补跑备选）→ `clean-text.js` 清洗为 `*_clean.txt`（成功后删未清洗原提取文件）→ 检残留页码/水印 = 0 → **`check-extraction.js` 退出码 0**。
 2. **`rv-data-builder`**：核对 `parse-report.md` 完整 → 通读全部 `*_clean.txt` 归类 → 概念卡提取（三档掌握度 + `formulas` 标记，chem 的 `smiles` 留空）→ 去重 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` → 卡数对照文本量自查。
 **产物**：`data/raw/*_clean.txt` + `data/temporary/parse-report.md` + `data/processed/data.json`｜**依赖**：第 1 步
-**验收**：`check-extraction.js` 与 `check-categories.js` 均退出码 0；卡数与文本量匹配，无静默漏提｜**铁律**：必须完整产出 `data.json` 后才能进入第 3 步头脑风暴。
+**验收**：`check-extraction.js` 与 `check-categories.js` 均退出码 0；卡数与文本量匹配，无静默漏提｜**铁律**：第 2 步完成 `data.json` 后**严禁直接进入第 4 步 `rv-content-refiner`**，必须立刻进入第 3 步头脑风暴并停下来等待用户回复！
 
-### 第 3 步 · 头脑风暴：组件评估 + 风格偏好（🔴必做，必须在 `data.json` 产出并通读后执行）
+### 第 3 步 · 🛑 头脑风暴：组件评估 + 风格偏好（🔴必做，强制暂停等用户回复）
 **命令**：
 1. **先通读第 2 步产出的 `data.json` 与 `*_clean.txt`**（禁止未读资料凭空提议）；
 2. 运行 `node ./scripts/list-modules.js` 查看已有模块库；
 3. **Agent 自主审视学科内容并决定是否建议扩展组件**：
    - 判断哪些章节/概念存在高频痛点（如函数/公式参数关系、多对象易混对照、分阶段演进、机制推演、病例/案例鉴别）；
-   - 若标准功能已足够，建议 **0 个额外组件**；若确有高价值教学增益，构思 **1～3 个基于 `window.RV_KIT` 插槽的学科扩展组件**（新互动 Tab 或详情联动小工具），每项说明「对应资料哪一章/哪些概念 + 解决什么痛点 + 做成什么交互」；
+   - 若标准功能已足够，明确说明「标准功能已足够，建议不额外加组件」；若确有高价值教学增益，构思 **1～3 个基于 `window.RV_KIT` 插槽的学科扩展组件**（新互动 Tab 或详情联动小工具），每项说明「对应资料哪一章/哪些概念 + 解决什么痛点 + 做成什么交互」；
    - **同时提出贴合学科气质的配色/风格建议**（浅色或暗色、主色调方向）。
-4. **一次性与用户头脑风暴确认**（通俗易懂，只聊「要加哪些实用小工具/组件」和「喜欢什么配色风格」，**严禁出现路线 A/B、脚本名、技术名词**）。用户确认或微调后，将结果写入 `data.json` 的 `config.modules`、`config.creativeComponents`、`config.theme`。
-**产物**：`data.json` 中写入已确认的 `config.modules`、`config.creativeComponents`、`config.theme`｜**依赖**：第 2 步 `data.json`
-**验收**：每项建议组件均引用具体章节/概念；用户已确认本次要加的组件清单（可为空）与配色风格；此后不再打断用户｜**铁律**：**第 3 步头脑风暴绝对不可跳过，也绝对不可提前到 `data.json` 之前执行！**
+4. **🛑 强制暂停交权（Hard Stop）**：一次性向用户清晰输出头脑风暴菜单（① 已提取的章节/概念概览 ② 建议增加的互动组件清单或「保持简洁不加」③ 推荐配色风格；**严禁出现路线 A/B、脚本名、技术名词**），**然后立即停止本轮全部工具调用，把对话交还给用户等待回复！**
+5. **收到用户回复确认后**：将结果写入 `data.json` 的 `config`：
+   ```json
+   "config": {
+     "brainstormConfirmed": true,
+     "modules": ["rv-core", "favorites", "comparison"],
+     "creativeComponents": ["..."],
+     "theme": "用户确认的配色与风格描述"
+   }
+   ```
+   随后才允许进入第 4 步（`export-content.js` 会机器校验 `config.brainstormConfirmed === true` 与 `config.theme`，未确认直接拦截退出码 2）。
+**产物**：`data.json` 中写入用户已确认的 `config.brainstormConfirmed: true` + `config.modules` + `config.creativeComponents` + `config.theme`｜**依赖**：第 2 步 `data.json`
+**验收**：确实向用户发起了头脑风暴并收到回复（除非用户首条消息白纸黑字写明「跳过头脑风暴/你全权决定」）；`config.brainstormConfirmed === true` 且 `config.theme` 非空｜**铁律**：**第 3 步是全流程唯一且必须停下来等用户的节点，绝对不可跳过、绝对不可自顾自默认确认、绝对不可提前到 `data.json` 之前！**
 
 ### 第 4 步 · rv-content-refiner（内容三段式结构化 + 增强标记 + 公式/结构式/电路图出图，🔴必做）
 **命令**：`export-content.js` 导出全部卡片 → 按章分批重构为标准三段式（「概念名标题段 + 空行 + `概述：`一句话 + 分点分层正文」，考点 100% 保真、关键术语加粗）→ 按内容特征追加 `【对比表】/【树】/【流程】/【速记】` 增强标记 → `check-enhance.js` 校验 → `--import` 写回 → 含化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）→ 含模电/数电电路图时必跑 `render-circuit.py <data.json> --write`（内置零安装 `schemdraw` 国标 IEC 样式 + 真透明无白底净化）→ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成结构化与矢量出图｜**依赖**：第 3 步

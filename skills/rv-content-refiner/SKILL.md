@@ -14,7 +14,7 @@ description: 内容结构化（内容优化工位，主编排第 4 步）。输�
 
 ## 触发条件
 
-- 主编排调度（subject-review-generator 第 4 步之后、出题之前）——批量处理 data.json 全部概念，必做不可跳过
+- 主编排调度（**必须等第 3 步头脑风暴由用户确认、且 `data.json` 已写入 `config.brainstormConfirmed = true` 与 `config.theme` 之后**才可启动，出题之前完成）——批量处理 data.json 全部概念，必做不可跳过
 - 独立调用：`/rv-content-refiner` + data.json 路径 + （可选）概念 id 范围
 
 ## 输入
@@ -33,9 +33,9 @@ description: 内容结构化（内容优化工位，主编排第 4 步）。输�
 >
 > **阶段自检（绝对铁律，防带错交付）**：每步「验收」是执行时核对点（**不逐行自检烧 token**）；流程末尾做一次阶段自检——按文末「阶段自检」小节核验产物（能跑脚本的跑脚本看退出码，不能的人工抽查）；**自检全部 PASS 才交付 rv-quiz-designer**；任一项 FAIL → 返回返工，禁止带错交付。
 
-### 第 0 步 · 统筹全部卡片（🔴必做）
-**命令**：`node ./scripts/export-content.js <data.json> --out <data/temporary/refine-list.json>`｜**产物**：待优化清单（N 卡）｜**依赖**：主编排第2步
-**验收**：清单条数 = data.json 概念总数（一张不漏，含已清晰的卡）｜**铁律**：禁抽样/跳过/只处理「复杂」卡
+### 第 0 步 · 统筹全部卡片（🔴必做，带第 3 步头脑风暴前置硬闸门）
+**命令**：`node ./scripts/export-content.js <data.json> --out <data/temporary/refine-list.json>`｜**产物**：待优化清单（N 卡）｜**依赖**：**主编排第 3 步头脑风暴已由用户确认**（`config.brainstormConfirmed === true` 且 `config.theme` 非空；脚本自动拦截未确认的 `data.json`，主编排严禁使用 `--skip-brainstorm-check`）
+**验收**：清单条数 = data.json 概念总数（一张不漏，含已清晰的卡）｜**铁律**：禁跳过第 3 步头脑风暴；禁抽样/跳过/只处理「复杂」卡
 
 ### 第 1 步 · 逐卡优化表达与结构（🔴必做，主体动作）
 **命令**：按章分批（建议每批 20-40 卡写 `refine-part-N.json`）严格参照文末子 agent 提示词将每张概念卡重构为标准三段式｜**产物**：清晰易读、考点无损的 `content`｜**依赖**：第0步
