@@ -14,7 +14,7 @@
 | `03-cards-mastery.css` | 知识卡片网格、掌握度 3/2/1 竖线徽章、筛选轨滑块、右侧详情面板 | 禁止覆写破坏 |
 | `04-quiz-modal-responsive.css` | 六类题型列表、判分态、错题本、刷题弹窗、响应式断点 | 禁止覆写破坏 |
 | `05-enhancements-formulas.css` | 对比表/树/流程/速记卡 + KaTeX MathML（`<annotation>` 隐藏 + `nowrap`）+ 化学 SVG 容器 | 禁止覆写破坏 |
-| `06-creative-slots.css` | **扩展组件统一样式库**（`RV-KIT-STYLES: v2`）：侧栏 `.sidebar-creative-section` / `.sidebar-creative-tab`（与 `.sidebar-category` 像素对齐）、Soft UI 卡片 `.rv-lab-card`、自定义 Soft UI 滑块 `.rv-slider-row`、分段控件 `.rv-chip-group` / `.rv-chip-btn`、数值格 `.rv-kpi-row`、图形舞台 `.rv-svg-stage`、统一表格 `.rv-table-wrap` / `.rv-table`（复用 `--cmp-*` token 防首列折行）、联动按钮 `.rv-link-btn`、详情微组件 `.rv-detail-widget` | **扩展组件必须直接套用这组类名**，无需手写杂乱内联样式 |
+| `06-creative-slots.css` | **扩展组件统一样式积木**（`RV-KIT-STYLES: v3`）：侧栏 `.sidebar-creative-section` / `.sidebar-creative-tab`、顶部紧凑控制条 `.rv-toolbar`、主从双栏 `.rv-lab-split`（`align-items:start` 零白洞）、卡片网格 `.rv-lab-grid` / `.rv-lab-card`、独立药丸流 `.rv-chip-group` / `.rv-chip-btn`、步骤条 `.rv-stepper` / `.rv-step-btn`、Soft UI 滑块 `.rv-slider-row`、横向对比条 `.rv-bar-list`、数值格 `.rv-kpi-row`、图形舞台 `.rv-svg-stage`、聚焦结论条 `.rv-insight`、统一表格 `.rv-table-wrap` / `.rv-table`（`.is-active` 主题高亮）、联动按钮 `.rv-link-btn`、详情微组件 `.rv-detail-widget` | **形态完全由 Agent 按学科自由设计**，布局与视觉直接复用这组通用积木即可实现零白洞与全主题统一 |
 
 ### 2. HTML 壳体 `partials/`
 - `shell.html`：标准三栏壳体，侧栏内置 `#sidebarCreativeTabs` 互动实验室区，预留 `/*__CREATIVE_CSS__*/` 与 `/*__CREATIVE_JS__*/` 槽位（无扩展组件时自动隐藏）。

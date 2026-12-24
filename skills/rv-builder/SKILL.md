@@ -48,21 +48,22 @@ node <同级skill:rv-builder>/scripts/patch-enhance.js \
 - 核对输出：正文原位穿插增强解析（对比表/表格/树/流程/速记）、触控优化、可访问性补齐、主题覆盖均显示 ✅（顶栏默认不再注入多余的「速览」按钮）。
 - 若 `--modules` 提示某已有模块在模板模式下未内置，按第 3 步以 `RV_KIT` 组件形式实现。
 
-### 第 3 步 · 编写学科扩展组件（仅当第 3 步头脑风暴确认了 `config.creativeComponents` 时执行）
+### 第 3 步 · 编写学科专属扩展组件（仅当第 3 步头脑风暴由用户明确确认了 `config.creativeComponents` 时执行；若未启用则直接跳过）
 
-1. **先读组件样式手册**：读取 `<同级skill:subject-review-generator>/template-kit/KIT-README.md` 与 `styles/06-creative-slots.css`。
-2. **在 `xxx/data/temporary/creative/` 下编写插件文件**（按序命名如 `01-kinetics-lab.js`）：
+1. **先读组件样式手册**：读取 `<同级skill:subject-review-generator>/template-kit/KIT-README.md` 与 `styles/06-creative-slots.css`（`RV-KIT-STYLES: v3`）。
+2. **在 `xxx/data/temporary/creative/` 下编写插件文件**（按序命名如 `01-xxx.js`）：
    - 新增互动 Tab：调用 `window.RV_KIT.registerTab({ id, icon, label, badge?, title, subtitle?, render(container, kit), onMount?(container, kit) })`；
    - 在知识卡详情下挂载联动微交互：调用 `window.RV_KIT.registerDetailWidget({ id, match(concept), render(concept, kit), onMount?(el, concept, kit) })`。
-3. **CSS 挂载与视觉统一铁律（违反 = 验收 FAIL）**：
-   - **优先直接使用 `06-creative-slots.css` 已预置的 Soft UI 统一样式类**：
-     - 布局与卡片：`.rv-lab-grid`、`.rv-lab-card`、`.rv-lab-card-title`、`.rv-lab-desc`
-     - 滑块与分段选项：`.rv-control-group`、`.rv-slider-row`、`.rv-slider-val`、`.rv-chip-group`、`.rv-chip-btn`
-     - 数值与图形舞台：`.rv-kpi-row`、`.rv-kpi-box`、`.rv-kpi-label`、`.rv-kpi-value`、`.rv-svg-stage`
-     - 表格与联动按钮：`.rv-table-wrap`、`.rv-table`、`.rv-table-mask`、`.rv-link-btn`、`.rv-detail-widget`
-   - **禁止**在组件 HTML `style="..."` 或附加 `.css` 里硬编码脱离主题的 `#hex` 颜色（SVG 数据折线区分色除外，且也应优先使用 `var(--color-accent)` / `var(--color-master)` / `var(--color-correct)`）；
-   - **禁止**破坏 `.sidebar-creative-section`、`.sidebar-creative-tab` 的侧栏缩进与卡片外观；
-   - **禁止**让表格首列或 `.rv-link-btn` 文字被挤压折行成竖条（务必包裹在 `.rv-table-wrap` + `.rv-table` 中）。
+3. **学科原生创意与反拉胯硬红线（违反 = 验收 FAIL）**：
+   - **形态完全按学科自主设计，拒绝套固定模板**：根据本学科核心机理设计真正能帮助理解或自测的原生交互，严禁敷衍做成「点按钮切几行静态文字或高亮静态数字表」的伪互动；
+   - **视觉化优先，告别纯文本算式墙**：涉及结构、拓扑、树分裂、网络传递、波形曲线或数值比例对比的实验室，**必须配备对应的动态 SVG 图形或直观横向对比条（`.rv-bar-list`）**，严禁把密密麻麻的纯文本算式（如 `α1=0.2×1+...; α2=...`）整段塞进表格单元格；
+   - **布局紧凑零大白洞**：优先使用顶部紧凑控制条（`.rv-toolbar` + `.rv-stepper` / `.rv-chip-group`）+ 中央宽阔主舞台（`.rv-svg-stage`）+ 底部单条聚焦结论（`.rv-insight`），或使用 `align-items: start` 的主从双栏 `.rv-lab-split`；**严禁出现左短右长、短卡下方空出半页大白洞的失衡布局**；
+   - **100% 复用 `06-creative-slots.css`（`v3`）通用积木与 `:root` 主题变量**：
+     - 布局：`.rv-toolbar`、`.rv-lab-split`、`.rv-lab-grid`、`.rv-lab-card`、`.rv-lab-card-title`、`.rv-lab-desc`
+     - 控件：`.rv-chip-group`（独立圆角药丸流，支持优雅换行）、`.rv-chip-btn`、`.rv-stepper` / `.rv-step-btn`、`.rv-control-group` / `.rv-slider-row` / `.rv-slider-val`
+     - 展示：`.rv-svg-stage`、`.rv-bar-list` / `.rv-bar-row` / `.rv-bar-track` / `.rv-bar-fill`、`.rv-kpi-row` / `.rv-kpi-box`、`.rv-insight`、`.rv-table-wrap` / `.rv-table`（高亮行用 `.is-active`，自动跟随主题色）、`.rv-link-btn`、`.rv-detail-widget`
+   - **禁止**在组件 HTML `style="..."` 或附加 `.css` 里硬编码脱离主题的 `#hex` 颜色（SVG 多系列区分色亦优先使用 `var(--color-accent)` / `var(--color-primary)` / `var(--color-correct)` / `var(--color-familiar)` / `var(--color-master)`）；
+   - **禁止**破坏 `.sidebar-creative-section`、`.sidebar-creative-tab` 的侧栏缩进，**禁止**让表格首列或按钮文字被挤压折行。
 
 ### 第 4 步 · 统一注入数据与组件生成 `index.html`（🔴必做）
 

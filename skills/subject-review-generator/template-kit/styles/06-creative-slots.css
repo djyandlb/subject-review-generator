@@ -1,9 +1,10 @@
 /* ============================================================
-   06-creative-slots.css — 学科扩展组件统一样式系统（RV-KIT-STYLES: v2）
+   06-creative-slots.css — 学科扩展组件统一样式系统（RV-KIT-STYLES: v3）
    100% 继承 01-tokens.css / 02-layout-shell.css / 03-cards-mastery.css / 05-enhancements-formulas.css
-   的 Soft UI 视觉基因、间距与 --cmp-* 表格变量，保证新增组件与原模板浑然一体。
+   的 Soft UI 视觉基因与 --cmp-* 变量；提供跨学科通用布局与可视化积木，
+   不限制交互形态，保证任何学科原生创意均零白洞、零违和、100% 适配主题。
    ============================================================ */
-/* RV-KIT-STYLES: v2 */
+/* RV-KIT-STYLES: v3 */
 
 /* ── 1. 侧栏扩展组件区：与 #sidebarTree / .sidebar-question-tabs 像素级对齐 ── */
 .sidebar-creative-section {
@@ -148,7 +149,31 @@
 .rv-lab-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  align-items: start;
   gap: var(--space-4);
+}
+/* 主从双栏布局：左窄控(260~310px) + 右宽舞台(1fr)，各自贴合内容高度零白洞 */
+.rv-lab-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+@media (max-width: 960px) {
+  .rv-lab-split { grid-template-columns: 1fr; }
+}
+/* 顶部紧凑控制条：把模式/样本/步骤集中成清爽一行，把主区留给可视化舞台 */
+.rv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--color-border-soft);
+  box-shadow: var(--elev-1);
 }
 .rv-lab-card {
   position: relative;
@@ -271,16 +296,16 @@
   white-space: nowrap;
 }
 
-/* ── 4. Soft UI 分段选项按钮组（对齐 .mastery-filters 视觉语言） ── */
+/* ── 4. 独立 Soft UI 选项药丸流（允许自然换行，无外层丑灰大盒） ── */
 .rv-chip-group {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px;
-  border-radius: var(--radius-md);
-  background: var(--bg-soft);
-  border: 1px solid var(--color-border-soft);
-  box-shadow: inset 0 1px 3px rgba(var(--header-rgb), 0.06);
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 .rv-chip-btn {
   display: inline-flex;
@@ -289,9 +314,9 @@
   gap: 5px;
   padding: 6px 13px;
   min-height: 32px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: transparent;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-soft);
+  background: var(--bg-soft);
   color: var(--text-light);
   font-size: .8rem;
   font-weight: 550;
@@ -304,15 +329,99 @@
 }
 .rv-chip-btn:hover {
   color: var(--text-main);
-  background: rgba(var(--header-rgb), 0.04);
+  background: var(--bg-card);
+  border-color: rgba(var(--header-rgb), 0.16);
+  box-shadow: var(--elev-1);
 }
 .rv-chip-btn.active {
   background: var(--bg-card);
-  border-color: rgba(var(--accent-rgb), 0.28);
+  border-color: rgba(var(--accent-rgb), 0.42);
   color: var(--color-accent);
   font-weight: 650;
+  box-shadow: var(--elev-1), 0 0 0 1px rgba(var(--accent-rgb), 0.12);
+}
+
+/* ── 4.5 通用步骤推进条、横向对比条与聚焦结论条 ── */
+.rv-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rv-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-soft);
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.rv-step-btn:hover { color: var(--text-main); background: var(--bg-card); }
+.rv-step-btn.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-header);
   box-shadow: var(--elev-1);
 }
+.rv-step-btn.done {
+  background: var(--bg-card);
+  border-color: rgba(var(--accent-rgb), 0.28);
+  color: var(--color-primary);
+}
+.rv-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.rv-bar-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 110px) 1fr minmax(48px, auto);
+  align-items: center;
+  gap: 10px;
+  font-size: .8rem;
+}
+.rv-bar-label {
+  color: var(--text-main);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rv-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+.rv-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  transition: width var(--transition-normal);
+}
+.rv-bar-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+.rv-insight {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  font-size: .84rem;
+  line-height: 1.65;
+  color: var(--text-main);
+}
+.rv-insight strong { color: var(--color-primary); }
 
 /* ── 5. KPI 数值卡片与 SVG 舞台 ── */
 .rv-kpi-row {
@@ -389,6 +498,10 @@
 .rv-table tr:last-child td { border-bottom: none; }
 .rv-table tbody tr:nth-child(even) td { background: var(--cmp-alt-bg, var(--bg-soft)); }
 .rv-table tbody tr:hover td { background: var(--cmp-hover-bg, var(--hover-bg)); }
+.rv-table tbody tr.is-active td,
+.rv-table tbody tr.active td { background: var(--active-bg); color: var(--text-main); }
+.rv-table tbody tr.is-active td:first-child,
+.rv-table tbody tr.active td:first-child { box-shadow: inset 3px 0 0 0 var(--color-accent); color: var(--color-accent); }
 .rv-table td:first-child {
   white-space: nowrap;
   font-weight: 600;
@@ -449,9 +562,8 @@
   margin-top: var(--space-3);
   padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: var(--bg-card);
+  background: var(--bg-soft);
   border: 1px solid var(--color-border-soft);
-  border-left: 3px solid var(--color-accent);
   box-shadow: var(--elev-1);
 }
 .rv-detail-widget-title {
