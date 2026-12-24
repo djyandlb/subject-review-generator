@@ -207,13 +207,16 @@ function parseContentEnhancements(content) {
      * 收紧字号与列宽。CSS 保留了 .cmp-wide 转列表规则作为可选开关，渲染端默认不输出。 */
     /* 结构分层：.cmp-wrap 只做卡片外观（overflow:hidden 裁圆角），表格进 .cmp-scroll 滚动。
      * 若把标题栏与表格放在同一滚动容器里，横滚时标题会被一并拖走、右侧露出卡片底板。 */
+    var cmpScrollTip = maxCols >= 4 ? '<span class="cmp-scroll-hint">↔ 可横向滑动</span>' : ''
     html += '<div class="cmp-wrap">' +
-      '<div class="cmp-head">⚖️ ' + escHtml(headName) + '</div>' +
+      '<div class="cmp-head"><span>⚖️ ' + escHtml(headName) + '</span>' + cmpScrollTip + '</div>' +
       '<div class="cmp-scroll">' +
       '<table class="cmp-table cmp-cols-' + maxCols + '"><thead><tr class="cmp-header">' + ths + '</tr></thead><tbody>' +
       rows.join('') + '</tbody></table></div></div>'
   }
-  /* 标准多列数据表 / 演进总表（支持同一概念卡多块）：第一行为表头，后续行为数据 */
+  /* 标准多列数据表 / 演进总表（支持同一概念卡多块）：第一行为表头，后续行为数据
+   * 窄详情栏防压扁智能转置：遇到「列数 ≥ 5 且数据行 ≤ 3」的扁宽表（如 8 列 × 2 行），
+   * 自动转置为「列 = 各场景/对象（2~4 列），行 = 各指标维度」，彻底消灭一字竖排古籍！ */
   var tblRe = /【表格\\s*[:：]\\s*([^】]+)】\\s*\\n?([\\s\\S]*?)(?=(?:【对比表|【表格|【树|【流程|【速记|【结构卡|【分期|\\n\\s*\\n|$))/g
   while ((m = tblRe.exec(text))) {
     var tblTitle = (m[1] || '').trim() || '数据表'
@@ -226,6 +229,17 @@ function parseContentEnhancements(content) {
       if (cols.length >= 2) { tblRows.push(cols); if (cols.length > tblMaxCols) tblMaxCols = cols.length }
     })
     if (tblRows.length < 2) continue
+    /* 扁宽表自动转置：≥5 列且总行数 2~4（含表头，即 1~3 行数据） */
+    if (tblMaxCols >= 5 && tblRows.length <= 4) {
+      var trans = []
+      for (var c = 0; c < tblMaxCols; c++) {
+        var nr = []
+        for (var rIdx = 0; rIdx < tblRows.length; rIdx++) nr.push(tblRows[rIdx][c] || '')
+        trans.push(nr)
+      }
+      tblRows = trans
+      tblMaxCols = tblRows[0].length
+    }
     var hdr = tblRows[0]
     var thHtml = ''
     for (var hi = 0; hi < tblMaxCols; hi++) {
@@ -238,8 +252,9 @@ function parseContentEnhancements(content) {
       }
       return '<tr>' + tds + '</tr>'
     }).join('')
+    var scrollTip = tblMaxCols >= 4 ? '<span class="cmp-scroll-hint">↔ 可横向滑动</span>' : ''
     html += '<div class="cmp-wrap">' +
-      '<div class="cmp-head">📊 ' + escHtml(tblTitle) + '</div>' +
+      '<div class="cmp-head"><span>📊 ' + escHtml(tblTitle) + '</span>' + scrollTip + '</div>' +
       '<div class="cmp-scroll">' +
       '<table class="cmp-table cmp-cols-' + tblMaxCols + '"><thead><tr class="cmp-header">' + thHtml + '</tr></thead><tbody>' +
       bodyHtml + '</tbody></table></div></div>'

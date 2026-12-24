@@ -137,6 +137,7 @@
   animation:switch-in var(--duration-fast) var(--ease) both;
 }
 .app-detail-content::before{display:none}
+.app-detail-content > div:first-child{margin-top:0 !important}
 .app-detail-content h4{
   margin:14px 0 6px;padding-left:8px;
   border-left:2.5px solid var(--color-accent);

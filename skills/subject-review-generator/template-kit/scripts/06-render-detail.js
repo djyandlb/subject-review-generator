@@ -5,6 +5,7 @@ function renderDetailPanel() {
   if (!state.selectedDetail) {
     dom.detailTitle.textContent = '详情';
     dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
+    if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
     if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
     if (window.innerWidth <= 1024) {
       dom.appDetail.classList.remove('show');
@@ -30,9 +31,13 @@ function renderDetailPanel() {
       dom.detailStar.setAttribute('aria-pressed', on ? 'true' : 'false');
       dom.detailStar.title = on ? '取消收藏' : '收藏';
     }
-    let html = '';
     const badgeClass = concept.mastery === '掌握' ? 'badge-master' : (concept.mastery === '熟悉' ? 'badge-familiar' : 'badge-understand');
-    html += '<span class="concept-card-badge ' + badgeClass + '" style="font-size:0.75rem;padding:4px 12px;">' + concept.mastery + '</span>';
+    if (dom.detailBadge) {
+      dom.detailBadge.className = 'concept-card-badge detail-header-badge ' + badgeClass;
+      dom.detailBadge.textContent = concept.mastery || '';
+      dom.detailBadge.style.display = concept.mastery ? 'inline-flex' : 'none';
+    }
+    let html = '';
     html += '<div style="margin-top:12px;">' + concept.content + '</div>';
     html += '<div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;">' + (concept.tags || []).map(t => '<span class="concept-card-tag">' + t + '</span>').join('') + '</div>';
     html += '<div style="margin-top:8px;font-size:0.8rem;color:var(--text-muted);">' + concept.chapterName + ' / ' + (concept.subcategoryName || concept.subcategory || '') + '</div>';
@@ -82,6 +87,7 @@ function renderDetailPanel() {
     const questions = bank[qtype] || [];
     const q = questions.find(q => q.id === id);
     if (!q) { closeDetail(); return; }
+    if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
     if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
     dom.detailTitle.textContent = q.stem || q.term || '题目详情';
     const hasHistory = state.detailHistory.length > 0;
@@ -144,6 +150,7 @@ function closeDetail() {
   state.detailHistory = [];
   dom.detailTitle.textContent = '详情';
   dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
+  if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
   if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
   if (window.innerWidth <= 1024) {
     dom.appDetail.classList.remove('show');

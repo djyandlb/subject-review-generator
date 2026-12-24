@@ -23,6 +23,7 @@ function initDom() {
   dom.appDetail = $('#appDetail');
   dom.detailBody = $('#detailBody');
   dom.detailTitle = $('#detailTitle');
+  dom.detailBadge = $('#detailBadge');
   dom.detailStar = $('#detailStar');
   dom.detailClose = $('#detailClose');
   dom.detailBack = $('#detailBack');

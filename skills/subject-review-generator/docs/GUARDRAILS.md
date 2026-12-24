@@ -157,6 +157,8 @@
 
 - **`#68`** **取消顶栏「🎯速览」独立入口 + 增强块正文原位穿插渲染 + 「需要就加、不强凑」恰当性原则**——真实痛点：① 正文微结构化后，顶栏「🎯速览」入口多余；② 旧版 `patch-enhance.js` 用 `stripEnhanceMarkers()` 将全部增强块扒离并硬堆到卡片最底部，破坏知识点自然阅读顺序；③ 为满足旧覆盖率指标强凑空壳速记卡（如只列「限制 / 修饰 / 应用」三词）反成视觉噪音。规则：① `patch-enhance.js` 默认不再注入顶栏「🎯速览」按钮与 `renderMainEnhance`（仅 `--with-overview` 显式开启）；② 新增 `renderContentWithEnhancements()` 实现**原位穿插渲染**——增强块写在正文哪一节，就在该精确位置渲染为对应 Soft UI 组件；③ 增强块回归「**需要就加，不需要不加（0 块正常）**」的顺序性与恰当性原则，`check-enhance-coverage.js` 默认不再强卡 `isKey` 或覆盖率下限。
 
+- **`#69`** **彻底根治详情栏宽表「一字竖排」惨案：废除 `table-layout:fixed` + `overflow-wrap:anywhere`，扁宽表自动转置 + 真宽表首列冻结横滚**——真实事故：8 列 × 2 行的「阈值调整对各量的影响」表硬塞进 ~360px 详情栏，旧 CSS `table-layout:fixed` 锁死 100% 宽度并叠 `overflow-wrap:anywhere`，把 `TP` 劈成 `T/P`、`TPR（召回率）` 劈成 8 行单字竖排。规则：① `05-enhancements-formulas.css` 中 `.cmp-table` 改用 `table-layout:auto; min-width:100%`，表头 `white-space:nowrap`，单元格 `word-break:normal; overflow-wrap:break-word; min-width:72px~86px`，首列 `position:sticky; left:0` 冻结，宽表由外层 `.cmp-scroll` 顺滑横向滚动（≥4 列标题栏附带轻量 `↔ 可横向滑动` 提示）；② `patch-enhance.js` 渲染 `【表格】` 时对「列数 ≥5 且数据行 ≤3」的扁宽表自动转置为 2～4 列纵向对照表；③ `rv-content-refiner` 明确窄详情栏表格「列少行多（理想 2～4 列）」原则。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）
