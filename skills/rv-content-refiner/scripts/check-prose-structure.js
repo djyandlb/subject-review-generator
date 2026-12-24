@@ -64,6 +64,11 @@ let longBlockCards = 0
     fails.push(label + ' 包含无意义的 <p>（空行）</p> 字面占位，请删除')
   }
 
+  /* 1.5 块级图示占位符 [[chem:id]] / [[circuit:id]] 不得插在句子中间导致图下孤立逗号 */
+  if (/\[\[(?:chem|circuit):[^\]]+\]\]\s*(?:<\/(?:p|span|strong|b)>\s*)*[，,、；;。]/i.test(body)) {
+    fails.push(label + ' 将块级图示占位符 [[chem/circuit:...]] 插在句中逗号/句号前，渲染后会把句子劈断、图下出现孤立标点——请把完整句子写完再另起一行放占位符')
+  }
+
   /* 2. 抽取各 <p> 与末级 <li> 段落检查文字墙 */
   const bodyNoTable = body.replace(/<table\b[\s\S]*?<\/table>/gi, '')
   const blockTexts = []
@@ -89,7 +94,10 @@ let longBlockCards = 0
   }
 
   const hasLeadOverview = blockTexts.length > 0 && /^\s*(?:概述|核心界定)\s*[：:]/.test(blockTexts[0].text)
-  if (!hasLeadOverview) {
+  const overviewAtSecond = !hasLeadOverview && blockTexts.length > 1 && /^\s*(?:概述|核心界定)\s*[：:]/.test(blockTexts[1].text)
+  if (overviewAtSecond) {
+    fails.push(label + ' 在「概述：」上方单独成排保留了标题行（「' + blockTexts[0].text.slice(0, 32) + '」）——应去掉单独标题行，并将其中的别名/英文名/缩写融合重构进首段「概述：」')
+  } else if (!hasLeadOverview) {
     warns.push(label + ' 缺少首段「概述：」——每张卡应以 1～2 句精炼准确的「概述：」作为便捷记忆点')
   }
   let cardHasLong = false

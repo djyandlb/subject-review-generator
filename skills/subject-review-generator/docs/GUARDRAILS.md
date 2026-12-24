@@ -165,6 +165,8 @@
 
 - **`#72`** **顶栏右上角固定仅保留「收藏」与「刷题」两个按钮，严禁向顶栏注入实验室等额外入口**——真实痛点：部分 Agent 会在右上角 `.header-actions` 塞入实验室快捷按钮或其他功能按钮，破坏顶栏胶囊对称与克制感。规则：① 顶栏右上角 `.header-actions` 永远只保留 `#btnFavorites`（收藏）与 `#btnQuiz`（刷题）两个按钮；② 所有互动实验室、模拟台、工具页一律通过 `RV_KIT.registerTab(...)` 挂入左侧栏 `#sidebarCreativeTabs` 进入；③ `09-creative-kit.js` 已禁用 `registerHeaderAction` 注入，`check-quiz-logic.js` 强制校验 `.header-actions` 按钮集合与禁止调用 `registerHeaderAction`。
 
+- **`#73`** **正文结构化严禁删丢别名 / 英文名 / 缩写 / 括注，须自然融合进首段「概述」（不单独成排），且块级图示不得插在句中劈裂句子**——真实事故：① 药理学「对乙酰氨基酚」首行 `对乙酰氨基酚（扑热息痛，Paracetamol）：` 与「盐酸可乐定」首行 `盐酸可乐定（Clonidine Hydrochloride）：` 在执行「去重复大标题」时整行被删，导致别名「扑热息痛」与英文名「Paracetamol」「Clonidine Hydrochloride」彻底消失；② `[[chem:id]]` 塞在逗号前，导致结构式图下悬着孤立的「，又名氯压定…」。规则：① **禁止**在「概述：」上方单独成排挂标题行，**更严禁**一刀切删掉首行括号内的别名/俗名/商品名/化学名/英文名/缩写/年代人物——必须**相对性地融合重构进首段 `<p class="detail-lead"><strong>概述：</strong>...</p>`**（如 `<strong>对乙酰氨基酚</strong>（又名<strong>扑热息痛</strong>，Paracetamol）属苯胺类药物…`；`rv-data-builder` 亦建议顺手写入 `tags[]` 便于搜别名直达）；② 结构化旨在提升可读性与准确度，**严禁删细节/括注/数值/解救药/禁忌证**；③ 块级 `[[chem:id]]`/`[[circuit:id]]` 必须置于完整句子之后，严禁插在逗号前劈断句子；④ `export-content.js --import` 内置三项无损硬拦截（首行括号别名/长英文名防丢且不以 `chem.nameEn` 豁免、专有英文术语 ≥4 字母防丢、有效正文缩水破 72% 拦截），`check-prose-structure.js` 硬拦截「概述上方单独成排标题行」与「句中插图劈裂」。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）
