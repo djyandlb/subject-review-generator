@@ -29,7 +29,7 @@ description: 质检验收工位（主编排第 7 步与第 10 步）。阶段①
 2. **概念质量与三档分级**：`id` 全局唯一；`title` / `summary` / `content` 非空；`subcategory` 引用存在且 `name` 为人类可读名称；`mastery ∈ {掌握, 熟悉, 了解}` 且非全标同一档 → 跑 `<同级skill:rv-data-builder>/scripts/check-categories.js <data.json>`（退出码 0）。
 3. **题库、选项均衡与清晰解析**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`；`options` 纯文本无 `A.` 前缀且 `answer` 合法；单选题答案在 A/B/C/D 间均衡分布（无扎堆 A）；六类题型 `explanation` 清晰有实质依据与排错/错因定位 → 跑 `<同级skill:rv-quiz-designer>/scripts/balance-options.js <data.json> --check` 与 `<同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>`（均退出码 0）。
 4. **必背考点全覆盖**：每个 `isKey: true` 概念至少关联 1 道题。
-5. **增强标记格式与覆盖率校验**：跑 `<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 与 `<同级skill:rv-content-refiner>/scripts/check-enhance-coverage.js <data.json>`（均退出码 0，保证 `isKey: true` 核心卡 100% ≥1 块且按需克制不盲目堆砌）。
+5. **正文微结构化与增强标记校验**：跑 `<同级skill:rv-content-refiner>/scripts/check-prose-structure.js <data.json>`、`<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 与 `<同级skill:rv-content-refiner>/scripts/check-enhance-coverage.js <data.json>`（均退出码 0，确保正文无大段实心文字墙、无空行占位，且 `isKey: true` 核心卡 100% ≥1 块、按需克制不盲目堆砌）。
 6. **公式与化学结构式闭环（若含 `formulas`）**：跑 `<同级skill:rv-data-builder>/scripts/check-formulas.js` + `<同级skill:rv-content-refiner>/scripts/check-formula-coverage.js`（均退出码 0）。
 
 ---

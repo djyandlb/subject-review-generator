@@ -153,6 +153,8 @@
 
 - **`#66`** **根治单选题答案扎堆 A + 六类题型「表述严谨准确、格式整体连贯」的解析规范与前端统一排版**——真实痛点：① LLM 顺序生成选项时极易把正确答案全塞进 A（索引 0），刷题失去测验意义；② 解析要么敷衍写「B/C/D 不符合」，要么格式死板地机械逐项拆解 A/B/C/D、硬套多段固定方括号标签导致阅读疲劳；填空/简答在主列表里曾漏渲染 `explanation`。规则：① `rv-quiz-designer` 要求六类题型均使用**准确规范的专业书面语**（严禁口语化/大白话），以**整体连贯的 1～3 句**直陈核心依据与关键辨析，用 `**专业术语/关键限定词**` 适度加粗，**禁止格式死板的逐项拆分或强制硬套多段【标签】**，按选项实质内容说理减少裸字母依赖；② 新增 `rv-quiz-designer/scripts/balance-options.js` 自动均衡单选 A/B/C/D 分布（跳过位置锁定项、安全重映射字母、保护专业术语）；③ `check-explanation.js` 与 `check-quiz-logic.js` 双关硬拦单选占比 >40%/45%、连续 ≥4/5 同字母、敷衍排错与过短解析，并对大面积机械逐项拆分给出可读性提醒；④ `template-kit` 的 `formatExplanation()` 负责整洁呈现连贯段落与 `**加粗**` 重点（温和兼容可选分段），且在主列表与刷题弹窗全量展示全部六类题型解析。
 
+- **`#67`** **跨学科正文微结构化铁律（消灭实心文字墙，不靠硬贴树/表掩盖大段文本）**——真实痛点：旧版 `rv-content-refiner` 要求「重复概念名大标题 + `<p>（空行）</p>` + 概述 + 整节塞入单 `<p>`」，导致数理/生医/人文各科详情页都出现 5～8 行实心大段文字墙、6 行长概述墙、定义/算例/易错点混杂与裸下划线变量（`a_j`/`v_j`）。规则：① 废除正文重复大标题与 `<p>（空行）</p>`，开篇用 `<p class="detail-lead"><strong>核心界定：</strong>...</p>` 严控 1～2 句（≤80 字）；② 全学科按逻辑功能拆为 2～4 个 `<h4>` 小节，小节下用「**领起词**：1～2 行严谨书面短句」列表（复杂项用二级嵌套 `<ul>`），易错警示用 `.detail-warn` 视觉区分，100% 保真全部考点且严禁口语化；③ `04-quiz-modal-responsive.css` 与 `06-render-detail.js` 升级详情页 `<h4>` / `.detail-lead` / `.detail-warn` / 二级 `ul ul` 排版样式；④ 新增 `rv-content-refiner/scripts/check-prose-structure.js` 机器拦截巨型实心段（>240 字或 >160 字占比 >25%）、无分层长正文、`<p>（空行）</p>` 与裸下标变量。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）
@@ -174,7 +176,7 @@
 | 文档提取完整性 | `rv-doc-extractor/scripts/check-extraction.js` | **必跑** |
 | 章节拉通编号 / 习题去重 | `rv-data-builder/scripts/renumber-chapters.js` / `dedup-questions.js` | **必跑** |
 | 分类、选项均衡与解析质量校验 | `rv-data-builder/scripts/check-categories.js` + `rv-quiz-designer/scripts/balance-options.js` + `rv-data-builder/scripts/check-explanation.js` | **必跑** |
-| 增强标记格式与覆盖率 | `rv-data-builder/scripts/check-enhance.js` + `rv-content-refiner/scripts/check-enhance-coverage.js` | **必跑** |
+| 正文微结构与增强标记覆盖 | `rv-content-refiner/scripts/check-prose-structure.js` + `rv-data-builder/scripts/check-enhance.js` + `rv-content-refiner/scripts/check-enhance-coverage.js` | **必跑** |
 | 公式与化学结构式校验出图 | `rv-data-builder/scripts/check-formulas.js` + `rv-content-refiner/scripts/build-formulas.py` + `check-formula-coverage.js` | **必跑**（含公式/化学式时） |
 | 副本启动与扩展 Tab 冒烟 | `rv-verifier/scripts/test-boot.js <index.html>` | **必跑** |
 | 题型判分 + 扩展组件 CSS 挂载与统一校验 | `rv-verifier/scripts/check-quiz-logic.js <index.html>` | **必跑** |

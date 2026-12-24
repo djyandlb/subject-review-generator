@@ -55,8 +55,12 @@ function renderDetailPanel() {
       html += '</div>';
     }
     dom.detailBody.innerHTML = html;
-    /* 自动美化正文原生 <table>：统一套用模板 .cmp-wrap > .cmp-scroll > .cmp-table 卡片样式，防裸表无样式与首列压扁 */
+    /* 自动美化正文原生 <table> 与首段核心界定：套用 Soft UI 样式 */
     if (typeof dom.detailBody.querySelectorAll === 'function') {
+      var _firstP = dom.detailBody.querySelector('p');
+      if (_firstP && /^\s*(?:概述|核心界定)\s*[：:]/.test(_firstP.textContent || '')) {
+        _firstP.classList.add('detail-lead');
+      }
       dom.detailBody.querySelectorAll('table').forEach(function (tbl) {
         if (tbl.classList && (tbl.classList.contains('cmp-table') || tbl.classList.contains('enh-cmp-table') || tbl.classList.contains('rv-table'))) return;
         if (tbl.closest && tbl.closest('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap, .detail-table-wrap')) return;
@@ -89,11 +93,11 @@ function renderDetailPanel() {
         const correct = j === q.answer;
         html += '<div class="quiz-opt-review' + (correct ? ' is-correct' : '') + '">' + labels[j] + '. ' + q.options[j] + (correct ? ' ✓' : '') + '</div>';
       }
-      html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div><p style="font-size:0.88rem;line-height:1.7;">' + (q.explanation || '暂无解析') + '</p></div>';
+      html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div>' + (q.explanation ? formatExplanation(q.explanation) : '<p style="font-size:0.86rem;color:var(--text-muted);">暂无解析</p>') + '</div>';
     } else if (qtype === 'truefalse') {
       html += '<p style="font-weight:600;margin-bottom:10px;">' + q.stem + '</p>';
       html += '<p style="color:' + (tfAnswerIsTrue(q.answer) ? 'var(--color-correct)' : 'var(--color-wrong)') + ';font-weight:700;font-size:1.1rem;">答案：' + tfAnswerLabel(q.answer) + '</p>';
-      html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div><p style="font-size:0.88rem;line-height:1.7;">' + (q.explanation || '暂无解析') + '</p></div>';
+      html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div>' + (q.explanation ? formatExplanation(q.explanation) : '<p style="font-size:0.86rem;color:var(--text-muted);">暂无解析</p>') + '</div>';
     } else if (qtype === 'multi') {
       const labels = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       const ansArr = Array.isArray(q.answer) ? q.answer : [];
@@ -102,25 +106,25 @@ function renderDetailPanel() {
         const correct = ansArr.indexOf(j) >= 0;
         html += '<div class="quiz-opt-review' + (correct ? ' is-correct' : '') + '">' + labels[j] + '. ' + q.options[j] + (correct ? ' ✓' : '') + '</div>';
       }
-      html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div><p style="font-size:0.88rem;line-height:1.7;">' + (q.explanation || '暂无解析') + '</p></div>';
+      html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div>' + (q.explanation ? formatExplanation(q.explanation) : '<p style="font-size:0.86rem;color:var(--text-muted);">暂无解析</p>') + '</div>';
     } else if (qtype === 'fill') {
       html += '<p style="font-weight:600;margin-bottom:10px;">' + q.stem + '</p>';
-      html += '<div class="app-detail-section"><div class="app-detail-section-title">✍️ 参考答案</div><p style="font-weight:600;color:var(--color-primary);">' + (q.answer || '') + '</p></div>';
+      html += '<div class="app-detail-section"><div class="app-detail-section-title">✍️ 参考答案</div><p style="font-weight:600;color:var(--color-primary);">' + formatMultilineAnswer(q.answer || '') + '</p></div>';
       if (q.explanation) {
-        html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div><p style="font-size:0.88rem;line-height:1.7;">' + q.explanation + '</p></div>';
+        html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div>' + formatExplanation(q.explanation) + '</div>';
       }
     } else if (qtype === 'essay') {
       html += '<p style="font-weight:600;margin-bottom:10px;">' + q.stem + '</p>';
       html += '<div class="app-detail-section"><div class="app-detail-section-title">📝 参考要点</div><p style="font-size:0.88rem;line-height:1.75;white-space:pre-line;">' + (q.answer || '') + '</p></div>';
       if (q.explanation) {
-        html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div><p style="font-size:0.88rem;line-height:1.7;">' + q.explanation + '</p></div>';
+        html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 解析</div>' + formatExplanation(q.explanation) + '</div>';
       }
     } else if (qtype === 'terminology') {
       html += '<h3 style="color:var(--color-primary);margin-bottom:10px;">' + (q.term || '术语') + '</h3>';
       html += '<div class="app-detail-section">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
-      /* 精炼记忆点：与全文不同才显示，避免重复 */
+      /* 精炼解析：与全文不同才显示，避免重复 */
       if (q.explanation && q.explanation !== q.fullAnswer && q.explanation !== q.answer) {
-        html += '<div class="app-detail-section"><div class="app-detail-section-title">💡 记忆要点</div><p style="font-size:0.86rem;line-height:1.75;color:var(--text-light);">' + q.explanation + '</p></div>';
+        html += '<div class="app-detail-section"><div class="app-detail-section-title">📖 理解与辨析</div>' + formatExplanation(q.explanation) + '</div>';
       }
     }
     // Back button at bottom if navigated from a concept
