@@ -178,6 +178,25 @@ if (modeImport >= 0) {
       warns.push(label + ' 重构后字数偏少（原 ' + oldLen + ' 字 → 新 ' + newLen + ' 字），请确认未遗漏数值/例证/不良反应等细节')
     }
 
+    /* 4. 首段概述机械硬拼与中文语病拦截（护栏 #74） */
+    const firstNewP = (stripEnhance(newHtml).trim().match(/^<(?:p|div)\b[^>]*>([\s\S]*?)<\/(?:p|div)>/i) || [null, ''])[1]
+    const firstNewText = toPlain(firstNewP)
+    if (/^\s*(?:概述|核心界定)\s*[：:]/.test(firstNewText)) {
+      const leadRest = firstNewText.replace(/^\s*(?:概述|核心界定)\s*[：:]\s*/, '')
+      const leadHead = leadRest.slice(0, 64)
+      if (/^[^。！？；\n]{2,50}[）)]\s*[：:]/.test(leadHead) || /^[^。！？；\n（(]{2,24}[：:]\s*[^0-9]/.test(leadHead)) {
+        fails.push(label + ' 首段概述存在机械拼接的双重冒号结构（「概述：' + leadHead.slice(0, 34) + '…」），禁止用脚本拼接，请按语义自然重写')
+      }
+      if (/[（(]\s*(?:又称|又名|亦称|别名|俗称|俗名)\s*[：:]?\s*[A-Za-z][A-Za-z0-9\s\-.,]{2,}\s*[）)]/.test(leadRest)) {
+        fails.push(label + ' 首段概述将纯英文名写成「又称 + 英文」，请直接写为「中文名（EnglishName）」')
+      }
+      const dupZh = leadHead.match(/^([\u4e00-\u9fa5]{2,8})[（(][^）)]{1,40}[）)]\s*[：:]?\s*\1/)
+      const dupEn = leadHead.match(/\b([A-Za-z]{4,})\b[\s\S]{0,24}\b\1\b/i)
+      if (dupZh || dupEn) {
+        fails.push(label + ' 首段概述开头重复复读「' + (dupZh ? dupZh[1] : dupEn[1]) + '」，请辨清语义归属后写通顺句子')
+      }
+    }
+
     count++
   }))
 

@@ -96,9 +96,28 @@ let longBlockCards = 0
   const hasLeadOverview = blockTexts.length > 0 && /^\s*(?:概述|核心界定)\s*[：:]/.test(blockTexts[0].text)
   const overviewAtSecond = !hasLeadOverview && blockTexts.length > 1 && /^\s*(?:概述|核心界定)\s*[：:]/.test(blockTexts[1].text)
   if (overviewAtSecond) {
-    fails.push(label + ' 在「概述：」上方单独成排保留了标题行（「' + blockTexts[0].text.slice(0, 32) + '」）——应去掉单独标题行，并将其中的别名/英文名/缩写融合重构进首段「概述：」')
+    fails.push(label + ' 在「概述：」上方单独成排保留了标题行（「' + blockTexts[0].text.slice(0, 32) + '」）——应去掉单独标题行，并将其中的别名/英文名/缩写辨清归属后融合重构进首段「概述：」')
   } else if (!hasLeadOverview) {
     warns.push(label + ' 缺少首段「概述：」——每张卡应以 1～2 句精炼准确的「概述：」作为便捷记忆点')
+  }
+  /* 2.5 首段概述机械硬拼与中文语病拦截（护栏 #74） */
+  if (hasLeadOverview) {
+    const leadRest = blockTexts[0].text.replace(/^\s*(?:概述|核心界定)\s*[：:]\s*/, '')
+    /* (a) 双重冒号套娃：如「概述：组胺（又称Histamine）：组胺…」或「概述：渗透性利尿药——甘露醇（…）：甘露醇…」 */
+    const leadHead = leadRest.slice(0, 64)
+    if (/^[^。！？；\n]{2,50}[）)]\s*[：:]/.test(leadHead) || /^[^。！？；\n（(]{2,24}[：:]\s*[^0-9]/.test(leadHead)) {
+      fails.push(label + ' 首段概述存在机械拼接的双重冒号结构（「概述：' + leadHead.slice(0, 34) + '…」）——须用自然通顺的中文陈述句重写，严禁字符串硬拼')
+    }
+    /* (b) 中文别名引导词后直接跟纯英文名：如「（又称Histamine）」 */
+    if (/[（(]\s*(?:又称|又名|亦称|别名|俗称|俗名)\s*[：:]?\s*[A-Za-z][A-Za-z0-9\s\-.,]{2,}\s*[）)]/.test(leadRest)) {
+      fails.push(label + ' 首段概述将纯英文名写成了「又称 + 英文」（如「又称Histamine」）——英文名直接置括号内如「组胺（Histamine）」，仅中文别称使用「又称/又名」')
+    }
+    /* (c) 开头主语或英文名连续复读两遍：如「组胺（…）：组胺（…）」 */
+    const dupZh = leadHead.match(/^([\u4e00-\u9fa5]{2,8})[（(][^）)]{1,40}[）)]\s*[：:]?\s*\1/)
+    const dupEn = leadHead.match(/\b([A-Za-z]{4,})\b[\s\S]{0,24}\b\1\b/i)
+    if (dupZh || dupEn) {
+      fails.push(label + ' 首段概述开头重复复读同一主语/英文名（「' + (dupZh ? dupZh[1] : dupEn[1]) + '」）——请语义重组为简洁通顺的中文句子')
+    }
   }
   let cardHasLong = false
   for (const b of blockTexts) {
