@@ -1,16 +1,16 @@
 // ============================================================
-// CREATIVE KIT API (window.RV_KIT) — 路线 B 原模板创意扩展插槽
-// 允许学科创意脚本在不破坏原模板 CSS/知识卡/掌握度/题库体系的前提下：
+// CREATIVE KIT API (window.RV_KIT) — 原模板统一扩展插槽
+// 允许学科扩展脚本在不破坏原模板 CSS/知识卡/掌握度/题库体系的前提下：
 //   1) RV_KIT.registerTab({ id, icon, label, badge?, title, subtitle?, render(container, kit), onMount?(container, kit) })
+//      —— 统一从左侧栏「互动实验室」(#sidebarCreativeTabs) 进入
 //   2) RV_KIT.registerDetailWidget({ id, match(concept), render(concept, kit), onMount?(el, concept, kit) })
-//   3) RV_KIT.registerHeaderAction({ id, icon, label, title?, onClick(kit) })
+//      —— 挂载在右侧知识卡详情底部
+// 顶栏右上角 (.header-actions) 固定仅保留「收藏」与「刷题」两个按钮，禁止扩展组件向顶栏注入按钮。
 // ============================================================
 (function () {
   'use strict';
   const creativeTabs = [];
   const detailWidgets = [];
-  const headerActions = [];
-  let headerMounted = false;
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -77,13 +77,8 @@
       if (idx >= 0) detailWidgets[idx] = spec;
       else detailWidgets.push(spec);
     },
-    registerHeaderAction(spec) {
-      if (!spec || !spec.id || typeof spec.onClick !== 'function') return;
-      const idx = headerActions.findIndex(a => a.id === spec.id);
-      if (idx >= 0) headerActions[idx] = spec;
-      else headerActions.push(spec);
-      if (headerMounted) kitApi._mountHeaderActions(true);
-    },
+    /* 顶栏右上角固定仅保留「收藏」「刷题」，保留空桩兼容旧脚本但不向顶栏注入任何按钮 */
+    registerHeaderAction() {},
     switchTab(tabId) {
       getKitContext().switchTab(tabId);
     },
@@ -155,22 +150,7 @@
       }
       if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
     },
-    _mountHeaderActions(force) {
-      if (!dom.headerActions || (!force && headerMounted) || !headerActions.length) return;
-      headerMounted = true;
-      dom.headerActions.querySelectorAll('[data-creative-action]').forEach(el => el.remove());
-      const ctx = getKitContext();
-      for (const a of headerActions) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn-icon';
-        btn.dataset.creativeAction = a.id;
-        btn.title = a.title || a.label || a.id;
-        btn.innerHTML = (a.icon ? a.icon + ' ' : '') + '<span>' + escHtml(a.label || a.id) + '</span>';
-        btn.addEventListener('click', () => a.onClick(ctx));
-        dom.headerActions.insertBefore(btn, dom.headerActions.firstChild);
-      }
-    }
+    _mountHeaderActions() {}
   };
 
   window.RV_KIT = kitApi;

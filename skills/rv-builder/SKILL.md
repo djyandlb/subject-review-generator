@@ -52,8 +52,9 @@ node <同级skill:rv-builder>/scripts/patch-enhance.js \
 
 1. **先读组件样式手册**：读取 `<同级skill:subject-review-generator>/template-kit/KIT-README.md` 与 `styles/06-creative-slots.css`（`RV-KIT-STYLES: v3`）。
 2. **在 `xxx/data/temporary/creative/` 下编写插件文件**（按序命名如 `01-xxx.js`）：
-   - 新增互动 Tab：调用 `window.RV_KIT.registerTab({ id, icon, label, badge?, title, subtitle?, render(container, kit), onMount?(container, kit) })`；
-   - 在知识卡详情下挂载联动微交互：调用 `window.RV_KIT.registerDetailWidget({ id, match(concept), render(concept, kit), onMount?(el, concept, kit) })`。
+   - 新增互动 Tab（唯一页面入口）：调用 `window.RV_KIT.registerTab({ id, icon, label, badge?, title, subtitle?, render(container, kit), onMount?(container, kit) })`，**所有实验室/互动台统一从左侧栏进入**；
+   - 在知识卡详情下挂载联动微交互：调用 `window.RV_KIT.registerDetailWidget({ id, match(concept), render(concept, kit), onMount?(el, concept, kit) })`；
+   - **顶栏禁令**：右上角 `.header-actions` 固定只保留「收藏」与「刷题」两个按钮，**严禁向顶栏新增任何按钮或调用 `registerHeaderAction`**。
 3. **学科原生创意与反拉胯硬红线（违反 = 验收 FAIL）**：
    - **形态完全按学科自主设计，拒绝套固定模板**：根据本学科核心机理设计真正能帮助理解或自测的原生交互，严禁敷衍做成「点按钮切几行静态文字或高亮静态数字表」的伪互动；
    - **视觉化优先，告别纯文本算式墙**：涉及结构、拓扑、树分裂、网络传递、波形曲线或数值比例对比的实验室，**必须配备对应的动态 SVG 图形或直观横向对比条（`.rv-bar-list`）**，严禁把密密麻麻的纯文本算式（如 `α1=0.2×1+...; α2=...`）整段塞进表格单元格；

@@ -163,6 +163,8 @@
 
 - **`#71`** **宽表滚动条防原生箭头丑条 + 桌面滚轮优先横滑（到边界自然放行）+ 手机触屏适配**——真实事故：Chrome/Edge 121+ 中只要元素设置了标准 `scrollbar-width: thin`，浏览器会彻底忽略 `::-webkit-scrollbar` 伪元素并退回 Windows 原生带左右小三角箭头的粗灰滚动条；且光标悬停在宽表上滚鼠标滚轮时页面上下跑、无法直接横滑表格。规则：① `01-tokens.css` 与 `02-layout-shell.css` 禁止裸写 `scrollbar-width: thin`，仅在 `@supports (-moz-appearance:none)` 中为 Firefox 声明，Chromium/Safari 统一走无箭头细胶囊 `::-webkit-scrollbar`（含 `::-webkit-scrollbar-button{display:none}`）；② `08-events-boot.js` 统一通过 `initTableHorizontalScroll()` 代理 `.cmp-scroll`/`.enh-cmp-scroll`/`.rv-table-wrap` 的 `wheel` 事件——表格存在横向溢出且触控板非原生横向滑时，将垂直滚轮转为横向滚动，滚到左右边界自动放行外层正文竖滚；同时同步 `.has-scroll-right`（右边缘柔和渐隐提示）与 `.is-scrolled-left`（首列投影加强）；③ 手机/触屏（`@media(pointer:coarse),(max-width:767px)`）设 `overscroll-behavior-x:contain; touch-action:pan-x pan-y`（防左滑误触发返回）、隐藏底部滚动条占位、限制首列 `max-width:104px` 留出可读数据列。
 
+- **`#72`** **顶栏右上角固定仅保留「收藏」与「刷题」两个按钮，严禁向顶栏注入实验室等额外入口**——真实痛点：部分 Agent 会在右上角 `.header-actions` 塞入实验室快捷按钮或其他功能按钮，破坏顶栏胶囊对称与克制感。规则：① 顶栏右上角 `.header-actions` 永远只保留 `#btnFavorites`（收藏）与 `#btnQuiz`（刷题）两个按钮；② 所有互动实验室、模拟台、工具页一律通过 `RV_KIT.registerTab(...)` 挂入左侧栏 `#sidebarCreativeTabs` 进入；③ `09-creative-kit.js` 已禁用 `registerHeaderAction` 注入，`check-quiz-logic.js` 强制校验 `.header-actions` 按钮集合与禁止调用 `registerHeaderAction`。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）

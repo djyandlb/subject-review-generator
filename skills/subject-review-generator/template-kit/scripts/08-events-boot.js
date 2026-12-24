@@ -351,7 +351,6 @@ function init() {
   if (dom.sidebarTree) dom.sidebarTree.addEventListener('click', handleSidebarClick);
   if (dom.sidebarQuestionTabs) dom.sidebarQuestionTabs.addEventListener('click', handleSidebarClick);
   if (dom.sidebarCreativeTabs) dom.sidebarCreativeTabs.addEventListener('click', function(e) { const btn = e.target.closest('[data-creative-tab]'); if (btn && window.RV_KIT) window.RV_KIT.switchTab(btn.dataset.creativeTab); });
-  if (window.RV_KIT && typeof window.RV_KIT._mountHeaderActions === 'function') window.RV_KIT._mountHeaderActions();
   if (dom.mainContent) dom.mainContent.addEventListener('click', handleMainClick);
   if (dom.detailBody) dom.detailBody.addEventListener('click', handleMainClick);
   // Search events

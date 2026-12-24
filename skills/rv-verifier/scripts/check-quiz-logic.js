@@ -215,7 +215,7 @@ if (rootMatch) {
   }
 }
 
-const usesCreativeKit = /RV_KIT\.register(?:Tab|DetailWidget|HeaderAction)\s*\(/.test(src);
+const usesCreativeKit = /RV_KIT\.register(?:Tab|DetailWidget)\s*\(/.test(src);
 if (usesCreativeKit || allCss.includes('RV-KIT-STYLES')) {
   check('扩展组件统一样式块 RV-KIT-STYLES 已挂载', allCss.includes('RV-KIT-STYLES'),
     '缺少 06-creative-slots.css 挂载标记，扩展组件 CSS 可能未挂载');
@@ -225,6 +225,20 @@ if (usesCreativeKit || allCss.includes('RV-KIT-STYLES')) {
     '缺少自定义滑块轨道/拇指样式，浏览器会渲染丑陋的原生粗黑条');
   check('扩展组件统一表格 .rv-table 与首列防折行已挂载', /\.rv-table\s+td:first-child\s*\{[^}]*white-space\s*:\s*nowrap/.test(allCss),
     '缺少 .rv-table 首列 nowrap 样式，表格首列按钮会被压成多行竖条');
+}
+/* ── 顶栏右上角仅保留「收藏」「刷题」两个按钮，禁止扩展组件向顶栏塞入口（护栏 #72） ── */
+if (isV3Template) {
+  const headerActionsM = src.match(/<div\s+class="header-actions"[^>]*>([\s\S]*?)<\/div>/i);
+  if (headerActionsM) {
+    const btnIds = [...headerActionsM[1].matchAll(/<button\b[^>]*\bid="([^"]+)"/gi)].map(m => m[1]);
+    const totalBtns = (headerActionsM[1].match(/<button\b/gi) || []).length;
+    const okHeaderBtns = totalBtns === 2 && btnIds.length === 2 && btnIds.includes('btnFavorites') && btnIds.includes('btnQuiz');
+    check('顶栏右上角仅保留「收藏」与「刷题」两个按钮', okHeaderBtns,
+      okHeaderBtns ? '' : '检测到右上角 .header-actions 含 ' + totalBtns + ' 个按钮（ids=' + btnIds.join(',') + '），实验室等入口一律放左侧栏');
+  }
+  const hasHeaderActionCall = /RV_KIT\.registerHeaderAction\s*\(/.test(src);
+  check('扩展组件未调用 registerHeaderAction 污染右上角顶栏', !hasHeaderActionCall,
+    hasHeaderActionCall ? '禁止调用 RV_KIT.registerHeaderAction，实验室/互动台入口必须统一使用 RV_KIT.registerTab 从左侧栏进入' : '');
 }
 const creativeCssBlock = allCss.match(/\/\*\s*── Creative Styles ──\s*\*\/([\s\S]*)$/);
 if (creativeCssBlock) {

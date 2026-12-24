@@ -180,7 +180,7 @@ node ./scripts/fill-template.js \
 
 - **核心字段**：`{ subject, categories: [{ id, name, icon, subcategories: [{ id, name }], concepts: [{ id, title, subcategory, mastery("掌握"|"熟悉"|"了解"), summary, content, tags, isKey, formulas? }] }], questions: [{ id, chapter, type("single"|"multi"|"tf"|"fill"|"terminology"|"essay"), stem, options, answer, explanation }], config: { modules, creativeComponents, theme } }`
 - **公式与图示占位符**：`[[math:id]]`（KaTeX MathML）、`[[chem:id]]`（权威校验化学 SVG）、`[[circuit:id]]`（内置 `schemdraw` 国标纯透明电路 SVG）在第 9 步由 `fill-template.js` 统一展开内联。
-- **扩展组件接口**：`window.RV_KIT.registerTab(...)`、`window.RV_KIT.registerDetailWidget(...)`、`window.RV_KIT.registerHeaderAction(...)`，详见 `./template-kit/KIT-README.md`。
+- **扩展组件接口**：仅使用 `window.RV_KIT.registerTab(...)`（统一从左侧栏「互动实验室」进入）与 `window.RV_KIT.registerDetailWidget(...)`（详情栏底部联动）；**右上角顶栏固定仅保留「收藏」与「刷题」两个按钮，严禁新增任何顶栏按钮**，详见 `./template-kit/KIT-README.md`。
 
 ## 阶段自检（交付前最终闸门）
 

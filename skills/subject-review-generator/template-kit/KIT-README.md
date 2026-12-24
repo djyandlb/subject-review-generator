@@ -17,11 +17,11 @@
 | `06-creative-slots.css` | **扩展组件统一样式积木**（`RV-KIT-STYLES: v3`）：侧栏 `.sidebar-creative-section` / `.sidebar-creative-tab`、顶部紧凑控制条 `.rv-toolbar`、主从双栏 `.rv-lab-split`（`align-items:start` 零白洞）、卡片网格 `.rv-lab-grid` / `.rv-lab-card`、独立药丸流 `.rv-chip-group` / `.rv-chip-btn`、步骤条 `.rv-stepper` / `.rv-step-btn`、Soft UI 滑块 `.rv-slider-row`、横向对比条 `.rv-bar-list`、数值格 `.rv-kpi-row`、图形舞台 `.rv-svg-stage`、聚焦结论条 `.rv-insight`、统一表格 `.rv-table-wrap` / `.rv-table`（`.is-active` 主题高亮）、联动按钮 `.rv-link-btn`、详情微组件 `.rv-detail-widget` | **形态完全由 Agent 按学科自由设计**，布局与视觉直接复用这组通用积木即可实现零白洞与全主题统一 |
 
 ### 2. HTML 壳体 `partials/`
-- `shell.html`：标准三栏壳体，侧栏内置 `#sidebarCreativeTabs` 互动实验室区，预留 `/*__CREATIVE_CSS__*/` 与 `/*__CREATIVE_JS__*/` 槽位（无扩展组件时自动隐藏）。
+- `shell.html`：标准三栏壳体，**顶栏右上角 `.header-actions` 固定仅保留「收藏」「刷题」两个按钮**；侧栏内置 `#sidebarCreativeTabs` 互动实验室区（全部实验室/互动台统一由此进入），预留 `/*__CREATIVE_CSS__*/` 与 `/*__CREATIVE_JS__*/` 槽位（无扩展组件时自动隐藏）。
 
 ### 3. 运行时脚本 `scripts/`
 - `01-data-state.js` ~ `08-events-boot.js`：核心数据、存储、搜索、侧栏、主区、详情、刷题弹窗、事件与启动。
-- `09-creative-kit.js`：`window.RV_KIT` 组件插槽引擎（主区标题自动复用 `.main-header` / `.main-title` / `.main-subtitle`）。
+- `09-creative-kit.js`：`window.RV_KIT` 组件插槽引擎（仅开放 `registerTab` 左侧栏入口与 `registerDetailWidget` 详情联动；主区标题自动复用 `.main-header` / `.main-title` / `.main-subtitle`；严禁向右上角顶栏注入按钮）。
 
 ---
 
