@@ -53,7 +53,7 @@ node ./scripts/check-theme.js xxx/<学科名>/index.html
 | **AC2** | **单文件完全离线**：零外链 `<script src="http">` / `<link href="http">` / CDN 字体，双击即开 | 源码扫描 |
 | **AC3** | **无占位残留**：源码与渲染结果无 `{{`、`[[math:`、`[[chem:`、`/*__KIT_` 残留 | `check-quiz-logic.js` + 扫描 |
 | **AC4** | **公式与化学结构式渲染正确**：公式为 MathML（隐藏 `<annotation>`，不竖折）；化学式为内联 SVG（图注不裁切） | `check-quiz-logic.js` + 抽查 |
-| **AC5** | **六类题型、选项均衡与清晰解析**：`single/multi/tf/fill/terminology/essay` 判分、归一化、自评、结构化解析胶囊排版全正确，且单选题答案分布均衡无扎堆 A | `check-quiz-logic.js` PASS |
+| **AC5** | **六类题型、选项均衡与清晰解析**：`single/multi/tf/fill/terminology/essay` 判分、归一化、自评、解析排版全正确，且单选题答案分布均衡无扎堆 A | `check-quiz-logic.js` PASS |
 | **AC6** | **错题本与进度持久化**：所有判错入口同步进错题本并即时刷新徽章；`localStorage` 键含学科标识防串味 | `check-quiz-logic.js` PASS |
 | **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、`🎯速览` 增强均完好 | `render-compare.js` PASS |
 | **AC8** | **主题与 RGB 变量完整同步**：无未覆盖浅色/冷色硬编码、无直角光圈、`--accent-rgb`/`--header-rgb` 与主色一致、WCAG AA ≥ 4.5:1 | `check-theme.js` PASS |

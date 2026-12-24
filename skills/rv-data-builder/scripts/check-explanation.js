@@ -33,7 +33,8 @@ const TF_RE = /^(答案[：:]?)?(正确|错误|对|错|√|×)$/
 const GENERIC_RE = /本题考查|本题考察|本题主要|本题重点|掌握其核心|掌握核心|具有重要意义|核心要点|基础概念|相关知识|理解.{0,6}机制|本题目|本题目考查|此题考查|见资料参考答案|答案依据见资料|参考答案见|定义见资料|详见资料|详见教材|见课本/
 /* 敷衍排错套话：整段短解析里只靠一句「其余均错/B、C、D非其…」糊弄 */
 const LAZY_ELIM_RE = /(?:其余|其他)(?:各?项|选项)?均?(?:错误|不对|不正确|不符合|无关|非)|[A-D](?:[/、,，][A-D]){1,2}(?:项|选项)?(?:均|都)?(?:错误|不对|不正确|不符合|非其|无关)/
-const STRUCT_TAG_RE = /【(?:结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】/
+/* 机械逐项拆解检测：同一题解析把 A/B/C/D 四个选项一板一眼逐个点名拆解，读着累 */
+const OVER_SPLIT_RE = /(?:A\s*[项选项.:：][\s\S]*B\s*[项选项.:：][\s\S]*C\s*[项选项.:：][\s\S]*D\s*[项选项.:：])|(?:【[^】]{2,8}】[\s\S]*【[^】]{2,8}】[\s\S]*【[^】]{2,8}】)/
 
 function normSingleIdx(a, len) {
   if (typeof a === 'number' && a >= 0 && a < len) return a
@@ -49,7 +50,7 @@ function isTfFalse(a) {
   return /^(错|错误|否|假|×|✗|F|FALSE|NO|N|0)$/i.test(String(a == null ? '' : a).trim())
 }
 
-let structuredCount = 0
+let overSplitCount = 0
 const singleCounts = [0, 0, 0, 0]
 let singleTotal = 0
 let maxRun = 0, curRun = 0, prevSingle = -1
@@ -60,7 +61,7 @@ qs.forEach(function (q) {
   const ans = String(q.answer || '')
   const expRaw = String(q.explanation || '')
   const s = norm(expRaw)
-  if (STRUCT_TAG_RE.test(expRaw)) structuredCount++
+  if (OVER_SPLIT_RE.test(expRaw)) overSplitCount++
 
   /* A. 解析质量与清晰度（所有题型） */
   const minLen = (type === 'single' || type === 'multi' || type === 'tf') ? 12 : 10
@@ -153,13 +154,13 @@ if (singleTotal >= 8) {
   }
 }
 
-console.log('题目质量校验: ' + qs.length + ' 题（结构化【标签】解析 ' + structuredCount + '/' + qs.length + ' 题）')
+console.log('题目质量校验: ' + qs.length + ' 题')
 if (singleTotal > 0) {
   const distStr = ['A', 'B', 'C', 'D'].map((L, i) => L + ' ' + singleCounts[i] + '(' + Math.round(singleCounts[i] * 100 / singleTotal) + '%)').join(' / ')
   console.log('  单选答案分布(' + singleTotal + '题): ' + distStr + ' | 最长连续同项=' + maxRun)
 }
-if (qs.length > 0 && structuredCount / qs.length < 0.6) {
-  console.log('  ⚠ [提示] 建议按 rv-quiz-designer 规范使用【结论依据】【逐项排错】【正误定位】等分段标签，网页会自动渲染为高可读胶囊解析块。')
+if (qs.length >= 6 && overSplitCount / qs.length > 0.35) {
+  console.log('  ⚠ [可读性提醒] 检测到 ' + overSplitCount + '/' + qs.length + ' 题存在机械逐项拆分（逐个点名 A/B/C/D 或每题套 3 个以上【标签】），建议改为 1～2 句整体连贯、重点加粗的自然解析，避免阅读疲劳。')
 }
 
 if (fails.length || distFails.length) {
@@ -171,8 +172,8 @@ if (fails.length || distFails.length) {
     console.log('❌ FAIL 单选答案选项分布失衡:')
     distFails.forEach(m => console.log('  · ' + m))
   }
-  console.log('  单选正例：「【结论依据】大叶性肺炎典型致病菌为肺炎链球菌（革兰阳性双球菌）。\\n【逐项排错】金黄色葡萄球菌多致小叶性/化脓性肺炎；支原体引起间质性肺炎。」')
-  console.log('  判断正例：「【正误定位】错在「异源细胞」→ 化生只能发生于同源性细胞之间（如柱状上皮化生为鳞状上皮）。\\n【易错提醒】常考把『同源』偷换为『异源』或把化生与癌变混为一谈。」')
+  console.log('  单选正例：「大叶性肺炎的典型致病菌是**肺炎链球菌**（纤维素性炎）；注意别与引起间质性肺炎的**支原体**混淆。」')
+  console.log('  判断正例：「错在「异源细胞」——化生只能发生在**同源性细胞**之间（如柱状上皮化生为鳞状上皮）。」')
   process.exit(1)
 }
 console.log('✅ 全部题目数据规范（清晰解析 / 选项均衡 / 纯文本 options / 统一填空 / 名解完整句 / 简答结构化）')
