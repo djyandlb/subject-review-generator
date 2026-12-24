@@ -29,7 +29,7 @@ description: 质检验收工位（主编排第 7 步与第 10 步）。阶段①
 2. **概念质量与三档分级**：`id` 全局唯一；`title` / `summary` / `content` 非空；`subcategory` 引用存在且 `name` 为人类可读名称；`mastery ∈ {掌握, 熟悉, 了解}` 且非全标同一档 → 跑 `<同级skill:rv-data-builder>/scripts/check-categories.js <data.json>`（退出码 0）。
 3. **题库、选项均衡与清晰解析**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`；`options` 纯文本无 `A.` 前缀且 `answer` 合法；单选题答案在 A/B/C/D 间均衡分布（无扎堆 A）；六类题型 `explanation` 清晰有实质依据与排错/错因定位 → 跑 `<同级skill:rv-quiz-designer>/scripts/balance-options.js <data.json> --check` 与 `<同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>`（均退出码 0）。
 4. **必背考点全覆盖**：每个 `isKey: true` 概念至少关联 1 道题。
-5. **正文微结构化与增强标记校验**：跑 `<同级skill:rv-content-refiner>/scripts/check-prose-structure.js <data.json>`、`<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 与 `<同级skill:rv-content-refiner>/scripts/check-enhance-coverage.js <data.json>`（均退出码 0，确保正文无大段实心文字墙、无空行占位，且 `isKey: true` 核心卡 100% ≥1 块、按需克制不盲目堆砌）。
+5. **正文微结构化与增强标记校验**：跑 `<同级skill:rv-content-refiner>/scripts/check-prose-structure.js <data.json>`、`<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 与 `<同级skill:rv-content-refiner>/scripts/check-enhance-coverage.js <data.json>`（均退出码 0，确保每张卡具备精炼 `概述：`、正文无大段实心文字墙与空行占位，已穿插的增强块语法合法且无盲目堆砌）。
 6. **公式与化学结构式闭环（若含 `formulas`）**：跑 `<同级skill:rv-data-builder>/scripts/check-formulas.js` + `<同级skill:rv-content-refiner>/scripts/check-formula-coverage.js`（均退出码 0）。
 
 ---
@@ -55,9 +55,9 @@ node ./scripts/check-theme.js xxx/<学科名>/index.html
 | **AC4** | **公式与化学结构式渲染正确**：公式为 MathML（隐藏 `<annotation>`，不竖折）；化学式为内联 SVG（图注不裁切） | `check-quiz-logic.js` + 抽查 |
 | **AC5** | **六类题型、选项均衡与清晰解析**：`single/multi/tf/fill/terminology/essay` 判分、归一化、自评、解析排版全正确，且单选题答案分布均衡无扎堆 A | `check-quiz-logic.js` PASS |
 | **AC6** | **错题本与进度持久化**：所有判错入口同步进错题本并即时刷新徽章；`localStorage` 键含学科标识防串味 | `check-quiz-logic.js` PASS |
-| **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、`🎯速览` 增强均完好 | `render-compare.js` PASS |
+| **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、正文原位增强块渲染均完好（顶栏简洁，无多余「速览」按钮） | `render-compare.js` PASS |
 | **AC8** | **主题与 RGB 变量完整同步**：无未覆盖浅色/冷色硬编码、无直角光圈、`--accent-rgb`/`--header-rgb` 与主色一致、WCAG AA ≥ 4.5:1 | `check-theme.js` PASS |
-| **AC9** | **增强标记渲染与原文剥离**：含 `【对比表/表格/树/流程/速记】` 概念渲染为增强卡且正文不重复显示原始标记 | 抽查详情页与 `🎯速览` |
+| **AC9** | **增强块原位穿插渲染与无原文残留**：若正文中按需穿插了 `【对比表/表格/树/流程/速记】`，须按正文自然顺序原位渲染为 Soft UI 组件且不残留原始标记文本 | `test-boot.js` + 抽查详情页 |
 | **AC10** | **必背覆盖与答案双源审计**：`xxx/<学科名>/answer-audit.md` 覆盖全部题目且有证据来源 | 题数对账 |
 | **AC11** | **扩展组件 CSS 挂载校验（如有组件）**：成品 `<style>` 必含 `RV-KIT-STYLES` 统一样式块、自定义滑块样式、`.sidebar-creative-section` 左对齐留白及 `.rv-table` 样式 | `check-quiz-logic.js` 自动检 |
 | **AC12** | **扩展组件视觉统一与交互可用（如有组件）**：组件 HTML/CSS 走 `:root` 变量、无违和硬编码色值、无浏览器原生粗黑滑块、表格首列与按钮不挤压折行、全部按钮与状态联动可点 | `check-quiz-logic.js` + `test-boot.js` + 抽查 |

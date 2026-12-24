@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /* patch-enhance.js — 模板增强补丁（rv-builder 核心资产，可复用）
- * 用法: node patch-enhance.js <模板副本路径> [--theme <主题css路径>]
+ * 用法: node patch-enhance.js <模板副本路径> [--theme <主题css路径>] [--with-overview]
  * 职责: 在「学科模板副本」上应用增强能力（不改总体模板，保持总体模板干净骨架）：
- *   1. 修复掌握度徽章 bug（badge-familiar 背景非法值 → --color-familiar-bg）
+ *   1. 修复掌握度徽章 bug（v3 Soft UI 自动跳过）
  *   2. 动态题型入口（renderQuestionSidebar 按题库实际题型渲染，0 题隐藏）
- *   3. 增强解析（parseContentEnhancements + bindEnhancements：对比表/树/流程/速记卡）
- *   4. 增强入口按钮（header「🎯速览」在收藏与刷题之间）
- *   5. 增强聚合视图（renderMainEnhance + btnEnhance 点击切换）
- *   6. 移动端触控优化（小控件 ≥40px）
- *   7. （可选）主题覆盖：--theme 传 CSS 路径，替换 :root 段
- *   8. 可访问性补齐（关闭类按钮 aria-label + 弹窗 role="dialog"/aria-modal）
- * 幂等：重复运行不重复注入（有标记守卫）。注入标记：<!-- ENH-{name} -->
+ *   3. 正文原位穿插增强解析（renderContentWithEnhancements + bindEnhancements：对比表/表格/树/流程/速记卡在正文原位顺序渲染）
+ *   4. 移动端触控优化（小控件 ≥40px）
+ *   5. （可选）主题覆盖：--theme 传 CSS 路径，合并全部 :root 并同步 --accent-rgb/--header-rgb
+ *   6. 可访问性补齐（关闭类按钮 aria-label + 弹窗 role="dialog"/aria-modal）
+ *   7. 顶栏「🎯速览」默认不再注入（正文微结构化 + 原位穿插增强块已完整呈现；仅显式传 --with-overview 时启用）
+ * 幂等：重复运行不重复注入（有标记守卫）。注入标记：ENH-{name}
  */
 'use strict'
 const fs = require('fs')
@@ -23,6 +22,7 @@ if (process.argv.length < 3) {
 const P = path.resolve(process.argv[2])
 let themePath = null
 let modulesArg = null
+const withOverview = process.argv.includes('--with-overview')
 const argv = process.argv.slice(3)
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--theme' && argv[i + 1]) themePath = path.resolve(argv[i + 1])
@@ -350,24 +350,41 @@ function bindEnhancements() {
   })
 }
 
+/* 原位穿插渲染：正文里在哪里出现【对比表/表格/树/流程/速记/结构卡/分期】，就在该精确位置渲染为对应组件，
+ * 保持知识点的自然阅读顺序，不再把所有增强块强行抽离并堆到正文最底部。 */
+function renderContentWithEnhancements(content) {
+  if (!content) return ''
+  var s = String(content)
+  var blockRe = /(?:<p[^>]*>\\s*(?:<(?:b|strong)>[^<]*<\\/(?:b|strong)>\\s*)?)?(?:【(?:对比表|表格|树|流程|速记|结构卡|分期)[^】]*】[^\\n]*[\\s\\S]*?)(?=(?:<\\/p>\\s*(?=<(?:h[1-6]|p|ul|ol|div|blockquote|table)\\b|\\s*$)|<(?:h[1-6]|p|ul|ol|div|blockquote|table)\\b|【(?:对比表|表格|树|流程|速记|结构卡|分期)|\\n\\s*\\n|$))(?:<\\/p>)?/gi
+  return s.replace(blockRe, function (matched) {
+    var inner = matched.replace(/^<p[^>]*>\\s*/i, '').replace(/\\s*<\\/p>$/i, '')
+    var rendered = parseContentEnhancements(inner)
+    return rendered ? rendered : matched
+  })
+}
+
 `
   out = out.slice(0, idx) + funcs + out.slice(idx)
   /* 接入 renderDetailPanel（两个接线点都命中才记成功；任一失败不写守卫，修复模板后可重跑补注入） */
   let ok = true
   const contentLine = "html += '<div style=\"margin-top:12px;\">' + concept.content + '</div>';"
   if (out.includes(contentLine)) {
-    out = out.replace(contentLine, "html += '<div style=\"margin-top:12px;\">' + stripEnhanceMarkers(concept.content) + '</div>';\n    /* 增强能力：对比表 / 分类树 / 流程 / 速记卡 */\n    var enh = parseContentEnhancements(concept.content);\n    if (enh) html += '<div style=\"margin-top:10px;\">' + enh + '</div>';")
+    out = out.replace(contentLine, "html += '<div style=\"margin-top:12px;\">' + renderContentWithEnhancements(concept.content) + '</div>';")
   } else { console.log('  ⚠ [3] 未找到正文接线点，增强解析未接入（模板 renderDetailPanel 写法可能已变）'); ok = false }
   const setHtml = 'dom.detailBody.innerHTML = html;'
   if (out.includes(setHtml)) {
     out = out.replace(setHtml, setHtml + "\n    if (typeof bindEnhancements === 'function') bindEnhancements();")
   } else { console.log('  ⚠ [3] 未找到 detailBody 赋值接线点，bindEnhancements 未接入'); ok = false }
-  if (ok) { if (writeGuard('enh')) console.log('  ✅ [3] 增强解析（对比/树/流程/速记卡）') }
+  if (ok) { if (writeGuard('enh')) console.log('  ✅ [3] 正文原位穿插增强解析（对比表/表格/树/流程/速记卡）') }
   else console.log('  ⚠ [3] 部分接线失败，未写守卫标记——修复模板后可重跑本脚本补注入')
 }
 
-/* ============ 4+5. 增强入口按钮 + 聚合视图 ============ */
+/* ============ 4+5. 增强入口按钮（默认取消，仅 --with-overview 启用） ============ */
 function patchEntry() {
+  if (!withOverview) {
+    console.log('  ⏭ [4][5] 默认不注入顶栏「速览」按钮（增强块已在正文内原位穿插渲染）')
+    return
+  }
   if (has('entry')) return
   const steps = []
   /* 4a. header 加「🎯速览」按钮（收藏和刷题之间） */

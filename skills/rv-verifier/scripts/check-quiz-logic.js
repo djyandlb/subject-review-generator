@@ -139,7 +139,7 @@ if (isV3Template) {
   const subClickBlock = (src.match(/const\s+sub\s*=\s*target\.closest\('\.sidebar-subcategory'\)[\s\S]{0,600}?return;/) || [''])[0];
   const subResetsMode = /state\.sidebarMode\s*=\s*'knowledge'/.test(subClickBlock)
     && /state\.activeCreativeTab\s*=\s*null/.test(subClickBlock);
-  check('点击侧栏小节可从实验室/速览切回知识卡', subResetsMode,
+  check('点击侧栏小节可从扩展组件切回知识卡', subResetsMode,
     subResetsMode ? '' : '.sidebar-subcategory 点击分支未重置 sidebarMode="knowledge" 与 activeCreativeTab=null');
 
   const formulaEqNoYScroll = /\.formula-eq\s*\{[^}]*overflow-x\s*:\s*auto[^}]*overflow-y\s*:\s*hidden/.test(src);

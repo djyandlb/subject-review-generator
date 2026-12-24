@@ -76,7 +76,7 @@ xxx/
 
 ### 第 0 步 · 读护栏（🔴必做）
 **命令**：完整读取 `./docs/GUARDRAILS.md`（全部护栏，无例外跳过）｜**依赖**：—
-**验收**：明确核心红线（三档分级 / 三段式结构化 / 增强标记格式 / 模板统一骨架 / 扩展组件 CSS 统一与挂载 / 化学式双源权威校验 / 卡片密度）｜**铁律**：不读护栏 = 重蹈历史错误。
+**验收**：明确核心红线（三档分级 / 跨学科正文微结构化与精炼概述 / 按需原位穿插增强块 / 模板统一骨架 / 扩展组件 CSS 统一与挂载 / 化学式双源权威校验 / 卡片密度）｜**铁律**：不读护栏 = 重蹈历史错误。
 
 ### 第 1 步 · 确定路径与学科名 + 初始化 + 预置 v3 模板副本（🔴必做）
 **命令**：提取资料路径与学科名（能推断就直接用，不问风格/组件）→ 创建 `xxx/data/{raw,processed,sample,temporary}` 与 `xxx/<学科名>/` → 复制 `cp ./samples/基础模板-复习页-v3.html xxx/data/sample/`｜**产物**：`xxx/data/sample/基础模板-复习页-v3.html`｜**依赖**：第 0 步
@@ -111,9 +111,9 @@ xxx/
 **产物**：`data.json` 中写入用户已确认的 `config.brainstormConfirmed: true` + `config.modules` + `config.creativeComponents` + `config.theme`｜**依赖**：第 2 步 `data.json`
 **验收**：确实向用户发起了头脑风暴并收到回复（除非用户首条消息白纸黑字写明「跳过头脑风暴/你全权决定」）；`config.brainstormConfirmed === true` 且 `config.theme` 非空｜**铁律**：**第 3 步是全流程唯一且必须停下来等用户的节点，绝对不可跳过、绝对不可自顾自默认确认、绝对不可提前到 `data.json` 之前！**
 
-### 第 4 步 · rv-content-refiner（跨学科正文微结构化 + 增强标记 + 公式/结构式/电路图出图，🔴必做）
-**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为**跨学科正文微结构**（「精炼 `<p class="detail-lead">核心界定</p>`（≤2 句）+ 模块化 `<h4>` 小节 + `<ul><li><strong>领起词</strong>：1～2 行严谨短句</li></ul>`（支持二级嵌套）+ 可选 `.detail-warn` 易错警示」，禁止重复概念名大标题与 `<p>（空行）</p>`、禁止 5 行以上实心大段文字墙、禁止口语化，考点 100% 保真）→ 自主判断内容特征选配最贴切的 `【对比表】/【表格】/【树】/【流程】/【速记】` 增强标记（`isKey: true` 必背核心卡必须至少 1 块，普通卡按需留白或选 1 块，复杂大卡确有多维互不重复结构才可叠加 2 块，严禁每卡上满堆砌）→ `check-enhance.js` 语法校验 → `--import` 写回 → `check-prose-structure.js`（防文字墙与裸变量）+ `check-enhance-coverage.js`（`isKey` 100% 覆盖 + 防单卡堆砌预警）→ 含化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）→ 含模电/数电电路图时必跑 `render-circuit.py <data.json> --write`（优先无损透明提取原图，重绘必过缺件/重叠/1:1 并排三关）→ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成微结构化与矢量出图｜**依赖**：第 3 步
-**验收**：N 卡 → N 份重构无遗漏；`check-prose-structure.js`、`check-enhance.js`、`check-enhance-coverage.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许大段实心文字墙，绝不允许凭记忆手写 SMILES，绝不允许对裸数学公式漏标。
+### 第 4 步 · rv-content-refiner（跨学科正文微结构化 + 按需原位穿插增强块 + 公式/结构式/电路图出图，🔴必做）
+**命令**：`export-content.js` 导出全部卡片 → 按章分批重构为**跨学科正文微结构**（「必有精炼 `<p class="detail-lead"><strong>概述：</strong>...</p>`（≤2 句，作为简洁准确的记忆点）+ 模块化 `<h4>` 小节 + `<ul><li><strong>领起词</strong>：1～2 行严谨短句</li></ul>`（支持二级嵌套）+ 可选 `.detail-warn` 易错警示」，禁止重复概念名大标题与 `<p>（空行）</p>`、禁止 5 行以上实心文字墙、禁止口语化，考点 100% 保真）→ 讲究顺序性与恰当性，仅在能显著提升清晰度时**按自然阅读顺序在正文对应位置原位穿插** `【对比表】/【表格】/【树】/【流程】/【速记】`（需要就加、绝不强制硬凑，0 块亦正常）→ `check-enhance.js` 语法校验 → `--import` 写回 → `check-prose-structure.js`（防文字墙、检精炼概述与裸变量）+ `check-enhance-coverage.js`（分布统计与防堆砌审计）→ 含化学式时必跑 `build-formulas.py <data.json> --write`（PubChem 定案 + ChEBI 复核 + RDKit 四级校验出 SVG）→ 含模电/数电电路图时必跑 `render-circuit.py <data.json> --write`（优先无损透明提取原图，重绘必过缺件/重叠/1:1 并排三关）→ `check-formula-coverage.js`｜**产物**：`data.json` 全部 `content` 与 `formulas` 完成微结构化与矢量出图｜**依赖**：第 3 步
+**验收**：N 卡 → N 份重构无遗漏；`check-prose-structure.js`、`check-enhance.js`、`check-enhance-coverage.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；每张卡必有精炼 `概述：`；绝不允许大段实心文字墙，绝不允许凭记忆手写 SMILES，绝不允许对裸数学公式漏标。
 
 ### 第 5 步 · rv-quiz-designer（出题，🔴必做）
 **命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题；单选题答案主动分散到 A/B/C/D 严禁扎堆 A；全部六类题型按 `rv-quiz-designer` 规范以**准确规范的专业书面语**写出**整体连贯、重点 `**加粗**`**的解析，拒绝格式死板机械拆分与口语化表述）→ 依次跑 `dedup-questions.js` → `balance-options.js` → `check-explanation.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步
@@ -134,7 +134,7 @@ xxx/
    ```bash
    node <同级skill:rv-builder>/scripts/patch-enhance.js xxx/data/sample/基础模板-复习页-v3.html --theme xxx/<学科名>/theme.css --modules "<config.modules>"
    ```
-   确认全部补丁项 ✅（含自动同步 `--accent-rgb` / `--header-rgb`、对比表/树/流程/速记解析、`🎯速览` 入口、触控与无障碍补齐）。
+   确认全部补丁项 ✅（含自动同步 `--accent-rgb` / `--header-rgb`、对比表/表格/树/流程/速记正文原位穿插解析、触控与无障碍补齐；顶栏默认不注入「速览」按钮）。
 3. **如第 3 步确认了学科扩展组件**（`config.creativeComponents` 非空）：
    - 先读 `./template-kit/KIT-README.md` 与 `./template-kit/styles/06-creative-slots.css`；
    - 在 `xxx/data/temporary/creative/` 下编写 `.js` 插件（调用 `window.RV_KIT.registerTab()` / `window.RV_KIT.registerDetailWidget()`）；

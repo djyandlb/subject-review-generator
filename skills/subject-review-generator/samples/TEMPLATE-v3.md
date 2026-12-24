@@ -26,7 +26,7 @@
 - 真实章节/概念/题干/选项/解析
 - 某学科专属文案
 - 已填充演示数据集（演示用独立 `*-演示预览.html`）
-- 预置 `btnEnhance` / 速览（由 `patch-enhance.js` 注入）
+- 预置 `btnEnhance` / 独立速览按钮（已默认取消；增强块改为正文原位穿插渲染）
 
 ## 视觉 / 交互契约（打磨与主题覆盖时勿破坏）
 
@@ -45,10 +45,8 @@
 
 ## 增强注入（patch-enhance，非模板本体）
 
-- Header「🎯 速览」由 `patch-enhance.js` 注入，勿手写进空模板
-- 速览与收藏同构：点一次进入 / 再点返回（`_enhanceReturnMode` + `.btn-enhance.active`）
-- 点收藏、切模式、点章节/小节点时退出速览
-- 速览卡片同样用 header/summary/footer 三行结构
+- 正文原位穿插增强解析（`renderContentWithEnhancements` + `bindEnhancements`）由 `patch-enhance.js` 注入，哪里写 `【对比表/表格/树/流程/速记】` 就在正文对应位置渲染
+- 顶栏默认不再注入独立「🎯 速览」按钮（仅显式传 `--with-overview` 时启用）
 
 ## 主题覆盖（rv-builder）
 

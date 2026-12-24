@@ -302,7 +302,18 @@ if (ctx) {
       console.log('[扩展组件] 已注册 ' + cTabs.length + ' 个互动 Tab（' + cTabs.map(t => t.id).join(', ') + '）切换冒烟全通过 ✅')
     }
   }
-  if (typeof sandbox.parseContentEnhancements === 'function') {
+  if (typeof sandbox.renderContentWithEnhancements === 'function') {
+    try {
+      const sample = '<h4>一、前段</h4>\n\n【对比表:甲 vs 乙】\n- 键 | 左 | 右\n\n<h4>二、后段</h4>'
+      const r = sandbox.renderContentWithEnhancements(sample)
+      const okOrder = r && r.indexOf('一、前段') < r.indexOf('cmp-wrap') && r.indexOf('cmp-wrap') < r.indexOf('二、后段')
+      console.log('[v3 统一模板] 正文原位穿插增强解析:', okOrder ? '✅' : '❌')
+      if (!okOrder) process.exit(1)
+    } catch (e) {
+      console.log('[v3 统一模板] 原位增强解析异常: ' + e.message)
+      process.exit(1)
+    }
+  } else if (typeof sandbox.parseContentEnhancements === 'function') {
     try {
       const r = sandbox.parseContentEnhancements('【对比表:甲 vs 乙】\n- 键 | 左 | 右')
       console.log('[v3 统一模板] 增强解析(对比表):', r && r.indexOf('对比项') >= 0 ? '✅' : '❌')

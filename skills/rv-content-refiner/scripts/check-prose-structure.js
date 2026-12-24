@@ -8,7 +8,7 @@
  *   1. 拦截巨型实心段落（单个 <p> 或无子列表 <li> 纯文本 > 240 字 → FAIL；> 160 字记入长段统计，占比 > 25% → FAIL）
  *   2. 拦截无意义的字面空行占位（<p>（空行）</p> 或连续空 <p></p>）
  *   3. 拦截裸下划线数学变量（如 a_j、v_j、x_1、R_f、u_o 混在中文正文中未走 [[math:id]] / <sub>）
- *   4. 检查首段概述/核心界定是否过长（> 110 字输出 WARN，提示压回 1～2 句核心界定并将展开内容拆进小节）
+ *   4. 检查首段「概述：」（必须保留作为简洁准确的记忆点；缺失时提示补齐，> 110 字输出 WARN 提示精简为 1～2 句）
  *   5. 检查较长卡片（正文 > 180 字）是否具备结构化分层（<h4> / <ul> / <ol> / <table>）
  *
  * 退出码: 0=通过  1=存在文字墙或结构缺陷（退回 rv-content-refiner 拆分重构）
@@ -30,10 +30,10 @@ try {
   process.exit(1)
 }
 
-/* 剥除文末增强标记块（【对比表/表格/树/流程/速记】），只审查正文主体 */
+/* 剥除正文中穿插或末尾的增强标记块（【对比表/表格/树/流程/速记】），只审查正文主体 */
 function stripEnhanceBlocks(raw) {
   let s = String(raw || '').replace(/\r\n?/g, '\n')
-  s = s.replace(/\n*【(?:对比表|表格|树|流程|速记)[^】]*】[\s\S]*?(?=\n{2,}|$)/g, '')
+  s = s.replace(/\n*【(?:对比表|表格|树|流程|速记|结构卡|分期)[^】]*】[\s\S]*?(?=\n{2,}|<(?:h[1-6]|p|ul|ol|div|blockquote|table)\b|$)/gi, '\n')
   return s.trim()
 }
 
@@ -88,6 +88,10 @@ let longBlockCards = 0
     })
   }
 
+  const hasLeadOverview = blockTexts.length > 0 && /^\s*(?:概述|核心界定)\s*[：:]/.test(blockTexts[0].text)
+  if (!hasLeadOverview) {
+    warns.push(label + ' 缺少首段「概述：」——每张卡应以 1～2 句精炼准确的「概述：」作为便捷记忆点')
+  }
   let cardHasLong = false
   for (const b of blockTexts) {
     if (b.text.length > 240) {
@@ -97,7 +101,7 @@ let longBlockCards = 0
     }
     if (b.text.length > 160) cardHasLong = true
     if (b.kind === 'first-p' && /^(?:概述|核心界定)[：:]/.test(b.text) && b.text.length > 110) {
-      warns.push(label + ' 首段概述长达 ' + b.text.length + ' 字——建议压缩为 1～2 句核心界定（≤80字），将现象/过程细节拆进正文小节')
+      warns.push(label + ' 首段概述长达 ' + b.text.length + ' 字——建议压缩为 1～2 句简洁准确的记忆点（≤80字），将过程细节拆进正文小节')
     }
   }
   if (cardHasLong) longBlockCards++
