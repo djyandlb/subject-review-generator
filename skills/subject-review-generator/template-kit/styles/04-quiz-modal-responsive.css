@@ -159,8 +159,8 @@
   background:var(--color-hint-bg);
   font-size:.82rem;line-height:1.62;color:var(--text-light);
 }
-.app-detail-content ul{list-style:none;padding-left:0;margin:4px 0 10px}
-.app-detail-content ul ul{list-style:none;padding-left:14px;margin:4px 0 4px}
+.app-detail-content ul{list-style:none;padding-left:14px;margin:4px 0 10px}
+.app-detail-content ul ul{list-style:none;padding-left:16px;margin:4px 0 4px}
 .app-detail-content ol{list-style:decimal;padding-left:18px;margin:4px 0 10px}
 .app-detail-content li{margin-bottom:6px;font-size:.84rem;line-height:1.65;color:var(--text-main)}
 .app-detail-content li li{margin-bottom:3px;font-size:.82rem;color:var(--text-light)}
