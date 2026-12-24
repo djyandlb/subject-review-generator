@@ -1005,31 +1005,30 @@ img,svg{display:block}
 .app-detail-content::before{display:none}
 .app-detail-content h4{
   margin:14px 0 6px;padding-left:8px;
-  border-left:3px solid var(--color-accent);
+  border-left:2.5px solid var(--color-accent);
   font-family:var(--font-heading);font-size:.88rem;font-weight:700;
   color:var(--color-primary);line-height:1.35;letter-spacing:.01em;
 }
 .app-detail-content h4:first-child{margin-top:2px}
 .app-detail-content blockquote,
 .app-detail-content .detail-lead{
-  margin:0 0 12px;padding:9px 12px;
+  margin:0 0 12px;padding:10px 13px;
   border-radius:var(--radius-sm);
-  border-left:3px solid var(--color-accent);
+  border:none;
   background:var(--bg-soft);
-  font-size:.83rem;line-height:1.62;color:var(--text-main);
+  font-size:.83rem;line-height:1.65;color:var(--text-main);
 }
 .app-detail-content .detail-warn{
-  margin:8px 0;padding:8px 11px;
+  margin:8px 0;padding:9px 12px;
   border-radius:var(--radius-sm);
-  border-left:3px solid var(--color-familiar);
+  border:none;
   background:var(--color-hint-bg);
-  font-size:.82rem;line-height:1.6;color:var(--text-light);
+  font-size:.82rem;line-height:1.62;color:var(--text-light);
 }
-.app-detail-content ul,.app-detail-content ol{padding-left:18px;margin:4px 0 10px}
-.app-detail-content ul{list-style:disc}
-.app-detail-content ul ul{list-style:circle;margin:4px 0 4px;padding-left:16px}
-.app-detail-content ol{list-style:decimal}
-.app-detail-content li{margin-bottom:5px;font-size:.84rem;line-height:1.62;color:var(--text-main)}
+.app-detail-content ul{list-style:none;padding-left:0;margin:4px 0 10px}
+.app-detail-content ul ul{list-style:none;padding-left:14px;margin:4px 0 4px}
+.app-detail-content ol{list-style:decimal;padding-left:18px;margin:4px 0 10px}
+.app-detail-content li{margin-bottom:6px;font-size:.84rem;line-height:1.65;color:var(--text-main)}
 .app-detail-content li li{margin-bottom:3px;font-size:.82rem;color:var(--text-light)}
 .app-detail-content p{margin-bottom:8px;font-size:.84rem;line-height:1.68;color:var(--text-main)}
 .app-detail-content code{
@@ -3023,11 +3022,11 @@ function showQuizQuestion() {
     var _hintText = q._type === 'fill' ? '填空题 — 先在心里作答，再点开答案' : '简答题 — 先列要点，再点开参考答案';
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">' + _hintText + '</div>';
     bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
-    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatMultilineAnswer(q.answer || q.explanation || '') + '</div>';
+    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px 14px;background:var(--bg-soft);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatMultilineAnswer(q.answer || q.explanation || '') + '</div>';
   } else if (q._type === 'terminology') {
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">名词解释题 — 先回忆，再查看答案</div>';
     bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
-    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
+    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px 14px;background:var(--bg-soft);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
   }
   bodyHtml += '<div id="quizFeedback" style="margin-top:10px;"></div></div>';
   dom.quizModalBody.innerHTML = bodyHtml;

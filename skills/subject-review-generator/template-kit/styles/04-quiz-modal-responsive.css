@@ -139,31 +139,30 @@
 .app-detail-content::before{display:none}
 .app-detail-content h4{
   margin:14px 0 6px;padding-left:8px;
-  border-left:3px solid var(--color-accent);
+  border-left:2.5px solid var(--color-accent);
   font-family:var(--font-heading);font-size:.88rem;font-weight:700;
   color:var(--color-primary);line-height:1.35;letter-spacing:.01em;
 }
 .app-detail-content h4:first-child{margin-top:2px}
 .app-detail-content blockquote,
 .app-detail-content .detail-lead{
-  margin:0 0 12px;padding:9px 12px;
+  margin:0 0 12px;padding:10px 13px;
   border-radius:var(--radius-sm);
-  border-left:3px solid var(--color-accent);
+  border:none;
   background:var(--bg-soft);
-  font-size:.83rem;line-height:1.62;color:var(--text-main);
+  font-size:.83rem;line-height:1.65;color:var(--text-main);
 }
 .app-detail-content .detail-warn{
-  margin:8px 0;padding:8px 11px;
+  margin:8px 0;padding:9px 12px;
   border-radius:var(--radius-sm);
-  border-left:3px solid var(--color-familiar);
+  border:none;
   background:var(--color-hint-bg);
-  font-size:.82rem;line-height:1.6;color:var(--text-light);
+  font-size:.82rem;line-height:1.62;color:var(--text-light);
 }
-.app-detail-content ul,.app-detail-content ol{padding-left:18px;margin:4px 0 10px}
-.app-detail-content ul{list-style:disc}
-.app-detail-content ul ul{list-style:circle;margin:4px 0 4px;padding-left:16px}
-.app-detail-content ol{list-style:decimal}
-.app-detail-content li{margin-bottom:5px;font-size:.84rem;line-height:1.62;color:var(--text-main)}
+.app-detail-content ul{list-style:none;padding-left:0;margin:4px 0 10px}
+.app-detail-content ul ul{list-style:none;padding-left:14px;margin:4px 0 4px}
+.app-detail-content ol{list-style:decimal;padding-left:18px;margin:4px 0 10px}
+.app-detail-content li{margin-bottom:6px;font-size:.84rem;line-height:1.65;color:var(--text-main)}
 .app-detail-content li li{margin-bottom:3px;font-size:.82rem;color:var(--text-light)}
 .app-detail-content p{margin-bottom:8px;font-size:.84rem;line-height:1.68;color:var(--text-main)}
 .app-detail-content code{

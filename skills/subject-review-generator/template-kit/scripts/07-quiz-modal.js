@@ -61,11 +61,11 @@ function showQuizQuestion() {
     var _hintText = q._type === 'fill' ? '填空题 — 先在心里作答，再点开答案' : '简答题 — 先列要点，再点开参考答案';
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">' + _hintText + '</div>';
     bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
-    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatMultilineAnswer(q.answer || q.explanation || '') + '</div>';
+    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px 14px;background:var(--bg-soft);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatMultilineAnswer(q.answer || q.explanation || '') + '</div>';
   } else if (q._type === 'terminology') {
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">名词解释题 — 先回忆，再查看答案</div>';
     bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
-    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
+    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px 14px;background:var(--bg-soft);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
   }
   bodyHtml += '<div id="quizFeedback" style="margin-top:10px;"></div></div>';
   dom.quizModalBody.innerHTML = bodyHtml;
