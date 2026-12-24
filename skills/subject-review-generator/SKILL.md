@@ -116,8 +116,8 @@ xxx/
 **验收**：N 卡 → N 份重构无遗漏；`check-enhance.js`、`check-enhance-coverage.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许凭记忆手写 SMILES，绝不允许对裸数学公式漏标。
 
 ### 第 5 步 · rv-quiz-designer（出题，🔴必做）
-**命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题；单选题答案主动分散到 A/B/C/D 严禁扎堆 A；全部六类题型按 `rv-quiz-designer` 规范写出**整体清晰连贯、1～2 句直击要害 + 重点 `**加粗**`**的自然解析，不机械逐项点名拆分、不硬塞多段八股标签）→ 依次跑 `dedup-questions.js` → `balance-options.js` → `check-explanation.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步
-**验收**：`isKey` 覆盖率 100%，`dedup-questions.js`、`balance-options.js`、`check-explanation.js` 全部退出码 0（单选答案 A/B/C/D 分布均衡、解析清晰易读无敷衍、无重复题）｜**铁律**：解析禁止「答案：X」空转或「其余选项均错」敷衍，亦禁止一板一眼逐项罗列；禁止单选答案扎堆 A。
+**命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题；单选题答案主动分散到 A/B/C/D 严禁扎堆 A；全部六类题型按 `rv-quiz-designer` 规范以**准确规范的专业书面语**写出**整体连贯、重点 `**加粗**`**的解析，拒绝格式死板机械拆分与口语化表述）→ 依次跑 `dedup-questions.js` → `balance-options.js` → `check-explanation.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步
+**验收**：`isKey` 覆盖率 100%，`dedup-questions.js`、`balance-options.js`、`check-explanation.js` 全部退出码 0（单选答案 A/B/C/D 分布均衡、解析严谨清晰无敷衍、无重复题）｜**铁律**：解析须严谨书面表达，禁止口语化、「答案：X」空转、「其余选项均错」敷衍或机械逐项罗列；禁止单选答案扎堆 A。
 
 ### 第 6 步 · rv-answer-verifier（答案双源审查，🔴必做）
 **命令**：逐题对照资料原文（联网可用时追加检索）做双源核验 + 题干-答案匹配校验，错误当场修正 `data.json`｜**产物**：修正后的 `data.json` + `<学科名>/answer-audit.md`｜**依赖**：第 5 步
