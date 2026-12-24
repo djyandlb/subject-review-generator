@@ -51,6 +51,36 @@
   animation:reveal-in var(--duration-normal) var(--ease) both;
 }
 .terminology-answer.show{display:block}
+.essay-answer-body{margin-top:4px;line-height:1.68;color:var(--text-main)}
+.exp-block{
+  margin-top:8px;padding-top:8px;
+  border-top:1px dashed color-mix(in srgb,var(--color-border) 75%,transparent);
+  display:flex;flex-direction:column;gap:6px;
+}
+.exp-line{display:flex;align-items:flex-start;gap:7px;font-size:.82rem;line-height:1.62;color:var(--text-light)}
+.exp-line-plain{display:block}
+.exp-text{flex:1;min-width:0}
+.exp-text strong{color:var(--text-main);font-weight:650}
+.exp-badge{
+  flex-shrink:0;display:inline-flex;align-items:center;
+  padding:1px 7px;margin-top:2px;border-radius:999px;
+  font-size:.7rem;font-weight:650;line-height:1.45;letter-spacing:.02em;white-space:nowrap;
+}
+.exp-badge-core{
+  background:color-mix(in srgb,var(--color-accent) 13%,var(--bg-card));
+  color:var(--color-primary);
+  border:1px solid color-mix(in srgb,var(--color-accent) 26%,transparent);
+}
+.exp-badge-warn{
+  background:color-mix(in srgb,var(--color-familiar) 14%,var(--bg-card));
+  color:var(--color-familiar);
+  border:1px solid color-mix(in srgb,var(--color-familiar) 28%,transparent);
+}
+.exp-badge-tip{
+  background:color-mix(in srgb,var(--color-correct) 12%,var(--bg-card));
+  color:var(--color-correct-text);
+  border:1px solid color-mix(in srgb,var(--color-correct) 26%,transparent);
+}
 
 .multi-opts{display:flex;flex-direction:column;gap:var(--space-2)}
 .multi-opt{

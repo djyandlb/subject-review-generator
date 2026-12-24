@@ -52,8 +52,8 @@ if (isV3Template) {
   check('判断题判分使用归一化结果比较', tfUsesNorm);
 
   const multiReveal = src.match(/data-qtype="multi"[\s\S]{0,1600}?question-answer-reveal[^;]*;/);
-  check('多选题 reveal 输出解析', !!(multiReveal && /📖/.test(multiReveal[0])),
-    multiReveal && !/📖/.test(multiReveal[0]) ? 'reveal 只有答案，没有 explanation' : '');
+  check('多选题 reveal 输出解析', !!(multiReveal && /formatExplanation|📖/.test(multiReveal[0])),
+    multiReveal && !/formatExplanation|📖/.test(multiReveal[0]) ? 'reveal 只有答案，没有 explanation' : '');
 
   for (const t of ['choice', 'truefalse', 'terminology', 'fill', 'essay', 'multi']) {
     const re = new RegExp("qtype\\s*===\\s*'" + t + "'");
@@ -260,7 +260,29 @@ if (bankMatch) {
     const multiNoAns = (bank.multi || []).filter(q => !Array.isArray(q.answer) || !q.answer.length);
     check('多选题全部带答案', multiNoAns.length === 0,
       multiNoAns.length ? multiNoAns.map(q => q.id).join(',') + ' 缺答案' : '');
+
+    /* ── 单选题选项分布均衡校验（护栏 #66：防止正确答案扎堆 A） ── */
+    const choices = (bank.choice || []).filter(q => Array.isArray(q.options) && q.options.length >= 3);
+    if (choices.length >= 8) {
+      const cnt = [0, 0, 0, 0];
+      let maxRun = 0, run = 0, prev = -1;
+      for (const q of choices) {
+        const idx = typeof q.answer === 'number' ? q.answer : -1;
+        if (idx >= 0 && idx < 4) cnt[idx]++;
+        if (idx === prev) run++; else { prev = idx; run = 1; }
+        if (run > maxRun) maxRun = run;
+      }
+      const maxPct = Math.max(...cnt) / choices.length;
+      const distText = ['A', 'B', 'C', 'D'].map((L, i) => L + ':' + Math.round(cnt[i] * 100 / choices.length) + '%').join(' ');
+      check('单选题答案选项分布均衡（无扎堆 A）', maxPct <= 0.45 && maxRun < 5,
+        '当前分布 ' + distText + '，最长连续同项=' + maxRun + '（请运行 balance-options.js 均衡选项）');
+    }
   }
+}
+
+if (isV3Template) {
+  check('存在 formatExplanation 结构化解析排版函数', /function\s+formatExplanation\s*\(/.test(src),
+    '缺少 formatExplanation 函数，结构化分段解析将无法渲染胶囊标题与换行');
 }
 
 /* ── 输出 ── */

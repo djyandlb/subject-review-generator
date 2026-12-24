@@ -27,7 +27,7 @@ description: 质检验收工位（主编排第 7 步与第 10 步）。阶段①
 
 1. **结构完整**：`subject`、`categories`、`questions` 存在且 `categories` 非空；UTF-8 合法 JSON。
 2. **概念质量与三档分级**：`id` 全局唯一；`title` / `summary` / `content` 非空；`subcategory` 引用存在且 `name` 为人类可读名称；`mastery ∈ {掌握, 熟悉, 了解}` 且非全标同一档 → 跑 `<同级skill:rv-data-builder>/scripts/check-categories.js <data.json>`（退出码 0）。
-3. **题库与实质解析**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`；`options` 纯文本无 `A.` 前缀且 `answer` 合法；`explanation` 为实质解析 → 跑 `<同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>`（退出码 0）。
+3. **题库、选项均衡与清晰解析**：`questions[].chapter ∈ categories[].id`；`type ∈ {single, multi, tf, fill, terminology, essay}`；`options` 纯文本无 `A.` 前缀且 `answer` 合法；单选题答案在 A/B/C/D 间均衡分布（无扎堆 A）；六类题型 `explanation` 清晰有实质依据与排错/错因定位 → 跑 `<同级skill:rv-quiz-designer>/scripts/balance-options.js <data.json> --check` 与 `<同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>`（均退出码 0）。
 4. **必背考点全覆盖**：每个 `isKey: true` 概念至少关联 1 道题。
 5. **增强标记格式与覆盖率校验**：跑 `<同级skill:rv-data-builder>/scripts/check-enhance.js <data.json>` 与 `<同级skill:rv-content-refiner>/scripts/check-enhance-coverage.js <data.json>`（均退出码 0，保证 `isKey: true` 核心卡 100% ≥1 块且按需克制不盲目堆砌）。
 6. **公式与化学结构式闭环（若含 `formulas`）**：跑 `<同级skill:rv-data-builder>/scripts/check-formulas.js` + `<同级skill:rv-content-refiner>/scripts/check-formula-coverage.js`（均退出码 0）。
@@ -53,7 +53,7 @@ node ./scripts/check-theme.js xxx/<学科名>/index.html
 | **AC2** | **单文件完全离线**：零外链 `<script src="http">` / `<link href="http">` / CDN 字体，双击即开 | 源码扫描 |
 | **AC3** | **无占位残留**：源码与渲染结果无 `{{`、`[[math:`、`[[chem:`、`/*__KIT_` 残留 | `check-quiz-logic.js` + 扫描 |
 | **AC4** | **公式与化学结构式渲染正确**：公式为 MathML（隐藏 `<annotation>`，不竖折）；化学式为内联 SVG（图注不裁切） | `check-quiz-logic.js` + 抽查 |
-| **AC5** | **六类题型与判分一致**：`single/multi/tf/fill/terminology/essay` 判分、归一化、自评、解析排版全正确 | `check-quiz-logic.js` PASS |
+| **AC5** | **六类题型、选项均衡与清晰解析**：`single/multi/tf/fill/terminology/essay` 判分、归一化、自评、结构化解析胶囊排版全正确，且单选题答案分布均衡无扎堆 A | `check-quiz-logic.js` PASS |
 | **AC6** | **错题本与进度持久化**：所有判错入口同步进错题本并即时刷新徽章；`localStorage` 键含学科标识防串味 | `check-quiz-logic.js` PASS |
 | **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、`🎯速览` 增强均完好 | `render-compare.js` PASS |
 | **AC8** | **主题与 RGB 变量完整同步**：无未覆盖浅色/冷色硬编码、无直角光圈、`--accent-rgb`/`--header-rgb` 与主色一致、WCAG AA ≥ 4.5:1 | `check-theme.js` PASS |

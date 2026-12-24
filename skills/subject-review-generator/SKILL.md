@@ -116,8 +116,8 @@ xxx/
 **验收**：N 卡 → N 份重构无遗漏；`check-enhance.js`、`check-enhance-coverage.js`、`build-formulas.py`、`check-formula-coverage.js` 均退出码 0｜**铁律**：必须在出题之前完成；绝不允许凭记忆手写 SMILES，绝不允许对裸数学公式漏标。
 
 ### 第 5 步 · rv-quiz-designer（出题，🔴必做）
-**命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题，每题配实质解析）→ 跑 `check-explanation.js` + `dedup-questions.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步
-**验收**：`isKey` 覆盖率 100%，`check-explanation.js` 退出码 0，无重复题｜**铁律**：解析禁止「答案：X」空转。
+**命令**：AI 按章分批为概念出题（覆盖六类题型 `single/multi/tf/fill/terminology/essay` 按学科合理配比，确保每个 `isKey: true` 概念 ≥1 题；单选题答案主动分散到 A/B/C/D 严禁扎堆 A；全部六类题型按 `rv-quiz-designer` 规范用 `【结论依据】【逐项排错】【正误定位】【填空依据】【拆解理解】【答题思路】` 等分段标签编写清晰易懂的实质解析）→ 依次跑 `dedup-questions.js` → `balance-options.js` → `check-explanation.js`｜**产物**：`data.json` 完整 `questions[]`｜**依赖**：第 4 步
+**验收**：`isKey` 覆盖率 100%，`dedup-questions.js`、`balance-options.js`、`check-explanation.js` 全部退出码 0（单选答案 A/B/C/D 分布均衡、无敷衍排错、无重复题）｜**铁律**：解析禁止「答案：X」空转或「其余选项均错」敷衍；禁止单选答案扎堆 A。
 
 ### 第 6 步 · rv-answer-verifier（答案双源审查，🔴必做）
 **命令**：逐题对照资料原文（联网可用时追加检索）做双源核验 + 题干-答案匹配校验，错误当场修正 `data.json`｜**产物**：修正后的 `data.json` + `<学科名>/answer-audit.md`｜**依赖**：第 5 步

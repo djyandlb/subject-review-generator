@@ -239,7 +239,7 @@ function renderMainQuestions() {
           html += '<span class="question-option" data-opt="' + j + '">' + labels[j] + '. ' + q.options[j] + '</span>';
         }
         html += '</div>';
-        html += '<div class="question-answer-reveal"><strong>答案：' + labels[aIdx] + '. ' + (q.options[aIdx] || '') + '</strong><br>📖 ' + (q.explanation || '') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：' + labels[aIdx] + '. ' + (q.options[aIdx] || '') + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'truefalse') {
@@ -249,28 +249,30 @@ function renderMainQuestions() {
         html += '<button class="question-tf-btn tf-true" data-opt="0">✓ 正确</button>';
         html += '<button class="question-tf-btn tf-false" data-opt="1">✗ 错误</button>';
         html += '</div>';
-        html += '<div class="question-answer-reveal"><strong>答案：' + tfAnswerLabel(q.answer) + '</strong><br>📖 ' + (q.explanation || '') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：' + tfAnswerLabel(q.answer) + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'terminology') {
+        var termMain = q.fullAnswer || q.answer || '';
+        var termExtraExp = (q.explanation && q.explanation.trim() && q.explanation.trim() !== termMain.trim()) ? formatExplanation(q.explanation) : '';
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="terminology">';
         html += '<div class="terminology-term">' + srcTag + '📖 ' + (q.term || q.stem || '术语') + '</div>';
-        html += '<div class="terminology-hint">👆 点击显示答案</div>';
-        html += '<div class="terminology-answer">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
+        html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
+        html += '<div class="terminology-answer">' + formatTermAnswer(termMain || q.explanation) + termExtraExp + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'fill') {
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="fill">';
         html += '<div class="terminology-term">' + srcTag + '✍️ ' + q.stem + '</div>';
-        html += '<div class="terminology-hint">👆 点击显示答案</div>';
-        html += '<div class="terminology-answer"><strong>答案：</strong><br>' + (q.answer || '') + '</div>';
+        html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
+        html += '<div class="terminology-answer"><strong>答案：</strong>' + formatMultilineAnswer(q.answer || '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'essay') {
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="essay">';
         html += '<div class="terminology-term">' + srcTag + '📝 ' + q.stem + '</div>';
-        html += '<div class="terminology-hint">👆 点击显示答案要点</div>';
-        html += '<div class="terminology-answer"><strong>答案要点：</strong><br>' + (q.answer || '') + '</div>';
+        html += '<div class="terminology-hint">👆 点击显示答案要点与解析</div>';
+        html += '<div class="terminology-answer"><strong>答案要点：</strong><div class="essay-answer-body">' + formatMultilineAnswer(q.answer || '') + '</div>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'multi') {
@@ -282,7 +284,7 @@ function renderMainQuestions() {
         }
         html += '</div>';
         html += '<div class="quiz-actions"><button class="btn-secondary btn-check-multi" data-qid="' + q.id + '">✅ 提交答案</button><span class="multi-result-tip"></span></div>';
-        html += '<div class="question-answer-reveal"><strong>答案：</strong>' + (Array.isArray(q.answer) ? q.answer.map(a => labels[a] + '. ' + (q.options[a] || '')).join('、') : '') + '<br>📖 ' + (q.explanation || '暂无解析') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：</strong>' + (Array.isArray(q.answer) ? q.answer.map(a => labels[a] + '. ' + (q.options[a] || '')).join('、') : '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       }

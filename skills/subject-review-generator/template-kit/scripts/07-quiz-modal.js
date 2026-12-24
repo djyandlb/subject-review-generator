@@ -60,11 +60,11 @@ function showQuizQuestion() {
   } else if (q._type === 'fill' || q._type === 'essay') {
     var _hintText = q._type === 'fill' ? '填空题 — 先在心里作答，再点开答案' : '简答题 — 先列要点，再点开参考答案';
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">' + _hintText + '</div>';
-    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案</button>';
-    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + (q.answer || q.explanation || '') + (q._type === 'essay' && q.explanation ? '<br><br>📖 ' + q.explanation : '') + '</div>';
+    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
+    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatMultilineAnswer(q.answer || q.explanation || '') + '</div>';
   } else if (q._type === 'terminology') {
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">名词解释题 — 先回忆，再查看答案</div>';
-    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案</button>';
+    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
     bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
   }
   bodyHtml += '<div id="quizFeedback" style="margin-top:10px;"></div></div>';
@@ -89,7 +89,9 @@ function showQuizQuestion() {
         nextBtn.onclick = () => { state.quizState.currentIndex++; showQuizQuestion(); };
         // Add self-assess buttons
         const fb = document.getElementById('quizFeedback');
-        var _exp = (q._type === 'terminology') ? '' : ('<div style="margin-top:10px;font-size:.84rem;line-height:1.7;color:var(--text-light);">📖 ' + (q.explanation || '') + '</div>');
+        var _termRef = (q.fullAnswer || q.answer || '').trim();
+        var _showExp = q.explanation && q.explanation.trim() && (q._type !== 'terminology' || q.explanation.trim() !== _termRef);
+        var _exp = _showExp ? ('<div style="margin-top:8px;">' + formatExplanation(q.explanation) + '</div>') : '';
         fb.innerHTML = _exp + '<div style="margin-top:12px;display:flex;gap:10px;justify-content:center;"><span style="font-size:0.85rem;color:var(--text-muted);margin-right:8px;">自我评估：</span><button class="btn-secondary" id="quizSelfCorrect" style="padding:6px 16px;font-size:.8rem;">✓ 答对了</button><button class="btn-secondary" id="quizSelfWrong" style="padding:6px 16px;font-size:.8rem;">✗ 答错了</button></div>';
         document.getElementById('quizSelfCorrect').onclick = () => {
           const idx = qs.answers.length - 1;
@@ -114,7 +116,7 @@ function showQuizQuestion() {
       });
       const fb = document.getElementById('quizFeedback');
       const fbIdx = (typeof q.answer === 'number' && q.answer >= 0 && q.answer < (q.options || []).length) ? q.answer : 0;
-      fb.innerHTML = '<div class="quiz-feedback ' + (isCorrect ? 'correct' : 'wrong') + '"><strong>' + (isCorrect ? '✓ 正确！' : ('✗ 错误！正确答案是 ' + (q._type === 'choice' ? ('ABCDEFGH'[fbIdx] || '?') + '. ' + (q.options[fbIdx] || '') : tfAnswerLabel(q.answer)))) + '</strong><br>📖 ' + (q.explanation || '') + '</div>';
+      fb.innerHTML = '<div class="quiz-feedback ' + (isCorrect ? 'correct' : 'wrong') + '"><strong>' + (isCorrect ? '✓ 正确！' : ('✗ 错误！正确答案是 ' + (q._type === 'choice' ? ('ABCDEFGH'[fbIdx] || '?') + '. ' + (q.options[fbIdx] || '') : tfAnswerLabel(q.answer)))) + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
       document.getElementById('quizSkip').classList.add('hidden');
       const nextBtn = document.getElementById('quizNext');
       nextBtn.classList.remove('hidden');
@@ -146,7 +148,7 @@ function showQuizQuestion() {
       fb.innerHTML = '<div class="quiz-feedback ' + (ok ? 'correct' : 'wrong') + '"><strong>' +
         (ok ? '✓ 全对！' : '✗ 答错' + (missed.length ? '，漏选 ' + missed.length + ' 项' : '') + (extra.length ? '，多选 ' + extra.length + ' 项' : '')) +
         '</strong><br>正确答案：' + correct.map(function (v) { return lbls[v] + '. ' + (q.options[v] || ''); }).join('、') +
-        '<br>📖 ' + (q.explanation || '暂无解析') + '</div>';
+        (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
       mBtn.disabled = true;
       document.getElementById('quizSkip').classList.add('hidden');
       var nextBtn = document.getElementById('quizNext');

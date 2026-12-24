@@ -917,6 +917,36 @@ img,svg{display:block}
   animation:reveal-in var(--duration-normal) var(--ease) both;
 }
 .terminology-answer.show{display:block}
+.essay-answer-body{margin-top:4px;line-height:1.68;color:var(--text-main)}
+.exp-block{
+  margin-top:8px;padding-top:8px;
+  border-top:1px dashed color-mix(in srgb,var(--color-border) 75%,transparent);
+  display:flex;flex-direction:column;gap:6px;
+}
+.exp-line{display:flex;align-items:flex-start;gap:7px;font-size:.82rem;line-height:1.62;color:var(--text-light)}
+.exp-line-plain{display:block}
+.exp-text{flex:1;min-width:0}
+.exp-text strong{color:var(--text-main);font-weight:650}
+.exp-badge{
+  flex-shrink:0;display:inline-flex;align-items:center;
+  padding:1px 7px;margin-top:2px;border-radius:999px;
+  font-size:.7rem;font-weight:650;line-height:1.45;letter-spacing:.02em;white-space:nowrap;
+}
+.exp-badge-core{
+  background:color-mix(in srgb,var(--color-accent) 13%,var(--bg-card));
+  color:var(--color-primary);
+  border:1px solid color-mix(in srgb,var(--color-accent) 26%,transparent);
+}
+.exp-badge-warn{
+  background:color-mix(in srgb,var(--color-familiar) 14%,var(--bg-card));
+  color:var(--color-familiar);
+  border:1px solid color-mix(in srgb,var(--color-familiar) 28%,transparent);
+}
+.exp-badge-tip{
+  background:color-mix(in srgb,var(--color-correct) 12%,var(--bg-card));
+  color:var(--color-correct-text);
+  border:1px solid color-mix(in srgb,var(--color-correct) 26%,transparent);
+}
 
 .multi-opts{display:flex;flex-direction:column;gap:var(--space-2)}
 .multi-opt{
@@ -2050,6 +2080,54 @@ function formatTermAnswer(raw) {
   return out;
 }
 
+/** 结构化题目解析排版（六类题型通用，兼容旧版纯文本与内联公式/SVG）
+ *  将【结论依据】【逐项排错】【记忆锚点】【入选理由】【排除陷阱】【正误定位】【易错提醒】
+ *  【填空依据】【易混辨析】【拆解理解】【对比辨析】【答题思路】【采分关键词】等渲染为
+ *  分色胶囊小标题 + 清晰分行，彻底消除解析糊成一坨字的问题。 */
+function formatExplanation(raw) {
+  if (!raw) return '';
+  var s = String(raw).replace(/\r\n?/g, '\n').trim();
+  if (!s) return '';
+  /* 保护内联 HTML/MathML/SVG 标签，防止拆行或加粗正则误伤 */
+  var prot = [];
+  s = s.replace(/<math\b[\s\S]*?<\/math>|<svg\b[\s\S]*?<\/svg>|<[^>]+>/gi, function (m) {
+    var k = '\uE000H' + prot.length + '\uE001';
+    prot.push(m);
+    return k;
+  });
+  var tagRe = /【(结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】\s*/g;
+  /* 多个标签写在同一行时自动折行 */
+  s = s.replace(/([^\n])(【(?:结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】)/g, '$1\n$2');
+  var lines = s.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+  var restore = function (t) {
+    t = t.replace(/\*\*([^*\n]{1,60})\*\*/g, '<strong>$1</strong>');
+    return t.replace(/\uE000H(\d+)\uE001/g, function (_, i) { return prot[parseInt(i, 10)] || ''; });
+  };
+  var badgeKind = function (label) {
+    if (/排错|陷阱|易错|辨析/.test(label)) return 'exp-badge-warn';
+    if (/锚点|思路|关键词|要点/.test(label)) return 'exp-badge-tip';
+    return 'exp-badge-core';
+  };
+  var out = '<div class="exp-block">';
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    tagRe.lastIndex = 0;
+    var m = line.match(/^【(结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】\s*([\s\S]*)$/);
+    if (m) {
+      out += '<div class="exp-line"><span class="exp-badge ' + badgeKind(m[1]) + '">' + m[1] + '</span><span class="exp-text">' + restore(m[2]) + '</span></div>';
+    } else {
+      out += '<div class="exp-line exp-line-plain">' + restore(line) + '</div>';
+    }
+  }
+  out += '</div>';
+  return out;
+}
+
+function formatMultilineAnswer(raw) {
+  if (!raw) return '';
+  return String(raw).replace(/\r\n?/g, '\n').trim().replace(/\n/g, '<br>');
+}
+
 // ============================================================
 // LOCAL STORAGE
 // ============================================================
@@ -2643,7 +2721,7 @@ function renderMainQuestions() {
           html += '<span class="question-option" data-opt="' + j + '">' + labels[j] + '. ' + q.options[j] + '</span>';
         }
         html += '</div>';
-        html += '<div class="question-answer-reveal"><strong>答案：' + labels[aIdx] + '. ' + (q.options[aIdx] || '') + '</strong><br>📖 ' + (q.explanation || '') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：' + labels[aIdx] + '. ' + (q.options[aIdx] || '') + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'truefalse') {
@@ -2653,28 +2731,30 @@ function renderMainQuestions() {
         html += '<button class="question-tf-btn tf-true" data-opt="0">✓ 正确</button>';
         html += '<button class="question-tf-btn tf-false" data-opt="1">✗ 错误</button>';
         html += '</div>';
-        html += '<div class="question-answer-reveal"><strong>答案：' + tfAnswerLabel(q.answer) + '</strong><br>📖 ' + (q.explanation || '') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：' + tfAnswerLabel(q.answer) + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'terminology') {
+        var termMain = q.fullAnswer || q.answer || '';
+        var termExtraExp = (q.explanation && q.explanation.trim() && q.explanation.trim() !== termMain.trim()) ? formatExplanation(q.explanation) : '';
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="terminology">';
         html += '<div class="terminology-term">' + srcTag + '📖 ' + (q.term || q.stem || '术语') + '</div>';
-        html += '<div class="terminology-hint">👆 点击显示答案</div>';
-        html += '<div class="terminology-answer">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
+        html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
+        html += '<div class="terminology-answer">' + formatTermAnswer(termMain || q.explanation) + termExtraExp + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'fill') {
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="fill">';
         html += '<div class="terminology-term">' + srcTag + '✍️ ' + q.stem + '</div>';
-        html += '<div class="terminology-hint">👆 点击显示答案</div>';
-        html += '<div class="terminology-answer"><strong>答案：</strong><br>' + (q.answer || '') + '</div>';
+        html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
+        html += '<div class="terminology-answer"><strong>答案：</strong>' + formatMultilineAnswer(q.answer || '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'essay') {
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="essay">';
         html += '<div class="terminology-term">' + srcTag + '📝 ' + q.stem + '</div>';
-        html += '<div class="terminology-hint">👆 点击显示答案要点</div>';
-        html += '<div class="terminology-answer"><strong>答案要点：</strong><br>' + (q.answer || '') + '</div>';
+        html += '<div class="terminology-hint">👆 点击显示答案要点与解析</div>';
+        html += '<div class="terminology-answer"><strong>答案要点：</strong><div class="essay-answer-body">' + formatMultilineAnswer(q.answer || '') + '</div>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'multi') {
@@ -2686,7 +2766,7 @@ function renderMainQuestions() {
         }
         html += '</div>';
         html += '<div class="quiz-actions"><button class="btn-secondary btn-check-multi" data-qid="' + q.id + '">✅ 提交答案</button><span class="multi-result-tip"></span></div>';
-        html += '<div class="question-answer-reveal"><strong>答案：</strong>' + (Array.isArray(q.answer) ? q.answer.map(a => labels[a] + '. ' + (q.options[a] || '')).join('、') : '') + '<br>📖 ' + (q.explanation || '暂无解析') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：</strong>' + (Array.isArray(q.answer) ? q.answer.map(a => labels[a] + '. ' + (q.options[a] || '')).join('、') : '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       }
@@ -2909,11 +2989,11 @@ function showQuizQuestion() {
   } else if (q._type === 'fill' || q._type === 'essay') {
     var _hintText = q._type === 'fill' ? '填空题 — 先在心里作答，再点开答案' : '简答题 — 先列要点，再点开参考答案';
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">' + _hintText + '</div>';
-    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案</button>';
-    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + (q.answer || q.explanation || '') + (q._type === 'essay' && q.explanation ? '<br><br>📖 ' + q.explanation : '') + '</div>';
+    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
+    bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatMultilineAnswer(q.answer || q.explanation || '') + '</div>';
   } else if (q._type === 'terminology') {
     bodyHtml += '<div style="margin-bottom:10px;font-size:0.85rem;color:var(--text-muted);">名词解释题 — 先回忆，再查看答案</div>';
-    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案</button>';
+    bodyHtml += '<button class="btn-secondary quiz-opt" data-opt="0" style="width:100%;">📖 显示答案与解析</button>';
     bodyHtml += '<div id="quizTermAnswer" style="margin-top:10px;display:none;padding:12px;background:var(--bg-soft);border-left:3px solid var(--color-familiar);border-radius:var(--radius-sm);font-size:0.88rem;line-height:1.7;">' + formatTermAnswer(q.fullAnswer || q.answer || q.explanation) + '</div>';
   }
   bodyHtml += '<div id="quizFeedback" style="margin-top:10px;"></div></div>';
@@ -2938,7 +3018,9 @@ function showQuizQuestion() {
         nextBtn.onclick = () => { state.quizState.currentIndex++; showQuizQuestion(); };
         // Add self-assess buttons
         const fb = document.getElementById('quizFeedback');
-        var _exp = (q._type === 'terminology') ? '' : ('<div style="margin-top:10px;font-size:.84rem;line-height:1.7;color:var(--text-light);">📖 ' + (q.explanation || '') + '</div>');
+        var _termRef = (q.fullAnswer || q.answer || '').trim();
+        var _showExp = q.explanation && q.explanation.trim() && (q._type !== 'terminology' || q.explanation.trim() !== _termRef);
+        var _exp = _showExp ? ('<div style="margin-top:8px;">' + formatExplanation(q.explanation) + '</div>') : '';
         fb.innerHTML = _exp + '<div style="margin-top:12px;display:flex;gap:10px;justify-content:center;"><span style="font-size:0.85rem;color:var(--text-muted);margin-right:8px;">自我评估：</span><button class="btn-secondary" id="quizSelfCorrect" style="padding:6px 16px;font-size:.8rem;">✓ 答对了</button><button class="btn-secondary" id="quizSelfWrong" style="padding:6px 16px;font-size:.8rem;">✗ 答错了</button></div>';
         document.getElementById('quizSelfCorrect').onclick = () => {
           const idx = qs.answers.length - 1;
@@ -2963,7 +3045,7 @@ function showQuizQuestion() {
       });
       const fb = document.getElementById('quizFeedback');
       const fbIdx = (typeof q.answer === 'number' && q.answer >= 0 && q.answer < (q.options || []).length) ? q.answer : 0;
-      fb.innerHTML = '<div class="quiz-feedback ' + (isCorrect ? 'correct' : 'wrong') + '"><strong>' + (isCorrect ? '✓ 正确！' : ('✗ 错误！正确答案是 ' + (q._type === 'choice' ? ('ABCDEFGH'[fbIdx] || '?') + '. ' + (q.options[fbIdx] || '') : tfAnswerLabel(q.answer)))) + '</strong><br>📖 ' + (q.explanation || '') + '</div>';
+      fb.innerHTML = '<div class="quiz-feedback ' + (isCorrect ? 'correct' : 'wrong') + '"><strong>' + (isCorrect ? '✓ 正确！' : ('✗ 错误！正确答案是 ' + (q._type === 'choice' ? ('ABCDEFGH'[fbIdx] || '?') + '. ' + (q.options[fbIdx] || '') : tfAnswerLabel(q.answer)))) + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
       document.getElementById('quizSkip').classList.add('hidden');
       const nextBtn = document.getElementById('quizNext');
       nextBtn.classList.remove('hidden');
@@ -2995,7 +3077,7 @@ function showQuizQuestion() {
       fb.innerHTML = '<div class="quiz-feedback ' + (ok ? 'correct' : 'wrong') + '"><strong>' +
         (ok ? '✓ 全对！' : '✗ 答错' + (missed.length ? '，漏选 ' + missed.length + ' 项' : '') + (extra.length ? '，多选 ' + extra.length + ' 项' : '')) +
         '</strong><br>正确答案：' + correct.map(function (v) { return lbls[v] + '. ' + (q.options[v] || ''); }).join('、') +
-        '<br>📖 ' + (q.explanation || '暂无解析') + '</div>';
+        (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
       mBtn.disabled = true;
       document.getElementById('quizSkip').classList.add('hidden');
       var nextBtn = document.getElementById('quizNext');

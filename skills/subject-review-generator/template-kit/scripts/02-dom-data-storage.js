@@ -111,6 +111,54 @@ function formatTermAnswer(raw) {
   return out;
 }
 
+/** 结构化题目解析排版（六类题型通用，兼容旧版纯文本与内联公式/SVG）
+ *  将【结论依据】【逐项排错】【记忆锚点】【入选理由】【排除陷阱】【正误定位】【易错提醒】
+ *  【填空依据】【易混辨析】【拆解理解】【对比辨析】【答题思路】【采分关键词】等渲染为
+ *  分色胶囊小标题 + 清晰分行，彻底消除解析糊成一坨字的问题。 */
+function formatExplanation(raw) {
+  if (!raw) return '';
+  var s = String(raw).replace(/\r\n?/g, '\n').trim();
+  if (!s) return '';
+  /* 保护内联 HTML/MathML/SVG 标签，防止拆行或加粗正则误伤 */
+  var prot = [];
+  s = s.replace(/<math\b[\s\S]*?<\/math>|<svg\b[\s\S]*?<\/svg>|<[^>]+>/gi, function (m) {
+    var k = '\uE000H' + prot.length + '\uE001';
+    prot.push(m);
+    return k;
+  });
+  var tagRe = /【(结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】\s*/g;
+  /* 多个标签写在同一行时自动折行 */
+  s = s.replace(/([^\n])(【(?:结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】)/g, '$1\n$2');
+  var lines = s.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+  var restore = function (t) {
+    t = t.replace(/\*\*([^*\n]{1,60})\*\*/g, '<strong>$1</strong>');
+    return t.replace(/\uE000H(\d+)\uE001/g, function (_, i) { return prot[parseInt(i, 10)] || ''; });
+  };
+  var badgeKind = function (label) {
+    if (/排错|陷阱|易错|辨析/.test(label)) return 'exp-badge-warn';
+    if (/锚点|思路|关键词|要点/.test(label)) return 'exp-badge-tip';
+    return 'exp-badge-core';
+  };
+  var out = '<div class="exp-block">';
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    tagRe.lastIndex = 0;
+    var m = line.match(/^【(结论依据|逐项排错|记忆锚点|入选理由|排除陷阱|正误定位|易错提醒|填空依据|易混辨析|拆解理解|对比辨析|答题思路|采分关键词|核心依据|排错|辨析|要点)】\s*([\s\S]*)$/);
+    if (m) {
+      out += '<div class="exp-line"><span class="exp-badge ' + badgeKind(m[1]) + '">' + m[1] + '</span><span class="exp-text">' + restore(m[2]) + '</span></div>';
+    } else {
+      out += '<div class="exp-line exp-line-plain">' + restore(line) + '</div>';
+    }
+  }
+  out += '</div>';
+  return out;
+}
+
+function formatMultilineAnswer(raw) {
+  if (!raw) return '';
+  return String(raw).replace(/\r\n?/g, '\n').trim().replace(/\n/g, '<br>');
+}
+
 // ============================================================
 // LOCAL STORAGE
 // ============================================================

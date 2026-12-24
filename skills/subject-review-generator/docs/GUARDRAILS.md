@@ -151,6 +151,8 @@
 
 - **`#65`** **根除模板冷蓝/冰蓝白硬编码残留 + 全链路强制同步 `--accent-rgb`/`--header-rgb`（换暖色/任意主题零串蓝）**——真实痛点：换用暖米色/赭橙等非蓝主题后，顶栏/侧栏/详情栏顶部渐变、卡片投影、卡片 hover 底色与焦点反应光晕仍透出默认冷蓝色。根因有三：(1) `template-kit/styles/` 中 `--elev-1..4`、`--elev-card`、`--soft-edge`/`--panel-edge` 写死了深海蓝 `rgba(15,39,68,...)`，`.app-sidebar`/`.app-detail`/`.app-detail-header`/`.sidebar-category.active`/`.modal-header` 写死了冷蓝白 `#fafbfd`/`#f5f8fc`/`#f8fafc`，`--bg-card-hover` 写死了冰蓝白 `#fcfdff`，`--color-understand-bg` 写死了 `#eff6ff`，`.concept-card-star` 写死了冷灰 `#c9d0d8`；(2) `patch-enhance.js`/`build-from-kit.js` 仅合并首个 `:root` 且仅支持 `#hex` 推导 RGB；(3) `patchEntry()` 的 `out.replace` 曾命中文件头注释中的 `.btn-quiz:hover` 导致 `.btn-enhance` 样式写进注释。规则：① 源模板全部冷蓝字面量改为 `rgba(var(--header-rgb),...)` 与 `color-mix(in srgb, var(--bg-card) ..., ...)`，卡片 hover 光晕按掌握度（master/familiar/understand/accent）各自派生；② `patch-enhance.js`/`build-from-kit.js` 合并全部 `:root` 并支持 hex/rgb/rgba/gradient 自动推导 RGB，`fill-template.js` 输出前再做一次 RGB 令牌兜底同步；③ `check-theme.js` 新增冷蓝白字面量与 `--accent-rgb`/`--header-rgb` 失步硬拦截（不过直接 FAIL）。
 
+- **`#66`** **根治单选题答案扎堆 A + 六类题型清晰结构化解析与前端胶囊排版**——真实痛点：① LLM 顺序生成选项时极易把正确答案全塞进 A（索引 0），刷题失去测验意义；② 解析混成一大段且常敷衍写「B/C/D 不符合」，填空/简答在主列表里甚至漏渲染了 `explanation`。规则：① `rv-quiz-designer` 强制要求六类题型各自按固定清晰结构写解析（单选 `【结论依据】【逐项排错】【记忆锚点】`、多选 `【入选理由】【排除陷阱】`、判断 `【正误定位】【易错提醒】`、填空 `【填空依据】【易混辨析】`、名解 `【拆解理解】【对比辨析】`、简答 `【答题思路】【采分关键词】`），单选/多选用选项实质内容说理不依赖裸字母；② 新增 `rv-quiz-designer/scripts/balance-options.js` 自动将单选答案均匀分配到 A/B/C/D（跳过位置锁定项、安全重映射字母、保护专业术语）；③ `check-explanation.js` 与 `check-quiz-logic.js` 双关硬拦单选占比 >40%/45%、连续 ≥4/5 同字母、敷衍排错与过短解析；④ `template-kit` 新增 `formatExplanation()` 与 `.exp-block`/`.exp-badge` 分色胶囊排版，并在主列表与刷题弹窗全量渲染全部六类题型解析。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）
@@ -171,7 +173,7 @@
 |---|---|---|
 | 文档提取完整性 | `rv-doc-extractor/scripts/check-extraction.js` | **必跑** |
 | 章节拉通编号 / 习题去重 | `rv-data-builder/scripts/renumber-chapters.js` / `dedup-questions.js` | **必跑** |
-| 分类与解析质量校验 | `rv-data-builder/scripts/check-categories.js` / `check-explanation.js` | **必跑** |
+| 分类、选项均衡与解析质量校验 | `rv-data-builder/scripts/check-categories.js` + `rv-quiz-designer/scripts/balance-options.js` + `rv-data-builder/scripts/check-explanation.js` | **必跑** |
 | 增强标记格式与覆盖率 | `rv-data-builder/scripts/check-enhance.js` + `rv-content-refiner/scripts/check-enhance-coverage.js` | **必跑** |
 | 公式与化学结构式校验出图 | `rv-data-builder/scripts/check-formulas.js` + `rv-content-refiner/scripts/build-formulas.py` + `check-formula-coverage.js` | **必跑**（含公式/化学式时） |
 | 副本启动与扩展 Tab 冒烟 | `rv-verifier/scripts/test-boot.js <index.html>` | **必跑** |
