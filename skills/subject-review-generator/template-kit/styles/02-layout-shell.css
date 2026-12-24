@@ -202,7 +202,6 @@
   overflow-x:hidden;overflow-y:auto;
   overscroll-behavior:contain;
   padding:var(--space-3) 0 var(--space-4);
-  scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent;
 }
 .app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;
   background:transparent;z-index:1;position:relative;}

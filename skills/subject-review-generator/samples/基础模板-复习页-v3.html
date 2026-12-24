@@ -130,10 +130,13 @@ button:focus-visible,input:focus-visible,.mastery-tag:focus-visible,.question-op
 ul,ol{list-style:none}
 img,svg{display:block}
 ::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
 ::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-corner{background:transparent}
 ::-webkit-scrollbar-thumb{background:rgba(var(--header-rgb),0.18);border-radius:999px}
-::-webkit-scrollbar-thumb:hover{background:rgba(var(--header-rgb),0.3)}
-*{scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent}
+::-webkit-scrollbar-thumb:hover{background:rgba(var(--header-rgb),0.32)}
+/* 仅 Firefox 使用 scrollbar-width：Chromium 121+ 中同时声明 scrollbar-width 会覆盖 ::-webkit-scrollbar，导致 Windows 回退原生带箭头粗灰条 */
+@supports (-moz-appearance:none){*{scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent}}
 
 .app{
   display:grid;
@@ -348,7 +351,6 @@ img,svg{display:block}
   overflow-x:hidden;overflow-y:auto;
   overscroll-behavior:contain;
   padding:var(--space-3) 0 var(--space-4);
-  scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent;
 }
 .app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;
   background:transparent;z-index:1;position:relative;}
@@ -1241,17 +1243,28 @@ img,svg{display:block}
 
 
 /* Enhance markers — support both enh-* (template) and cmp-* (patch-enhance JS) */
-.enh-cmp,.cmp-wrap{margin:var(--space-3) 0;border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--elev-2);background:var(--bg-card)}
-.enh-cmp-head,.cmp-head{background:var(--cmp-head-bg);color:var(--cmp-head-fg);padding:9px var(--space-3);font-weight:650;font-size:.86rem;box-shadow:0 4px 14px rgba(var(--header-rgb),0.18);line-height:1.35;border-bottom:1px solid var(--cmp-head-line);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.cmp-scroll-hint{font-size:.68rem;font-weight:500;opacity:.78;white-space:nowrap}
-.enh-cmp-scroll,.cmp-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.enh-cmp,.cmp-wrap{position:relative;margin:var(--space-3) 0;border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;box-shadow:var(--elev-2);background:var(--bg-card)}
+.enh-cmp-head,.cmp-head{background:var(--cmp-head-bg);color:var(--cmp-head-fg);padding:9px var(--space-3);font-weight:650;font-size:.86rem;box-shadow:0 4px 14px rgba(var(--header-rgb),0.18);line-height:1.35;border-bottom:1px solid var(--cmp-head-line);display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:4}
+.cmp-scroll-hint{font-size:.68rem;font-weight:500;opacity:.78;white-space:nowrap;flex-shrink:0;transition:opacity var(--transition-fast)}
+.cmp-wrap.is-not-scrollable .cmp-scroll-hint{display:none}
+.enh-cmp-scroll,.cmp-scroll{position:relative;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;padding-bottom:2px}
+/* 表格极简细胶囊横滚条：去原生箭头、透明轨道、悬浮主题高亮 */
+.enh-cmp-scroll::-webkit-scrollbar,.cmp-scroll::-webkit-scrollbar{height:5px}
+.enh-cmp-scroll::-webkit-scrollbar-button,.cmp-scroll::-webkit-scrollbar-button{display:none;width:0;height:0}
+.enh-cmp-scroll::-webkit-scrollbar-track,.cmp-scroll::-webkit-scrollbar-track{background:transparent;margin:0 8px}
+.enh-cmp-scroll::-webkit-scrollbar-thumb,.cmp-scroll::-webkit-scrollbar-thumb{background:rgba(var(--header-rgb),0.16);border-radius:999px;transition:background var(--transition-fast)}
+.enh-cmp-scroll:hover::-webkit-scrollbar-thumb,.cmp-scroll:hover::-webkit-scrollbar-thumb{background:rgba(var(--accent-rgb),0.42)}
+/* 右侧还有可滑列时，在卡片右边缘叠加极柔和的主题渐隐提示（滑到最右自动隐藏） */
+.cmp-wrap::after{content:'';position:absolute;top:0;right:0;bottom:0;width:18px;pointer-events:none;z-index:3;opacity:0;background:linear-gradient(90deg,transparent,rgba(var(--header-rgb),0.09));transition:opacity var(--transition-fast)}
+.cmp-wrap.has-scroll-right::after{opacity:1}
 /* 严禁 table-layout:fixed + overflow-wrap:anywhere（会把多列表压成 1 字竖条）；改用 auto + 合理 min-width，宽表由 .cmp-scroll 横滚 + 首列冻结 */
 .enh-cmp-table,.cmp-table{width:100%;min-width:100%;border-collapse:separate;border-spacing:0;font-size:.82rem;table-layout:auto;margin:0}
 .enh-cmp-table th,.cmp-table th{background:var(--cmp-th-bg);color:var(--cmp-th-fg);text-align:left;padding:8px 10px;border-bottom:1px solid var(--color-border);font-weight:650;vertical-align:middle;white-space:nowrap;min-width:68px;word-break:normal}
 .enh-cmp-table td,.cmp-table td,.cmp-table .cmp-cell{padding:8px 10px;border-bottom:1px solid var(--color-border-soft);vertical-align:top;line-height:1.58;text-align:left;word-break:normal;overflow-wrap:break-word;min-width:72px}
 .enh-cmp-table tr:last-child td,.cmp-table tr:last-child td{border-bottom:none}
 .enh-cmp-table tr:nth-child(even) td,.cmp-table tr:nth-child(even) td{background:var(--cmp-alt-bg)}
-.enh-cmp-key,.cmp-key,.cmp-table .cmp-key,.cmp-table th.cmp-key{width:auto;min-width:76px;max-width:140px;font-weight:600;color:var(--cmp-key-fg);background:var(--cmp-key-bg)!important;position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--color-border-soft)}
+.enh-cmp-key,.cmp-key,.cmp-table .cmp-key,.cmp-table th.cmp-key{width:auto;min-width:76px;max-width:140px;font-weight:600;color:var(--cmp-key-fg);background:var(--cmp-key-bg)!important;position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--color-border-soft);transition:box-shadow var(--transition-fast)}
+.enh-cmp-scroll.is-scrolled-left .cmp-key,.cmp-scroll.is-scrolled-left .cmp-key,.cmp-scroll.is-scrolled-left .cmp-table td:first-child{box-shadow:4px 0 10px -4px rgba(var(--header-rgb),0.18),1px 0 0 var(--color-border)}
 .enh-cmp-table th.cmp-key,.cmp-table th.cmp-key{z-index:3}
 .enh-cmp-table tr:hover td,.cmp-table tr:hover td{background:var(--cmp-hover-bg)}
 /* 4 列及以上宽表保持舒适最小列宽，由外层 .cmp-scroll 顺滑横向滚动，绝不压碎成单字竖排 */
@@ -1271,7 +1284,15 @@ img,svg{display:block}
 .app-detail-content table:not(.cmp-table):not(.enh-cmp-table):not(.rv-table) td{padding:8px 10px;border-bottom:1px solid var(--color-border-soft);vertical-align:top;line-height:1.58}
 .app-detail-content table:not(.cmp-table):not(.enh-cmp-table):not(.rv-table) tr:last-child td{border-bottom:none}
 .app-detail-content table:not(.cmp-table):not(.enh-cmp-table):not(.rv-table) tr:nth-child(even) td{background:var(--cmp-alt-bg)}
-@media(max-width:640px){.enh-cmp-table,.cmp-table{font-size:.78rem}}
+/* 手机/触屏适配：隐藏底部丑滚动条占位、防止左滑触发返回、限制首列宽度留出可读数据列 */
+@media(pointer:coarse),(max-width:767px){
+  .enh-cmp-scroll,.cmp-scroll{padding-bottom:0}
+  .enh-cmp-scroll::-webkit-scrollbar,.cmp-scroll::-webkit-scrollbar{display:none;height:0}
+  @supports (-moz-appearance:none){.enh-cmp-scroll,.cmp-scroll{scrollbar-width:none}}
+  .enh-cmp-table,.cmp-table{font-size:.78rem}
+  .enh-cmp-table th,.cmp-table th,.enh-cmp-table td,.cmp-table td,.cmp-table .cmp-cell{padding:7px 9px;min-width:84px}
+  .enh-cmp-key,.cmp-key,.cmp-table .cmp-key,.cmp-table th.cmp-key,.cmp-table[class*=cmp-cols-] td.cmp-key,.cmp-table[class*=cmp-cols-] th.cmp-key,.detail-table-wrap .cmp-table td:first-child{min-width:68px;max-width:104px;white-space:normal;word-break:break-word}
+}
 .enh-tree,.enh-flow,.enh-fc{margin:var(--space-3) 0;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--bg-card);box-shadow:var(--elev-2),var(--inset-highlight)}
 .enh-tree-title,.enh-flow-title,.enh-fc-title{font-family:var(--font-heading);font-weight:650;font-size:.86rem;margin-bottom:var(--space-2);color:var(--color-primary)}
 .enh-tree-row{padding-top:2px;font-size:.82rem;line-height:1.5}
@@ -1852,9 +1873,25 @@ math annotation,math annotation *{display:none!important}
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);
   background: var(--cmp-panel-bg, var(--bg-card));
+}
+.rv-table-wrap::-webkit-scrollbar { height: 5px; }
+.rv-table-wrap::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.rv-table-wrap::-webkit-scrollbar-track { background: transparent; margin: 0 8px; }
+.rv-table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(var(--header-rgb), 0.16);
+  border-radius: 999px;
+}
+.rv-table-wrap:hover::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.42);
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .rv-table-wrap::-webkit-scrollbar { display: none; height: 0; }
+  @supports (-moz-appearance: none) { .rv-table-wrap { scrollbar-width: none; } }
 }
 .rv-table {
   width: 100%;
@@ -3084,6 +3121,7 @@ function renderDetailPanel() {
     dom.detailOverlay.style.display = 'block';
   }
   syncSelectedCard();
+  if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
 }
 function closeDetail() {
   state.selectedDetail = null;
@@ -3543,6 +3581,68 @@ function handleWindowResize() {
   }
 }
 
+function syncTableScrollEl(el) {
+  if (!el || !el.classList) return;
+  const sw = el.scrollWidth || 0;
+  const cw = el.clientWidth || 0;
+  const maxLeft = sw - cw;
+  const scrollable = maxLeft > 2;
+  const sl = el.scrollLeft || 0;
+  const hasRight = scrollable && sl < maxLeft - 2;
+  const scrolledLeft = scrollable && sl > 2;
+  el.classList.toggle('is-scrollable', scrollable);
+  el.classList.toggle('has-scroll-right', hasRight);
+  el.classList.toggle('is-scrolled-left', scrolledLeft);
+  const wrap = el.closest ? el.closest('.cmp-wrap') : null;
+  if (wrap && wrap.classList) {
+    wrap.classList.toggle('is-scrollable', scrollable);
+    wrap.classList.toggle('is-not-scrollable', !scrollable);
+    wrap.classList.toggle('has-scroll-right', hasRight);
+    wrap.classList.toggle('is-scrolled-left', scrolledLeft);
+  }
+}
+function syncAllTableScrolls() {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+  const run = function () {
+    document.querySelectorAll('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap').forEach(syncTableScrollEl);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  else run();
+}
+function initTableHorizontalScroll() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+  if (initTableHorizontalScroll._bound) return;
+  initTableHorizontalScroll._bound = true;
+  document.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.metaKey) return;
+    const target = e.target;
+    const scroller = target && target.closest ? target.closest('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap') : null;
+    if (!scroller) return;
+    const maxLeft = (scroller.scrollWidth || 0) - (scroller.clientWidth || 0);
+    if (maxLeft <= 2) return;
+    // 触控板双指横向手势直接走原生横滑
+    if (Math.abs(e.deltaX || 0) > Math.abs(e.deltaY || 0)) return;
+    let delta = e.deltaY || 0;
+    if (!delta) return;
+    if (e.deltaMode === 1) delta *= 28;
+    else if (e.deltaMode === 2) delta *= (scroller.clientWidth || 300) * 0.85;
+    const sl = scroller.scrollLeft || 0;
+    const atStart = sl <= 1;
+    const atEnd = sl >= maxLeft - 1;
+    if ((delta > 0 && !atEnd) || (delta < 0 && !atStart)) {
+      e.preventDefault();
+      scroller.scrollLeft = Math.max(0, Math.min(maxLeft, sl + delta));
+      syncTableScrollEl(scroller);
+    }
+  }, { passive: false });
+  document.addEventListener('scroll', function (e) {
+    const t = e.target;
+    if (t && t.classList && (t.classList.contains('cmp-scroll') || t.classList.contains('enh-cmp-scroll') || t.classList.contains('rv-table-wrap'))) {
+      syncTableScrollEl(t);
+    }
+  }, { capture: true, passive: true });
+}
+
 // ============================================================
 // RENDER ALL
 // ============================================================
@@ -3553,6 +3653,7 @@ function renderAll() {
   else { if (window.innerWidth <= 1024) { dom.appDetail.classList.remove('show'); dom.detailOverlay.style.display = 'none'; } }
   updateFavCount();
   saveProgress();
+  syncAllTableScrolls();
 }
 
 // ============================================================
@@ -3625,7 +3726,9 @@ function init() {
   });
   window.addEventListener('resize', handleWindowResize);
   window.addEventListener('resize', syncMasteryPill);
+  window.addEventListener('resize', syncAllTableScrolls);
   window.addEventListener('beforeunload', saveProgress);
+  initTableHorizontalScroll();
   renderAll();
   resumeStudyFocus();
 }
@@ -3768,6 +3871,7 @@ function init() {
       dom.mainContent.innerHTML = '';
       dom.mainContent.appendChild(wrap);
       if (typeof tab.onMount === 'function') tab.onMount(body, ctx);
+      if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
       return true;
     },
     _mountDetailWidgets(concept, detailBody) {
@@ -3785,6 +3889,7 @@ function init() {
         detailBody.appendChild(box);
         if (typeof w.onMount === 'function') w.onMount(box, concept, ctx);
       }
+      if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
     },
     _mountHeaderActions(force) {
       if (!dom.headerActions || (!force && headerMounted) || !headerActions.length) return;

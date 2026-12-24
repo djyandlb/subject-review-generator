@@ -161,6 +161,8 @@
 
 - **`#70`** **互动实验室「非必选 + 学科原生自主设计 + 反伪互动与防大白洞红线」**——真实痛点：① Agent 常不加思考套用固定几件套，甚至硬凑「点按钮切换静态文字/塞满密密麻麻纯文本算式墙的死表格」伪互动（如决策树无树图、BP 无网络结构图），既可有可无又难读；② 旧版 `.rv-lab-grid` 缺 `align-items:start` 导致短卡底下留出半页白洞，`.rv-chip-group` 换行把灰底外盒撑成畸形大块，高亮行渗冷蓝。规则：① 互动实验室**不是必选项（默认宁缺毋滥，0 个完全正常）**，仅当静态图文确实讲不清、动手试错或动态图形能带来顿悟时才提议；② 形态完全由 Agent 读透资料后**按学科原生思维自由发明**，严禁固化成固定模板；③ 严禁纯文字/纯算式表伪互动，涉结构/网络/树/曲线/对比必须配动态 SVG 图形或横向对比条；④ `06-creative-slots.css`（`v3`）升级为 `align-items:start` 零白洞布局（`.rv-toolbar` / `.rv-lab-split` / `.rv-stepper` / `.rv-bar-list` / `.rv-insight`）与独立圆角药丸流 `.rv-chip-group`，表格高亮行 `.is-active` 100% 走 `var(--active-bg)`。
 
+- **`#71`** **宽表滚动条防原生箭头丑条 + 桌面滚轮优先横滑（到边界自然放行）+ 手机触屏适配**——真实事故：Chrome/Edge 121+ 中只要元素设置了标准 `scrollbar-width: thin`，浏览器会彻底忽略 `::-webkit-scrollbar` 伪元素并退回 Windows 原生带左右小三角箭头的粗灰滚动条；且光标悬停在宽表上滚鼠标滚轮时页面上下跑、无法直接横滑表格。规则：① `01-tokens.css` 与 `02-layout-shell.css` 禁止裸写 `scrollbar-width: thin`，仅在 `@supports (-moz-appearance:none)` 中为 Firefox 声明，Chromium/Safari 统一走无箭头细胶囊 `::-webkit-scrollbar`（含 `::-webkit-scrollbar-button{display:none}`）；② `08-events-boot.js` 统一通过 `initTableHorizontalScroll()` 代理 `.cmp-scroll`/`.enh-cmp-scroll`/`.rv-table-wrap` 的 `wheel` 事件——表格存在横向溢出且触控板非原生横向滑时，将垂直滚轮转为横向滚动，滚到左右边界自动放行外层正文竖滚；同时同步 `.has-scroll-right`（右边缘柔和渐隐提示）与 `.is-scrolled-left`（首列投影加强）；③ 手机/触屏（`@media(pointer:coarse),(max-width:767px)`）设 `overscroll-behavior-x:contain; touch-action:pan-x pan-y`（防左滑误触发返回）、隐藏底部滚动条占位、限制首列 `max-width:104px` 留出可读数据列。
+
 ---
 
 ## 第三部分 · 学科扩展组件设计范式（持续成长）

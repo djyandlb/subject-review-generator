@@ -263,6 +263,68 @@ function handleWindowResize() {
   }
 }
 
+function syncTableScrollEl(el) {
+  if (!el || !el.classList) return;
+  const sw = el.scrollWidth || 0;
+  const cw = el.clientWidth || 0;
+  const maxLeft = sw - cw;
+  const scrollable = maxLeft > 2;
+  const sl = el.scrollLeft || 0;
+  const hasRight = scrollable && sl < maxLeft - 2;
+  const scrolledLeft = scrollable && sl > 2;
+  el.classList.toggle('is-scrollable', scrollable);
+  el.classList.toggle('has-scroll-right', hasRight);
+  el.classList.toggle('is-scrolled-left', scrolledLeft);
+  const wrap = el.closest ? el.closest('.cmp-wrap') : null;
+  if (wrap && wrap.classList) {
+    wrap.classList.toggle('is-scrollable', scrollable);
+    wrap.classList.toggle('is-not-scrollable', !scrollable);
+    wrap.classList.toggle('has-scroll-right', hasRight);
+    wrap.classList.toggle('is-scrolled-left', scrolledLeft);
+  }
+}
+function syncAllTableScrolls() {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+  const run = function () {
+    document.querySelectorAll('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap').forEach(syncTableScrollEl);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  else run();
+}
+function initTableHorizontalScroll() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+  if (initTableHorizontalScroll._bound) return;
+  initTableHorizontalScroll._bound = true;
+  document.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.metaKey) return;
+    const target = e.target;
+    const scroller = target && target.closest ? target.closest('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap') : null;
+    if (!scroller) return;
+    const maxLeft = (scroller.scrollWidth || 0) - (scroller.clientWidth || 0);
+    if (maxLeft <= 2) return;
+    // 触控板双指横向手势直接走原生横滑
+    if (Math.abs(e.deltaX || 0) > Math.abs(e.deltaY || 0)) return;
+    let delta = e.deltaY || 0;
+    if (!delta) return;
+    if (e.deltaMode === 1) delta *= 28;
+    else if (e.deltaMode === 2) delta *= (scroller.clientWidth || 300) * 0.85;
+    const sl = scroller.scrollLeft || 0;
+    const atStart = sl <= 1;
+    const atEnd = sl >= maxLeft - 1;
+    if ((delta > 0 && !atEnd) || (delta < 0 && !atStart)) {
+      e.preventDefault();
+      scroller.scrollLeft = Math.max(0, Math.min(maxLeft, sl + delta));
+      syncTableScrollEl(scroller);
+    }
+  }, { passive: false });
+  document.addEventListener('scroll', function (e) {
+    const t = e.target;
+    if (t && t.classList && (t.classList.contains('cmp-scroll') || t.classList.contains('enh-cmp-scroll') || t.classList.contains('rv-table-wrap'))) {
+      syncTableScrollEl(t);
+    }
+  }, { capture: true, passive: true });
+}
+
 // ============================================================
 // RENDER ALL
 // ============================================================
@@ -273,6 +335,7 @@ function renderAll() {
   else { if (window.innerWidth <= 1024) { dom.appDetail.classList.remove('show'); dom.detailOverlay.style.display = 'none'; } }
   updateFavCount();
   saveProgress();
+  syncAllTableScrolls();
 }
 
 // ============================================================
@@ -345,7 +408,9 @@ function init() {
   });
   window.addEventListener('resize', handleWindowResize);
   window.addEventListener('resize', syncMasteryPill);
+  window.addEventListener('resize', syncAllTableScrolls);
   window.addEventListener('beforeunload', saveProgress);
+  initTableHorizontalScroll();
   renderAll();
   resumeStudyFocus();
 }

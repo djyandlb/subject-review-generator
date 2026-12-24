@@ -144,6 +144,7 @@ function renderDetailPanel() {
     dom.detailOverlay.style.display = 'block';
   }
   syncSelectedCard();
+  if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
 }
 function closeDetail() {
   state.selectedDetail = null;

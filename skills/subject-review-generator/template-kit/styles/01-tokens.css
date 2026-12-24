@@ -122,10 +122,13 @@ button:focus-visible,input:focus-visible,.mastery-tag:focus-visible,.question-op
 ul,ol{list-style:none}
 img,svg{display:block}
 ::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
 ::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-corner{background:transparent}
 ::-webkit-scrollbar-thumb{background:rgba(var(--header-rgb),0.18);border-radius:999px}
-::-webkit-scrollbar-thumb:hover{background:rgba(var(--header-rgb),0.3)}
-*{scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent}
+::-webkit-scrollbar-thumb:hover{background:rgba(var(--header-rgb),0.32)}
+/* 仅 Firefox 使用 scrollbar-width：Chromium 121+ 中同时声明 scrollbar-width 会覆盖 ::-webkit-scrollbar，导致 Windows 回退原生带箭头粗灰条 */
+@supports (-moz-appearance:none){*{scrollbar-width:thin;scrollbar-color:rgba(var(--header-rgb),0.22) transparent}}
 
 .app{
   display:grid;

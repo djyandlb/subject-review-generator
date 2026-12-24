@@ -135,6 +135,7 @@
       dom.mainContent.innerHTML = '';
       dom.mainContent.appendChild(wrap);
       if (typeof tab.onMount === 'function') tab.onMount(body, ctx);
+      if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
       return true;
     },
     _mountDetailWidgets(concept, detailBody) {
@@ -152,6 +153,7 @@
         detailBody.appendChild(box);
         if (typeof w.onMount === 'function') w.onMount(box, concept, ctx);
       }
+      if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
     },
     _mountHeaderActions(force) {
       if (!dom.headerActions || (!force && headerMounted) || !headerActions.length) return;
