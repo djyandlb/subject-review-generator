@@ -233,7 +233,7 @@ html.rv-apk-shell .apk-btn,html.rv-app .apk-btn{display:none !important}
 
 /* ---------- resume bar (optional soft pill, never hijacks hub home) ---------- */
 .resume-bar{
-  margin-top:20px;
+  margin-top:16px;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -669,6 +669,14 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
     </div>
   </section>
 
+  <section class="toolbar" id="toolbar" hidden>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="search" id="hubSearch" placeholder="筛选学科…" autocomplete="off" aria-label="筛选学科">
+      <button type="button" class="search-clear" id="hubSearchClear" aria-label="清除筛选" hidden>✕</button>
+    </div>
+  </section>
+
   <a class="resume-bar" id="resumeBar" href="#" hidden>
     <span class="resume-bar-left">
       <span class="resume-dot" aria-hidden="true"></span>
@@ -677,14 +685,6 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
     </span>
     <span class="resume-go">继续阅读<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
   </a>
-
-  <section class="toolbar" id="toolbar" hidden>
-    <div class="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="search" id="hubSearch" placeholder="筛选学科…" autocomplete="off" aria-label="筛选学科">
-      <button type="button" class="search-clear" id="hubSearchClear" aria-label="清除筛选" hidden>✕</button>
-    </div>
-  </section>
 
   <main class="grid" id="grid" aria-live="polite"></main>
 
