@@ -3,7 +3,8 @@
 #
 # 用法：
 #   bash install.sh                            # 安装到 ~/.claude/skills
-#   SKILL_DIR=/path/to/skills bash install.sh   # 指定安装目标
+#   bash install.sh ~/.gemini/config/skills    # 位置参数指定安装目标
+#   SKILL_DIR=/path/to/skills bash install.sh  # 环境变量指定安装目标
 #
 # Windows 请在 Git Bash 中运行本脚本。
 #
@@ -17,7 +18,7 @@
 #   $SKILL_DIR/
 #   ├── review-page-skill/          ← 家族根（docs/ 与 samples/）
 #   ├── subject-review-generator/   ← 主编排（含 vendor/katex 与 vendor/wheels）
-#   ├── rv-doc-extractor/  rv-data-builder/  ...   ← 10 个工位子技能
+#   ├── rv-doc-extractor/  rv-data-builder/  ...  rv-apk-packager/  ← 12 个工位子技能
 #   └── recheck/  ui-ux-pro-max/  ...              ← 第三方依赖
 #
 # 设计原则：安装即用。装完不需要再 pip install、不需要 npm install、不需要配 CDN。
@@ -25,7 +26,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-SKILL_DIR="${SKILL_DIR:-$HOME/.claude/skills}"
+SKILL_DIR="${1:-${SKILL_DIR:-$HOME/.claude/skills}}"
 
 echo "========================================"
 echo "  学科复习网页生成器 · 安装器"
@@ -113,9 +114,14 @@ if [ -n "$PY_BIN" ] && "$PY_BIN" -c "import sys,glob; w=glob.glob('$WHEELS/schem
 else
   echo "  [--] Schemdraw 不可用（检查 vendor/wheels/schemdraw-*.whl）"
 fi
+if command -v javac >/dev/null 2>&1; then
+  echo "  [OK] JDK ($(javac -version 2>&1 | head -n 1))（支持 rv-apk-packager 安卓打包，需搭配 Android SDK）"
+else
+  echo "  [--] JDK 未安装（仅影响可选的 rv-apk-packager 安卓 APK 打包）"
+fi
 
 echo ""
-echo "安装完成。重新打开 Claude Code 后即可调用 /subject-review-generator"
+echo "安装完成。重新打开 Agent 客户端后即可调用 /subject-review-generator"
 echo ""
 echo "校验点："
 echo "  护栏文件   $SKILL_DIR/review-page-skill/docs/GUARDRAILS.md"

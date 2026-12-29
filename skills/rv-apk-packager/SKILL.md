@@ -2,7 +2,7 @@
 name: rv-apk-packager
 description: Android APK 打包与升版专职技能。将单科复习网页或多学科复习总集封装为无 Gradle、零第三方依赖的轻量原生 WebView APK，支持「内置离线网页（零服务器）」与「在线链接壳（分文件锁缓存 + 原生加载页 + ETag 304 + 强制/可选更新）」双模式；内置 v1.0.0 基准完整工程模板、同风格 Soft UI 底部工具面板与夜间按钮长按引导提示胶囊、沉浸挖孔平滑色条、夜间模式与阅读位置记忆。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（重点守 `#75`–`#78`）。
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（重点守 `#75`–`#84`）。
 
 # Android APK 客户端打包器（rv-apk-packager）
 
@@ -15,8 +15,8 @@ description: Android APK 打包与升版专职技能。将单科复习网页或�
 
 | 模式 | `--mode` | 适用场景 | 核心能力 |
 | --- | --- | --- | --- |
-| **纯离线内置网页** | `embedded` | 零服务器、单科或固定合集，安装即用 | 网页与资源直接打入 `assets/www/`，经虚拟域名 `https://appassets.local/` 零网络秒开（零联网权限），支持沉浸挖孔色条、夜间模式、位置记忆、长按引导胶囊与同风格 Soft UI 底部工具面板 |
-| **在线链接壳** | `remote` | 已托管到 Nginx / 云端站点，需后续热更内容与强更客户端 | 仅 ~120 KB 轻量壳；分文件细粒度锁缓存、前台让路、`ETag 304` 省流、Gzip 字节级进度、三层原生加载 UI（首次同步页 + 单页遮罩 + 顶部进度条）、夜间按钮首次引导胶囊 + 同风格 Soft UI 底部工具面板（零系统 `AlertDialog`/`Toast`）、`RVCode`+`RVApp` 双轨版本更新、断网可用离线兜底 |
+| **纯离线内置网页** | `embedded` | 零服务器、单科或固定合集，安装即用 | 网页与资源直接打入 `assets/www/`，经虚拟域名 `https://appassets.local/` 零网络秒开（零联网权限）；内置固定首页与逐层返回键协议、齐帧涟漪日夜动效、沉浸挖孔平滑色条、夜间按钮引导胶囊与同源 Soft UI 底部工具面板 |
+| **在线链接壳** | `remote` | 已托管到 Nginx / 云端站点，需后续热更内容与强更客户端 | 仅 ~128 KB 轻量壳；首页优先 + 3 线程并发离线同步、分文件细粒度锁与前台让路、`ETag 304` 省流、Gzip 字节级进度、三层原生加载 UI（圆角图标同步页 + 单页遮罩 + 顶部进度条）、夜间按钮首次引导胶囊 + 同源 Soft UI 工具面板（零原生 `AlertDialog`/系统 `Toast`）、齐帧涟漪日夜切换、固定总集根首页与逐层返回键协议、`RVCode`+`RVApp` 双轨版本更新 |
 
 > **铁律**：网页端绝不添加预加载/ServiceWorker；所有离线同步与加载页均由 APK 原生层承接。
 
@@ -86,5 +86,6 @@ powershell -ExecutionPolicy Bypass -File "<apkbuild目录>\build.ps1" -KeystoreF
 - [ ] `apk-kit/` 源模板未被修改，工程生成在项目目录 `apkbuild/` 下
 - [ ] `apksigner verify --verbose` 退出码 0（`v2` + `v3` 通过）
 - [ ] `aapt2 dump badging` 版本名、版本号、包名、权限与模式一致（`embedded` 模式无多余联网权限）
-- [ ] 同包名升版确认复用了既有 `keystore` 且同步递增 `versionCode` / `PAGE_CACHE_APK` / `RVApp/<ver>` / `version.json`
+- [ ] 同包名升版确认复用了既有 `keystore` 且同步递增 `versionCode` / `PAGE_CACHE_APK` / `RVCode/<code>` / `version.json`（标杆基准版默认 `1.0.0`）
+- [ ] 全程零安卓原生 `AlertDialog` 与系统 `Toast`，工具面板/轻提示均为同源 Soft UI；冷启动固定落在总集根首页，学科页按返回键逐层关闭浮层后稳定回首页
 - [ ] 在线模式实测线上 `index.html`、`version.json`、`.apk` 返回 `200` 且 SHA-256 与本地一致

@@ -2,7 +2,7 @@
 name: rv-bundle-export
 description: 多学科复习总集整合与导出。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/），支持本地双击打开与线上托管；同时支持错题本/知识点清单打印导出。如需打包为 Android APK，可无缝衔接 rv-apk-packager。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#78`）。
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#84`，重点守 `#80` 与 `#84`）。
 
 # 多学科复习总集整合与导出（rv-bundle-export）
 
@@ -21,7 +21,7 @@ description: 多学科复习总集整合与导出。把多个不同科目的单�
 
 ```text
 <总集目录>/
-├── index.html          # Soft UI 多学科总集导航页（带搜索、卡片网格、日期芯片、可选 APK 下载入口与更新弹窗槽位）
+├── index.html          # 沿用复习页 Soft UI 的多学科总集页（各科真实主题色、三道竖线、考点/题量统计、筛选搜索、柔和续读条、等高顶栏下载胶囊、仅 APK 壳触发更新弹窗，零开发者提示）
 ├── 404.html            # 同风格 404 兜底页
 ├── refresh.ps1         # 扫描 data/ 刷新 window.__HUB_SNAPSHOT__（UTF-8 BOM，兼容 PowerShell 5.1/7）
 ├── 刷新目录.bat        # Windows 双击一键刷新入口
@@ -60,7 +60,7 @@ node ./scripts/build-hub.js \
   [--no-apk-btn]
 ```
 
-（若学科分散在不同盘符/目录，改用 `--sources "<目录1>,<目录2>,..."`；若随后要打包在线链接壳 APK，去掉 `--no-apk-btn` 并可传 `--apk-file "<名>.apk" --apk-ver "1.0"`。）
+（若学科分散在不同盘符/目录，改用 `--sources "<目录1>,<目录2>,..."`；若随后要打包在线链接壳 APK，去掉 `--no-apk-btn` 并可传 `--apk-file "<名>.apk" --apk-ver "1.0.0"`。）
 
 ### 4. 联动 APK 打包（仅当第 2 步确认需要时）
 将 `<总集输出目录>` 与刚生成的 `hub-meta.json` 直接交由 `<同级skill:rv-apk-packager>` 完成 APK 封装（继承已确认参数，不再重复提问）。
@@ -79,7 +79,8 @@ node ./scripts/build-hub.js \
 
 - [ ] `<总集目录>/index.html`、`404.html`、`refresh.ps1`、`刷新目录.bat`、`hub-meta.json` 齐全
 - [ ] `window.__HUB_SNAPSHOT__` JSON 合法且所有 `data/<学科>/index.html` 存在非空
-- [ ] `hub-meta.json` 已为每个学科提取出准确的 `headerColor`（hex）
+- [ ] `hub-meta.json` 与 `window.__HUB_SNAPSHOT__` 已为每个学科提取出真实 `headerColor` / `accentColor`（与各科内页主题一致），页面底部零开发者运维提示
+- [ ] 普通手机/桌面浏览器打开不被误判为 APK 端（不弹更新锁屏），顶栏 `.apk-btn` 与 `.date-chip` 等高对齐，更新时间精确到分钟
 - [ ] 各科单文件 `index.html` 保持完全独立，双击仍可单独打开；网页端零预加载脚本
 - [ ] 如用户要求在线部署，提醒搭配 Nginx `gzip on` 与首页 `Cache-Control: no-cache`（详见 `rv-apk-packager/docs/DEPLOY-NGINX.md`）
 
