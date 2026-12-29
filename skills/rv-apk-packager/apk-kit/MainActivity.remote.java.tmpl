@@ -1,0 +1,3061 @@
+package {{PACKAGE_ID}};
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.DisplayCutout;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewAnimationUtils;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.webkit.DownloadListener;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
+
+public class MainActivity extends Activity {
+
+    private static final String APP_VERSION = "{{APP_VERSION}}";
+    private static final int APP_VERSION_CODE = {{APP_VERSION_CODE}};
+    private static final String HOME_URL = "{{HOME_URL}}";
+    private static final String HOME_HOST = "{{HOME_HOST}}";
+    private static final int PAGE_BG = 0xFFDDE4EF;
+    private static final int PAGE_BG_NIGHT = 0xFF0A1220;
+    private static final int TOP_BG_DAY = 0xFFF2F6FB;
+    private static final int TOP_BG_NIGHT = 0xFF132238;
+    // 学科页标题色：与各科 index.html / theme.css 的 --color-header 逐项一致
+    // 「中药药理学」必须排在「药理学」之前，避免子串误匹配
+    private static final String[] SUBJECT_KEYS = {{{SUBJECT_KEYS_JAVA}}};
+    private static final int[] SUBJECT_COLORS = {{{SUBJECT_COLORS_JAVA}}};
+    private static final String[] PREFETCH_ORDER = {{{PREFETCH_ORDER_JAVA}}};
+
+    private static final String RETRY_SCHEME = "review-retry";
+    private static final String PREFS = "rv_prefs";
+    private static final String KEY_NIGHT = "night_mode";
+    private static final String KEY_WEB_EPOCH = "web_cache_epoch";
+    private static final int WEB_CACHE_EPOCH = APP_VERSION_CODE;
+    private static final String KEY_PAGE_CACHE_APK = "page_cache_apk";
+    private static final int PAGE_CACHE_APK = APP_VERSION_CODE;
+    private static final String PAGE_CACHE_DIR = "pagecache";
+    private static final long PAGE_CACHE_TTL_MS = 24L * 60 * 60 * 1000;
+    private static final String KEY_LAST_URL = "last_url";
+    private static final String KEY_TOOLS_HINT_SEEN = "tools_hint_seen";
+    private static final String NIGHT_STYLE_ID = "rv-night-style";
+    private static final String APP_STYLE_ID = "rv-app-style";
+    private static final String APP_CSS =
+            "html.rv-app .app-header{box-shadow:0 8px 24px rgba(var(--header-rgb),0.32) !important;}"
+            + "html.rv-app.rv-night .app-header{box-shadow:0 8px 24px rgba(0,0,0,0.55) !important;}";
+    private static final String TONE_SCHEME = "rv-tone";
+    private static final String BACK_SCHEME = "rv-back";
+    private static final String HANDLE_BACK_JS =
+            "(function(){try{"
+            + "var d=document;"
+            + "var m=d.querySelector('.modal-overlay.show');"
+            + "if(m){var mc=m.querySelector('.modal-close');if(mc){mc.click();}else{m.classList.remove('show');}"
+            + "location.href='rv-back://consumed';return;}"
+            + "var det=d.querySelector('.app-detail.show');"
+            + "if(det){var dc=det.querySelector('.btn-detail-close')||det.querySelector('.app-detail-back');"
+            + "if(dc){dc.click();}else{det.classList.remove('show');var dov=d.querySelector('.detail-overlay');if(dov)dov.classList.remove('show');}"
+            + "location.href='rv-back://consumed';return;}"
+            + "var sb=d.querySelector('.app-sidebar.show');"
+            + "if(sb){sb.classList.remove('show');var sov=d.querySelector('.sidebar-overlay');if(sov)sov.classList.remove('show');"
+            + "location.href='rv-back://consumed';return;}"
+            + "var sw=d.querySelector('.header-search-wrap.expanded');"
+            + "if(sw){var sc=d.getElementById('searchClear');var si=d.getElementById('searchInput');"
+            + "if(si&&si.value&&sc){sc.click();}else{sw.classList.remove('expanded');if(si)si.blur();}"
+            + "location.href='rv-back://consumed';return;}"
+            + "try{if(window.saveProgress)window.saveProgress();}catch(e){}"
+            + "location.href='rv-back://hub';"
+            + "}catch(e){location.href='rv-back://hub';}})()";
+    // 顶部色实时观察器：即时响应详情面板展开/收起、日夜切换，回传 rv-tone://<hex6> 或 rv-tone://reset
+    private static final String TONE_WATCH_JS =
+            "(function(){try{"
+            + "if(window.__rvToneWatch)return;window.__rvToneWatch=1;"
+            + "var h=document.documentElement;"
+            + "function h2(n){n=Math.max(0,Math.min(255,Math.round(n)));return ('0'+n.toString(16)).slice(-2);}"
+            + "function norm(c){if(!c)return '';"
+            + "var m=c.match(/rgba?\\(\\s*([\\d.]+)[,\\s]+([\\d.]+)[,\\s]+([\\d.]+)/i);"
+            + "if(m)return '#'+h2(+m[1])+h2(+m[2])+h2(+m[3]);"
+            + "m=c.match(/color\\(\\s*srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)/i);"
+            + "if(m)return '#'+h2(+m[1]*255)+h2(+m[2]*255)+h2(+m[3]*255);"
+            + "return '';}"
+            + "function topOf(el){if(!el)return '';var cs=null;try{cs=getComputedStyle(el);}catch(e){return '';}"
+            + "if(!cs)return '';"
+            + "var bi=cs.backgroundImage||'';"
+            + "if(bi&&bi.indexOf('gradient')>=0){var mm=bi.match(/(?:rgba?\\([^)]+\\)|color\\([^)]+\\))/i);"
+            + "if(mm){var c=norm(mm[0]);if(c)return c;}}"
+            + "var bc=cs.backgroundColor||'';"
+            + "if(bc&&bc!=='transparent'&&bc!=='rgba(0, 0, 0, 0)'){var c2=norm(bc);if(c2)return c2;}"
+            + "return '';}"
+            + "function pick(){"
+            + "var det=document.querySelector('.app-detail.show');"
+            + "if(det&&window.innerWidth<=1024){var dh=det.querySelector('.app-detail-header');var c=topOf(dh||det);if(c)return c;}"
+            + "var hdr=document.querySelector('.app-header');"
+            + "if(hdr){var c2=topOf(hdr);if(c2)return c2;}"
+            + "return 'reset';}"
+            + "function send(){try{if(document.hidden)return;var c=pick();if(!c||c===window.__rvToneLast)return;"
+            + "window.__rvToneLast=c;location.href='rv-tone://'+(c==='reset'?'reset':c.substring(1));}catch(e){}}"
+            + "window.__rvToneSend=send;"
+            + "try{new MutationObserver(send).observe(h,{attributes:true,attributeFilter:['class']});}catch(e){}"
+            + "try{var det=document.querySelector('.app-detail');"
+            + "if(det)new MutationObserver(send).observe(det,{attributes:true,attributeFilter:['class']});}catch(e){}"
+            + "document.addEventListener('click',function(){setTimeout(send,70);},true);"
+            + "setInterval(send,3500);setTimeout(send,50);"
+            + "}catch(e){}})()";
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ConcurrentHashMap<String, Object> fileLocks = new ConcurrentHashMap<>();
+    private final AtomicInteger foregroundFetches = new AtomicInteger(0);
+
+    private WebView webView;
+    private FrameLayout container;
+    private View topBand;
+    private ImageButton nightBtn;
+    private View themeVeilView;
+    private Runnable pendingThemeApplyTask;
+    private boolean nightMode;
+    private String nightCss;
+    private String quotedNightCss;
+    private int topColor;
+    private int toneOverride;
+    private int safeTopInset;
+    private ValueAnimator topColorAnimator;
+
+    // 顶部极细原生加载进度条
+    private View topProgressTrack;
+    private View topProgressFill;
+
+    // 首次启动 / 换版 / 手动刷新全屏同步加载页
+    private FrameLayout syncOverlay;
+    private LinearLayout syncCard;
+    private TextView syncTitleText;
+    private TextView syncBadgeText;
+    private TextView syncSubText;
+    private TextView syncItemText;
+    private TextView syncPctText;
+    private View syncTrackView;
+    private View syncFillView;
+    private TextView syncHintText;
+    private TextView syncRetryBtn;
+    private TextView syncSkipBtn;
+    private volatile boolean syncOverlayVisible;
+    private volatile boolean syncInBackground;
+    private volatile boolean syncRunning;
+    private volatile boolean initialUrlLoaded;
+    private volatile boolean destroyed;
+    private String pendingStartUrl = HOME_URL;
+
+    // 单页实时下载加载遮罩
+    private FrameLayout pageLoadOverlay;
+    private LinearLayout pageLoadCard;
+    private TextView pageLoadBadge;
+    private ProgressBar pageLoadSpinner;
+    private TextView pageLoadTitle;
+    private TextView pageLoadSub;
+
+    // 夜间按钮长按提示胶囊（Soft UI 首次引导）
+    private LinearLayout toolsHintPill;
+    private View toolsHintDot;
+    private TextView toolsHintText;
+    private Runnable toolsHintAutoHideTask;
+    private boolean toolsHintScheduled;
+
+    // 同风格 Soft UI 底部工具面板（彻底替代安卓原生 AlertDialog）
+    private FrameLayout toolsOverlay;
+    private LinearLayout toolsSheet;
+    private View toolsHandle;
+    private TextView toolsTitleText;
+    private TextView toolsVerBadge;
+    private TextView toolsCloseBtn;
+    private LinearLayout toolsStatBox;
+    private TextView toolsStatPrimary;
+    private TextView toolsStatSize;
+    private TextView toolsStatSub;
+    private LinearLayout toolsActionList;
+    private TextView toolsDoneBtn;
+    private boolean toolsSheetVisible;
+    private int safeRightInset;
+    private int safeBottomInset;
+
+    // 同风格 Soft UI 轻量浮层胶囊提示（替代系统灰色 Toast）
+    private TextView softToastView;
+    private Runnable softToastHideTask;
+
+    private long lastBackPressMs;
+    private Runnable pendingBackFallback;
+    private boolean clearHistoryOnHomeFinished;
+
+    private interface DownloadProgressListener {
+        void onProgress(long readBytes, long totalBytes);
+    }
+
+    private static final class SyncTarget {
+        final String label;
+        final String url;
+
+        SyncTarget(String label, String url) {
+            this.label = label;
+            this.url = url;
+        }
+    }
+
+    private static final class CountingInputStream extends FilterInputStream {
+        private long count;
+
+        CountingInputStream(InputStream in) {
+            super(in);
+        }
+
+        long getCount() {
+            return count;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b != -1) {
+                count++;
+            }
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            if (n > 0) {
+                count += n;
+            }
+            return n;
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        nightMode = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_NIGHT, false);
+        int baseBg = nightMode ? PAGE_BG_NIGHT : PAGE_BG;
+        topColor = nightMode ? TOP_BG_NIGHT : TOP_BG_DAY;
+
+        FrameLayout root = new FrameLayout(this);
+        container = root;
+        root.setBackgroundColor(baseBg);
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+                    applyCutoutInsets(cut.left, cut.top, cut.right, cut.bottom);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    DisplayCutout dc = insets.getDisplayCutout();
+                    if (dc != null) {
+                        applyCutoutInsets(dc.getSafeInsetLeft(), dc.getSafeInsetTop(),
+                                dc.getSafeInsetRight(), dc.getSafeInsetBottom());
+                    }
+                }
+                return insets;
+            }
+        });
+
+        topBand = new View(this);
+        topBand.setBackgroundColor(topColor);
+        root.addView(topBand, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(baseBg);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setupThemeVeil(root);
+        setupTopProgressBar(root);
+        setupNightButton(root);
+        setupToolsHintPill(root);
+        setupToolsSheet(root);
+        setupPageLoadOverlay(root);
+        setupSyncOverlay(root);
+        setupSoftToast(root);
+
+        setContentView(root);
+        enterImmersive();
+        root.requestApplyInsets();
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            settings.setOffscreenPreRaster(true);
+        }
+        settings.setUserAgentString(settings.getUserAgentString()
+                + " RVApp/" + APP_VERSION + " RVCode/" + APP_VERSION_CODE);
+
+        SharedPreferences cacheSp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (cacheSp.getInt(KEY_WEB_EPOCH, 0) < WEB_CACHE_EPOCH) {
+            webView.clearCache(true);
+            cacheSp.edit().putInt(KEY_WEB_EPOCH, WEB_CACHE_EPOCH).apply();
+        }
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                updateTopProgress(newProgress);
+            }
+        });
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                try {
+                    if (request != null && isPageUrl(request.getUrl())) {
+                        return servePage(request.getUrl());
+                    }
+                } catch (Throwable ignored) {
+                }
+                return null;
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleUri(request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleUri(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (isInternalSchemeUrl(url)) {
+                    return;
+                }
+                toneOverride = 0;
+                setTopBarColor(resolveTopColorByUrl(url), true);
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                if (isInternalSchemeUrl(url)) {
+                    return;
+                }
+                if (toneOverride == 0) {
+                    setTopBarColor(resolveTopColorByUrl(url), true);
+                }
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                applyNightMode(nightMode, true);
+                hidePageLoadOverlay();
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (toneOverride == 0) {
+                    setTopBarColor(resolveTopColorByUrl(url), true);
+                }
+                if (clearHistoryOnHomeFinished && isHomePageUrl(url)) {
+                    clearHistoryOnHomeFinished = false;
+                    try {
+                        view.clearHistory();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                applyNightMode(nightMode, false);
+                injectToneWatch();
+                hidePageLoadOverlay();
+                updateTopProgress(100);
+                scheduleToolsHintIfNeeded();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request != null && isInternalSchemeUrl(request.getUrl().toString())) {
+                    return;
+                }
+                if (request != null && request.isForMainFrame()) {
+                    hidePageLoadOverlay();
+                    updateTopProgress(100);
+                    showOfflinePage();
+                }
+            }
+        });
+        webView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                        String mimetype, long contentLength) {
+                if (url != null && url.toLowerCase(Locale.US).contains(".apk")) {
+                    showSoftToast("正在调起浏览器下载新版安装包…");
+                }
+                openExternal(Uri.parse(url));
+            }
+        });
+
+        // 固定复习总集首页的首页地位：每次冷启动均稳定进入 HOME_URL，上次阅读学科通过首页「继续上次复习」胶囊进入
+        String last = cacheSp.getString(KEY_LAST_URL, "");
+        pendingStartUrl = HOME_URL;
+
+        boolean upgraded = false;
+        int prevApkCode = cacheSp.getInt(KEY_PAGE_CACHE_APK, 0);
+        if (prevApkCode < PAGE_CACHE_APK) {
+            upgraded = prevApkCode > 0;
+            clearPageCacheDir();
+            cacheSp.edit().putInt(KEY_PAGE_CACHE_APK, PAGE_CACHE_APK).apply();
+        }
+
+        if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
+            initialUrlLoaded = true;
+            startSyncPages(false, false, false, last);
+        } else {
+            List<SyncTarget> allTargets = buildSyncTargets(last);
+            int missingCount = countMissingFiles(allTargets);
+            if (missingCount == 0) {
+                // 本地已全部缓存：无论是否有网均直接秒开，有网时后台按 ETag 静默校对过期项
+                loadInitialPageOnce();
+                if (isNetworkAvailable()) {
+                    startSyncPages(false, false, false, last);
+                }
+            } else {
+                // 首次安装 / 升级换版 / 缓存缺失：展示原生同步加载页，拦截误触
+                showSyncOverlay(upgraded, allTargets.size());
+                startSyncPages(true, upgraded, false, last);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 原生加载 UI（首次同步页 / 单页实时加载遮罩 / 顶部细进度条）
+    // =========================================================================
+
+    private void setupTopProgressBar(FrameLayout root) {
+        topProgressTrack = new FrameLayout(this);
+        topProgressTrack.setVisibility(View.GONE);
+        topProgressTrack.setElevation(dp(8));
+
+        topProgressFill = new View(this);
+        topProgressFill.setBackgroundColor(nightMode ? 0xFF38BDF8 : 0xFF2563EB);
+        ((FrameLayout) topProgressTrack).addView(topProgressFill,
+                new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP);
+        lp.topMargin = safeTopInset;
+        root.addView(topProgressTrack, lp);
+    }
+
+    private void updateTopProgress(final int progress) {
+        if (destroyed || topProgressTrack == null || topProgressFill == null) {
+            return;
+        }
+        if (syncOverlayVisible || (pageLoadOverlay != null && pageLoadOverlay.getVisibility() == View.VISIBLE)) {
+            topProgressTrack.setVisibility(View.GONE);
+            return;
+        }
+        if (progress <= 0 || progress >= 100) {
+            if (topProgressTrack.getVisibility() == View.VISIBLE) {
+                topProgressTrack.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (topProgressTrack != null) {
+                            topProgressTrack.setVisibility(View.GONE);
+                            topProgressTrack.setAlpha(1f);
+                        }
+                    }
+                }).start();
+            }
+            return;
+        }
+        topProgressTrack.animate().cancel();
+        topProgressTrack.setAlpha(1f);
+        topProgressTrack.setVisibility(View.VISIBLE);
+        int trackW = topProgressTrack.getWidth();
+        if (trackW <= 0) {
+            trackW = getResources().getDisplayMetrics().widthPixels;
+        }
+        ViewGroup.LayoutParams lp = topProgressFill.getLayoutParams();
+        lp.width = Math.max(dp(12), Math.round(trackW * (progress / 100f)));
+        topProgressFill.setLayoutParams(lp);
+    }
+
+    private void setupPageLoadOverlay(FrameLayout root) {
+        pageLoadOverlay = new FrameLayout(this);
+        pageLoadOverlay.setBackgroundColor(0x7A09111E);
+        pageLoadOverlay.setClickable(true);
+        pageLoadOverlay.setFocusable(true);
+        pageLoadOverlay.setVisibility(View.GONE);
+        pageLoadOverlay.setElevation(dp(12));
+
+        pageLoadCard = new LinearLayout(this);
+        pageLoadCard.setOrientation(LinearLayout.VERTICAL);
+        pageLoadCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        pageLoadCard.setPadding(dp(24), dp(22), dp(24), dp(20));
+        pageLoadCard.setElevation(dp(10));
+
+        pageLoadBadge = new TextView(this);
+        pageLoadBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        pageLoadBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        pageLoadBadge.setTextColor(Color.WHITE);
+        pageLoadBadge.setPadding(dp(11), dp(4), dp(11), dp(4));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        badgeLp.bottomMargin = dp(14);
+        pageLoadCard.addView(pageLoadBadge, badgeLp);
+
+        pageLoadSpinner = new ProgressBar(this, null, android.R.attr.progressBarStyle);
+        pageLoadSpinner.setIndeterminate(true);
+        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        spLp.bottomMargin = dp(12);
+        pageLoadCard.addView(pageLoadSpinner, spLp);
+
+        pageLoadTitle = new TextView(this);
+        pageLoadTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        pageLoadTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        pageLoadTitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleLp.bottomMargin = dp(6);
+        pageLoadCard.addView(pageLoadTitle, titleLp);
+
+        pageLoadSub = new TextView(this);
+        pageLoadSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        pageLoadSub.setGravity(Gravity.CENTER);
+        pageLoadCard.addView(pageLoadSub, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                Math.min(dp(300), (int) (getResources().getDisplayMetrics().widthPixels * 0.84f)),
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        pageLoadOverlay.addView(pageLoadCard, cardLp);
+        root.addView(pageLoadOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        stylePageLoadOverlay(0xFF1D4ED8);
+    }
+
+    private void stylePageLoadOverlay(int accentColor) {
+        if (pageLoadCard == null) {
+            return;
+        }
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(dp(20));
+        if (nightMode) {
+            cardBg.setColor(0xFF152033);
+            cardBg.setStroke(dp(1), 0x26FFFFFF);
+            pageLoadTitle.setTextColor(0xFFF1F5F9);
+            pageLoadSub.setTextColor(0xFF94A3B8);
+        } else {
+            cardBg.setColor(0xFFFFFFFF);
+            cardBg.setStroke(dp(1), 0x160F172A);
+            pageLoadTitle.setTextColor(0xFF0F172A);
+            pageLoadSub.setTextColor(0xFF64748B);
+        }
+        pageLoadCard.setBackground(cardBg);
+
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(dp(99));
+        badgeBg.setColor(accentColor);
+        pageLoadBadge.setBackground(badgeBg);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            pageLoadSpinner.setIndeterminateTintList(
+                    ColorStateList.valueOf(nightMode ? 0xFF38BDF8 : accentColor));
+        }
+    }
+
+    private void showOrUpdatePageLoadOverlay(final String label, final int accentColor,
+                                             final long readBytes, final long totalBytes) {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || pageLoadOverlay == null || syncOverlayVisible) {
+                    return;
+                }
+                stylePageLoadOverlay(accentColor);
+                pageLoadBadge.setText(label);
+                if (totalBytes > 0) {
+                    int pct = (int) Math.min(99, Math.max(1, (readBytes * 100L) / totalBytes));
+                    pageLoadTitle.setText("正在加载 " + label + " · " + pct + "%");
+                    pageLoadSub.setText(formatBytes(readBytes) + " / " + formatBytes(totalBytes)
+                            + " · 下载后本地缓存秒开");
+                } else if (readBytes > 0) {
+                    pageLoadTitle.setText("正在加载 " + label + "…");
+                    pageLoadSub.setText("已接收 " + formatBytes(readBytes) + " · 完成后自动缓存");
+                } else {
+                    pageLoadTitle.setText("正在获取 " + label + "…");
+                    pageLoadSub.setText("首次打开需拉取离线副本，请稍候");
+                }
+                if (pageLoadOverlay.getVisibility() != View.VISIBLE) {
+                    pageLoadOverlay.animate().cancel();
+                    pageLoadOverlay.setAlpha(0f);
+                    pageLoadOverlay.setVisibility(View.VISIBLE);
+                    pageLoadOverlay.animate().alpha(1f).setDuration(140).start();
+                }
+            }
+        });
+    }
+
+    private void hidePageLoadOverlay() {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (pageLoadOverlay == null || pageLoadOverlay.getVisibility() != View.VISIBLE) {
+                    return;
+                }
+                pageLoadOverlay.animate().cancel();
+                pageLoadOverlay.animate().alpha(0f).setDuration(160).withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (pageLoadOverlay != null) {
+                            pageLoadOverlay.setVisibility(View.GONE);
+                            pageLoadOverlay.setAlpha(1f);
+                        }
+                    }
+                }).start();
+            }
+        });
+    }
+
+    private void setupSyncOverlay(FrameLayout root) {
+        syncOverlay = new FrameLayout(this);
+        syncOverlay.setClickable(true);
+        syncOverlay.setFocusable(true);
+        syncOverlay.setVisibility(View.GONE);
+        syncOverlay.setElevation(dp(16));
+
+        syncCard = new LinearLayout(this);
+        syncCard.setOrientation(LinearLayout.VERTICAL);
+        syncCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        syncCard.setPadding(dp(24), dp(28), dp(24), dp(22));
+        syncCard.setElevation(dp(10));
+
+        ImageView iconView = new ImageView(this);
+        iconView.setImageResource(R.mipmap.ic_launcher);
+        iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iconView.setElevation(dp(6));
+        iconView.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(15));
+            }
+        });
+        iconView.setClipToOutline(true);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(58), dp(58));
+        iconLp.bottomMargin = dp(14);
+        syncCard.addView(iconView, iconLp);
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        syncTitleText = new TextView(this);
+        syncTitleText.setText("{{APP_NAME}}");
+        syncTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+        syncTitleText.setTypeface(Typeface.DEFAULT_BOLD);
+        titleRow.addView(syncTitleText);
+
+        syncBadgeText = new TextView(this);
+        syncBadgeText.setText("v" + APP_VERSION);
+        syncBadgeText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        syncBadgeText.setTypeface(Typeface.DEFAULT_BOLD);
+        syncBadgeText.setPadding(dp(8), dp(2), dp(8), dp(2));
+        LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        verLp.leftMargin = dp(8);
+        titleRow.addView(syncBadgeText, verLp);
+
+        LinearLayout.LayoutParams titleRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleRowLp.bottomMargin = dp(6);
+        syncCard.addView(titleRow, titleRowLp);
+
+        syncSubText = new TextView(this);
+        syncSubText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        syncSubText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.bottomMargin = dp(20);
+        syncCard.addView(syncSubText, subLp);
+
+        LinearLayout metaRow = new LinearLayout(this);
+        metaRow.setOrientation(LinearLayout.HORIZONTAL);
+        metaRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        syncItemText = new TextView(this);
+        syncItemText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        syncItemText.setTypeface(Typeface.DEFAULT_BOLD);
+        syncItemText.setSingleLine(true);
+        syncItemText.setEllipsize(TextUtils.TruncateAt.END);
+        metaRow.addView(syncItemText, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        syncPctText = new TextView(this);
+        syncPctText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        syncPctText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        syncPctText.setText("0%");
+        LinearLayout.LayoutParams pctLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pctLp.leftMargin = dp(8);
+        metaRow.addView(syncPctText, pctLp);
+
+        LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        metaLp.bottomMargin = dp(8);
+        syncCard.addView(metaRow, metaLp);
+
+        FrameLayout track = new FrameLayout(this);
+        syncTrackView = track;
+        syncFillView = new View(this);
+        track.addView(syncFillView, new FrameLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+        LinearLayout.LayoutParams trackLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
+        trackLp.bottomMargin = dp(12);
+        syncCard.addView(track, trackLp);
+
+        syncHintText = new TextView(this);
+        syncHintText.setText("首次拉取完成后，全部学科支持离线秒开");
+        syncHintText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        syncHintText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hintLp.bottomMargin = dp(16);
+        syncCard.addView(syncHintText, hintLp);
+
+        syncRetryBtn = new TextView(this);
+        syncRetryBtn.setText("重新同步离线资料");
+        syncRetryBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        syncRetryBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        syncRetryBtn.setTextColor(Color.WHITE);
+        syncRetryBtn.setGravity(Gravity.CENTER);
+        syncRetryBtn.setPadding(dp(18), dp(10), dp(18), dp(10));
+        syncRetryBtn.setVisibility(View.GONE);
+        syncRetryBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                syncRetryBtn.setVisibility(View.GONE);
+                String last = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST_URL, "");
+                startSyncPages(true, false, false, last);
+            }
+        });
+        LinearLayout.LayoutParams retryLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        retryLp.bottomMargin = dp(8);
+        syncCard.addView(syncRetryBtn, retryLp);
+
+        syncSkipBtn = new TextView(this);
+        syncSkipBtn.setText("转后台同步，先进入总集");
+        syncSkipBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        syncSkipBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        syncSkipBtn.setGravity(Gravity.CENTER);
+        syncSkipBtn.setPadding(dp(16), dp(9), dp(16), dp(9));
+        syncSkipBtn.setVisibility(View.GONE);
+        syncSkipBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                syncInBackground = true;
+                dismissSyncOverlayAndOpen(false);
+            }
+        });
+        syncCard.addView(syncSkipBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        int cardW = Math.min(dp(336), (int) (getResources().getDisplayMetrics().widthPixels * 0.88f));
+        syncOverlay.addView(syncCard, new FrameLayout.LayoutParams(
+                cardW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(syncOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        styleSyncOverlay();
+    }
+
+    private void styleSyncOverlay() {
+        if (syncOverlay == null) {
+            return;
+        }
+        syncOverlay.setBackgroundColor(nightMode ? PAGE_BG_NIGHT : 0xFFE9EEF6);
+
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(dp(22));
+        if (nightMode) {
+            cardBg.setColor(0xFF152033);
+            cardBg.setStroke(dp(1), 0x24FFFFFF);
+            syncTitleText.setTextColor(0xFFF1F5F9);
+            syncSubText.setTextColor(0xFF94A3B8);
+            syncItemText.setTextColor(0xFFE2E8F0);
+            syncPctText.setTextColor(0xFF38BDF8);
+            syncHintText.setTextColor(0xFF64748B);
+        } else {
+            cardBg.setColor(0xFFFFFFFF);
+            cardBg.setStroke(dp(1), 0x160F172A);
+            syncTitleText.setTextColor(0xFF0F172A);
+            syncSubText.setTextColor(0xFF475569);
+            syncItemText.setTextColor(0xFF1E293B);
+            syncPctText.setTextColor(0xFF1D4ED8);
+            syncHintText.setTextColor(0xFF64748B);
+        }
+        syncCard.setBackground(cardBg);
+
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(dp(99));
+        badgeBg.setColor(nightMode ? 0x2938BDF8 : 0x181D4ED8);
+        syncBadgeText.setBackground(badgeBg);
+        syncBadgeText.setTextColor(nightMode ? 0xFF7DD3FC : 0xFF1D4ED8);
+
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setCornerRadius(dp(99));
+        trackBg.setColor(nightMode ? 0xFF0C1524 : 0xFFE2E8F0);
+        syncTrackView.setBackground(trackBg);
+
+        GradientDrawable fillBg = new GradientDrawable();
+        fillBg.setCornerRadius(dp(99));
+        fillBg.setColor(nightMode ? 0xFF38BDF8 : 0xFF1D4ED8);
+        syncFillView.setBackground(fillBg);
+
+        GradientDrawable retryBg = new GradientDrawable();
+        retryBg.setCornerRadius(dp(12));
+        retryBg.setColor(nightMode ? 0xFF0284C7 : 0xFF1D4ED8);
+        syncRetryBtn.setBackground(retryBg);
+
+        GradientDrawable skipBg = new GradientDrawable();
+        skipBg.setCornerRadius(dp(12));
+        if (nightMode) {
+            skipBg.setColor(0x14FFFFFF);
+            skipBg.setStroke(dp(1), 0x26FFFFFF);
+            syncSkipBtn.setTextColor(0xFFCBD5E1);
+        } else {
+            skipBg.setColor(0xFFF1F5F9);
+            skipBg.setStroke(dp(1), 0x160F172A);
+            syncSkipBtn.setTextColor(0xFF334155);
+        }
+        syncSkipBtn.setBackground(skipBg);
+    }
+
+    private void showSyncOverlay(boolean upgraded, int totalPages) {
+        syncOverlayVisible = true;
+        syncInBackground = false;
+        styleSyncOverlay();
+        syncSubText.setText(upgraded
+                ? "已升级至 v" + APP_VERSION + "，正在刷新离线复习包"
+                : "正在为您同步全部 " + totalPages + " 份离线复习页面");
+        syncItemText.setText("正在连接服务器…");
+        syncPctText.setText("0%");
+        syncHintText.setText("首次拉取完成后，全部学科支持离线秒开");
+        syncSkipBtn.setText("转后台同步，先进入总集");
+        syncRetryBtn.setVisibility(View.GONE);
+        syncSkipBtn.setVisibility(View.GONE);
+        syncOverlay.setAlpha(1f);
+        syncOverlay.setVisibility(View.VISIBLE);
+        setSyncProgressBar(0f);
+    }
+
+    private void setSyncProgressBar(final float fraction) {
+        if (syncTrackView == null || syncFillView == null) {
+            return;
+        }
+        final float clamped = Math.max(0f, Math.min(1f, fraction));
+        Runnable applyWidth = new Runnable() {
+            @Override
+            public void run() {
+                if (syncTrackView == null || syncFillView == null) {
+                    return;
+                }
+                int w = syncTrackView.getWidth();
+                if (w <= 0) {
+                    w = Math.min(dp(288), (int) (getResources().getDisplayMetrics().widthPixels * 0.76f));
+                }
+                ViewGroup.LayoutParams lp = syncFillView.getLayoutParams();
+                lp.width = clamped <= 0.001f ? 0 : Math.max(dp(8), Math.round(w * clamped));
+                syncFillView.setLayoutParams(lp);
+            }
+        };
+        if (syncTrackView.getWidth() > 0) {
+            applyWidth.run();
+        } else {
+            syncTrackView.post(applyWidth);
+        }
+    }
+
+    private void updateSyncOverlayProgress(final String itemLabel, final int index, final int total,
+                                           final float itemFraction, final boolean allowSkip) {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || !syncOverlayVisible) {
+                    return;
+                }
+                float overall = total > 0 ? Math.min(1f, (index + itemFraction) / (float) total) : 1f;
+                int pct = Math.min(100, Math.max(0, Math.round(overall * 100f)));
+                syncItemText.setText(itemLabel);
+                syncPctText.setText(pct + "%");
+                setSyncProgressBar(overall);
+                if (allowSkip && syncSkipBtn.getVisibility() != View.VISIBLE) {
+                    syncSkipBtn.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+    }
+
+    private void dismissSyncOverlayAndOpen(final boolean reloadIfAlreadyLoaded) {
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed) {
+                    return;
+                }
+                if (!initialUrlLoaded) {
+                    loadInitialPageOnce();
+                } else if (reloadIfAlreadyLoaded && webView != null) {
+                    webView.reload();
+                }
+                if (!syncOverlayVisible || syncOverlay == null) {
+                    return;
+                }
+                syncOverlayVisible = false;
+                syncOverlay.animate().cancel();
+                syncOverlay.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (syncOverlay != null) {
+                            syncOverlay.setVisibility(View.GONE);
+                            syncOverlay.setAlpha(1f);
+                        }
+                        scheduleToolsHintIfNeeded();
+                    }
+                }).start();
+            }
+        });
+    }
+
+    private void loadInitialPageOnce() {
+        if (destroyed || initialUrlLoaded || webView == null) {
+            return;
+        }
+        initialUrlLoaded = true;
+        webView.loadUrl(pendingStartUrl);
+    }
+
+    // =========================================================================
+    // 细粒度离线缓存引擎（Per-File Lock + ETag 304 省流 + Gzip 字节进度 + 重试）
+    // =========================================================================
+
+    private Object getFileLock(File f) {
+        String key = f.getName();
+        Object existing = fileLocks.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        Object created = new Object();
+        Object prev = fileLocks.putIfAbsent(key, created);
+        return prev != null ? prev : created;
+    }
+
+    private File pageCacheDir() {
+        File d = new File(getFilesDir(), PAGE_CACHE_DIR);
+        if (!d.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            d.mkdirs();
+        }
+        return d;
+    }
+
+    private void clearPageCacheDir() {
+        File[] olds = pageCacheDir().listFiles();
+        if (olds != null) {
+            for (File x : olds) {
+                //noinspection ResultOfMethodCallIgnored
+                x.delete();
+            }
+        }
+    }
+
+    private File pageCacheFile(Uri uri) {
+        String path = uri.getPath();
+        if (path == null || path.isEmpty()) {
+            path = "/";
+        }
+        String key = String.format("%08x", path.hashCode()) + "_" + path.length();
+        return new File(pageCacheDir(), key + ".html");
+    }
+
+    private File etagFile(File htmlFile) {
+        return new File(htmlFile.getAbsolutePath() + ".etag");
+    }
+
+    private String readEtag(File htmlFile) {
+        File ef = etagFile(htmlFile);
+        if (!ef.exists() || ef.length() <= 0 || ef.length() > 256) {
+            return null;
+        }
+        try (FileInputStream in = new FileInputStream(ef)) {
+            byte[] buf = new byte[(int) ef.length()];
+            int n = in.read(buf);
+            if (n > 0) {
+                return new String(buf, 0, n, StandardCharsets.UTF_8).trim();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private void writeEtag(File htmlFile, String etag) {
+        File ef = etagFile(htmlFile);
+        if (etag == null || etag.trim().isEmpty()) {
+            //noinspection ResultOfMethodCallIgnored
+            ef.delete();
+            return;
+        }
+        try (FileOutputStream out = new FileOutputStream(ef)) {
+            out.write(etag.trim().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean isNetworkAvailable() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                return true;
+            }
+            Network active = cm.getActiveNetwork();
+            if (active == null) {
+                return false;
+            }
+            NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private boolean isPageUrl(Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return false;
+        }
+        scheme = scheme.toLowerCase(Locale.US);
+        if (!"https".equals(scheme) && !"http".equals(scheme)) {
+            return false;
+        }
+        String host = uri.getHost();
+        if (host == null) {
+            return false;
+        }
+        String h = host.toLowerCase(Locale.US);
+        if (!(h.equals(HOME_HOST) || h.endsWith("{{ALLOWED_DOMAIN_SUFFIX}}"))) {
+            return false;
+        }
+        String path = uri.getPath();
+        if (path == null) {
+            return false;
+        }
+        return path.isEmpty() || path.equals("/") || path.endsWith(".html");
+    }
+
+    private String resolvePageLabel(Uri uri) {
+        if (uri == null) {
+            return "复习页面";
+        }
+        String decoded = uri.toString();
+        try {
+            decoded = Uri.decode(decoded);
+        } catch (Exception ignored) {
+        }
+        for (String k : SUBJECT_KEYS) {
+            if (decoded.contains(k)) {
+                return k;
+            }
+        }
+        return "{{APP_NAME}}";
+    }
+
+    private int resolvePageAccent(Uri uri) {
+        if (uri != null) {
+            String decoded = uri.toString();
+            try {
+                decoded = Uri.decode(decoded);
+            } catch (Exception ignored) {
+            }
+            for (int i = 0; i < SUBJECT_KEYS.length; i++) {
+                if (decoded.contains(SUBJECT_KEYS[i])) {
+                    return SUBJECT_COLORS[i];
+                }
+            }
+        }
+        return 0xFF1D4ED8;
+    }
+
+    private List<SyncTarget> buildSyncTargets(String lastUrl) {
+        List<SyncTarget> targets = new ArrayList<>();
+        targets.add(new SyncTarget("{{APP_NAME}}首页", HOME_URL));
+
+        String prioritySubject = null;
+        if (lastUrl != null && !lastUrl.isEmpty()) {
+            String dec = lastUrl;
+            try {
+                dec = Uri.decode(lastUrl);
+            } catch (Exception ignored) {
+            }
+            for (String k : SUBJECT_KEYS) {
+                if (dec.contains(k)) {
+                    prioritySubject = k;
+                    break;
+                }
+            }
+        }
+        if (prioritySubject != null) {
+            targets.add(new SyncTarget(prioritySubject,
+                    "https://" + HOME_HOST + "/data/" + Uri.encode(prioritySubject) + "/index.html"));
+        }
+        for (String k : PREFETCH_ORDER) {
+            if (k.equals(prioritySubject)) {
+                continue;
+            }
+            targets.add(new SyncTarget(k,
+                    "https://" + HOME_HOST + "/data/" + Uri.encode(k) + "/index.html"));
+        }
+        return targets;
+    }
+
+    private int countMissingFiles(List<SyncTarget> targets) {
+        int missing = 0;
+        for (SyncTarget t : targets) {
+            File f = pageCacheFile(Uri.parse(t.url));
+            if (!f.exists() || f.length() <= 0) {
+                missing++;
+            }
+        }
+        return missing;
+    }
+
+    private WebResourceResponse htmlResponse(File f) throws Exception {
+        WebResourceResponse resp = new WebResourceResponse("text/html", "utf-8", new FileInputStream(f));
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-cache");
+        resp.setStatusCodeAndReasonPhrase(200, "OK");
+        resp.setResponseHeaders(headers);
+        return resp;
+    }
+
+    private WebResourceResponse servePage(Uri uri) {
+        File f = pageCacheFile(uri);
+        try {
+            if (f.exists() && f.length() > 0) {
+                return htmlResponse(f);
+            }
+        } catch (Throwable ignored) {
+        }
+
+        final String label = resolvePageLabel(uri);
+        final int accent = resolvePageAccent(uri);
+        foregroundFetches.incrementAndGet();
+        try {
+            synchronized (getFileLock(f)) {
+                try {
+                    if (f.exists() && f.length() > 0) {
+                        return htmlResponse(f);
+                    }
+                } catch (Throwable ignored) {
+                }
+                showOrUpdatePageLoadOverlay(label, accent, 0, -1);
+                boolean ok = downloadWithRetry(uri.toString(), f, false, new DownloadProgressListener() {
+                    private long lastUiMs;
+
+                    @Override
+                    public void onProgress(long readBytes, long totalBytes) {
+                        long now = System.currentTimeMillis();
+                        if (now - lastUiMs >= 90 || (totalBytes > 0 && readBytes >= totalBytes)) {
+                            lastUiMs = now;
+                            showOrUpdatePageLoadOverlay(label, accent, readBytes, totalBytes);
+                        }
+                    }
+                });
+                if (ok) {
+                    try {
+                        return htmlResponse(f);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        } finally {
+            foregroundFetches.decrementAndGet();
+            hidePageLoadOverlay();
+        }
+        return null;
+    }
+
+    private boolean downloadWithRetry(String url, File dest, boolean useConditionalEtag,
+                                      DownloadProgressListener listener) {
+        if (downloadToFile(url, dest, useConditionalEtag, listener)) {
+            return true;
+        }
+        if (destroyed || !isNetworkAvailable()) {
+            return false;
+        }
+        try {
+            Thread.sleep(350);
+        } catch (InterruptedException ignored) {
+            return false;
+        }
+        return downloadToFile(url, dest, useConditionalEtag, listener);
+    }
+
+    private boolean downloadToFile(String url, File dest, boolean useConditionalEtag,
+                                   DownloadProgressListener listener) {
+        HttpURLConnection conn = null;
+        File tmp = new File(dest.getAbsolutePath() + ".tmp");
+        try {
+            URL u = new URL(url);
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(60000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) RVPageCache/" + APP_VERSION);
+            conn.setRequestProperty("Accept-Encoding", "gzip");
+            if (useConditionalEtag && dest.exists() && dest.length() > 0) {
+                String cachedEtag = readEtag(dest);
+                if (cachedEtag != null && !cachedEtag.isEmpty()) {
+                    conn.setRequestProperty("If-None-Match", cachedEtag);
+                }
+            }
+            int code = conn.getResponseCode();
+            if (code == 304 && dest.exists() && dest.length() > 0) {
+                // 服务器内容未变：零流量直接续期 24 小时
+                //noinspection ResultOfMethodCallIgnored
+                dest.setLastModified(System.currentTimeMillis());
+                return true;
+            }
+            if (code != 200) {
+                return false;
+            }
+            long wireTotal;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                wireTotal = conn.getContentLengthLong();
+            } else {
+                wireTotal = conn.getContentLength();
+            }
+            String encoding = conn.getContentEncoding();
+            boolean isGzip = encoding != null && encoding.toLowerCase(Locale.US).contains("gzip");
+            String serverEtag = conn.getHeaderField("ETag");
+
+            CountingInputStream wireIn = new CountingInputStream(conn.getInputStream());
+            InputStream decodedIn = isGzip ? new GZIPInputStream(wireIn, 16384) : wireIn;
+
+            FileOutputStream out = new FileOutputStream(tmp);
+            try {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = decodedIn.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (listener != null) {
+                        listener.onProgress(wireIn.getCount(), wireTotal);
+                    }
+                }
+                out.flush();
+            } finally {
+                try {
+                    out.close();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    decodedIn.close();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (tmp.length() <= 0) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                return false;
+            }
+            boolean ok = tmp.renameTo(dest);
+            if (!ok) {
+                //noinspection ResultOfMethodCallIgnored
+                dest.delete();
+                ok = tmp.renameTo(dest);
+            }
+            if (!ok) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                return false;
+            }
+            writeEtag(dest, serverEtag);
+            return true;
+        } catch (Throwable e) {
+            try {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            } catch (Throwable ignored) {
+            }
+            return false;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    private void startSyncPages(final boolean blockingUi, final boolean upgraded,
+                                final boolean forceRevalidateAll, final String lastUrl) {
+        if (syncRunning) {
+            return;
+        }
+        syncRunning = true;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (!blockingUi) {
+                        try {
+                            Thread.sleep(1500);
+                        } catch (InterruptedException ignored) {
+                        }
+                    }
+                    final List<SyncTarget> targets = buildSyncTargets(lastUrl);
+                    final int total = targets.size();
+                    boolean homeReady = false;
+                    final AtomicInteger doneCount = new AtomicInteger(0);
+                    final AtomicInteger failCount = new AtomicInteger(0);
+
+                    // 1. 优先同步首页，最快解锁「转后台同步，先进入总集」
+                    if (total > 0 && !destroyed) {
+                        final SyncTarget homeItem = targets.get(0);
+                        File homeFile = pageCacheFile(Uri.parse(homeItem.url));
+                        if (blockingUi && !syncInBackground) {
+                            updateSyncOverlayProgress("正在同步 " + homeItem.label + " (1/" + total + ")",
+                                    0, total, 0f, false);
+                        }
+                        boolean homeOk = true;
+                        synchronized (getFileLock(homeFile)) {
+                            boolean exists = homeFile.exists() && homeFile.length() > 0;
+                            boolean stale = !exists || forceRevalidateAll || !blockingUi
+                                    || (System.currentTimeMillis() - homeFile.lastModified() > PAGE_CACHE_TTL_MS);
+                            if (stale) {
+                                homeOk = downloadWithRetry(homeItem.url, homeFile, exists, null);
+                            }
+                        }
+                        if (homeOk || (homeFile.exists() && homeFile.length() > 0)) {
+                            homeReady = true;
+                        }
+                        if (!homeOk) {
+                            failCount.incrementAndGet();
+                        }
+                        doneCount.incrementAndGet();
+                        if (blockingUi && !syncInBackground) {
+                            updateSyncOverlayProgress(
+                                    (homeOk ? "已就绪 " : "跳过 ") + homeItem.label + " (1/" + total + ")",
+                                    1, total, 0f, homeReady);
+                        }
+                    }
+
+                    // 2. 剩余学科采用 3 线程并发拉取（按文件细粒度锁，速度提升 2-3 倍）
+                    final boolean allowSkipNow = homeReady;
+                    if (total > 1 && !destroyed) {
+                        int workers = Math.min(3, total - 1);
+                        ExecutorService pool = Executors.newFixedThreadPool(workers);
+                        for (int i = 1; i < total; i++) {
+                            final SyncTarget item = targets.get(i);
+                            pool.execute(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (destroyed) {
+                                        return;
+                                    }
+                                    while (!destroyed && foregroundFetches.get() > 0 && (!blockingUi || syncInBackground)) {
+                                        try {
+                                            Thread.sleep(220);
+                                        } catch (InterruptedException ignored) {
+                                            break;
+                                        }
+                                    }
+                                    File f = pageCacheFile(Uri.parse(item.url));
+                                    boolean ok = true;
+                                    synchronized (getFileLock(f)) {
+                                        boolean exists = f.exists() && f.length() > 0;
+                                        boolean stale = !exists || forceRevalidateAll
+                                                || (System.currentTimeMillis() - f.lastModified() > PAGE_CACHE_TTL_MS);
+                                        if (stale) {
+                                            ok = downloadWithRetry(item.url, f, exists, new DownloadProgressListener() {
+                                                private long lastUiMs;
+
+                                                @Override
+                                                public void onProgress(long readBytes, long totalBytes) {
+                                                    if (!blockingUi || syncInBackground) {
+                                                        return;
+                                                    }
+                                                    long now = System.currentTimeMillis();
+                                                    if (now - lastUiMs < 110) {
+                                                        return;
+                                                    }
+                                                    lastUiMs = now;
+                                                    int finished = doneCount.get();
+                                                    float frac = totalBytes > 0
+                                                            ? Math.min(0.95f, (float) readBytes / (float) totalBytes)
+                                                            : Math.min(0.8f, (float) readBytes / (float) (readBytes + 262144L));
+                                                    String detail = "正在并行同步 " + item.label + " ("
+                                                            + Math.min(total, finished + 1) + "/" + total + ") · "
+                                                            + formatBytes(readBytes);
+                                                    updateSyncOverlayProgress(detail, finished, total, frac * 0.85f, allowSkipNow);
+                                                }
+                                            });
+                                        }
+                                    }
+                                    if (!ok) {
+                                        failCount.incrementAndGet();
+                                    }
+                                    int finished = doneCount.incrementAndGet();
+                                    if (blockingUi && !syncInBackground) {
+                                        updateSyncOverlayProgress(
+                                                (ok ? "已就绪 " : "跳过 ") + item.label + " (" + finished + "/" + total + ")",
+                                                finished, total, 0f, allowSkipNow);
+                                    }
+                                }
+                            });
+                        }
+                        pool.shutdown();
+                        try {
+                            pool.awaitTermination(120, TimeUnit.SECONDS);
+                        } catch (InterruptedException ignored) {
+                            pool.shutdownNow();
+                        }
+                    }
+
+                    if (blockingUi && !syncInBackground) {
+                        if (!homeReady && failCount.get() == total) {
+                            mainHandler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (destroyed || !syncOverlayVisible) {
+                                        return;
+                                    }
+                                    syncItemText.setText("网络连接失败，无法拉取离线资料");
+                                    syncHintText.setText("请检查网络连接后重试");
+                                    syncRetryBtn.setVisibility(View.VISIBLE);
+                                    syncSkipBtn.setText("仍然进入");
+                                    syncSkipBtn.setVisibility(View.VISIBLE);
+                                }
+                            });
+                        } else {
+                            updateSyncOverlayProgress(
+                                    failCount.get() == 0 ? "离线资料已全部就绪 ✓" : "基础资料已就绪，正在进入…",
+                                    total, total, 0f, false);
+                            try {
+                                Thread.sleep(180);
+                            } catch (InterruptedException ignored) {
+                            }
+                            dismissSyncOverlayAndOpen(forceRevalidateAll);
+                        }
+                    }
+                } finally {
+                    syncRunning = false;
+                }
+            }
+        }, "rv-page-sync").start();
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024L) {
+            return bytes + " B";
+        }
+        if (bytes < 1024L * 1024L) {
+            return String.format(Locale.US, "%.0f KB", bytes / 1024.0);
+        }
+        return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    // =========================================================================
+    // 同风格 Soft UI 轻量胶囊提示 + 夜间按钮引导气泡 + 底部浮卡工具面板
+    // =========================================================================
+
+    private void setupSoftToast(FrameLayout root) {
+        softToastView = new TextView(this);
+        softToastView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        softToastView.setTypeface(Typeface.DEFAULT_BOLD);
+        softToastView.setGravity(Gravity.CENTER);
+        softToastView.setPadding(dp(18), dp(10), dp(18), dp(10));
+        softToastView.setMaxWidth(dp(310));
+        softToastView.setElevation(dp(18));
+        softToastView.setVisibility(View.GONE);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = dp(84);
+        root.addView(softToastView, lp);
+        styleSoftToast();
+    }
+
+    private void styleSoftToast() {
+        if (softToastView == null) {
+            return;
+        }
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(99));
+        if (nightMode) {
+            bg.setColor(0xEE1E2D45);
+            bg.setStroke(dp(1), 0x33FFFFFF);
+            softToastView.setTextColor(0xFFF1F5F9);
+        } else {
+            bg.setColor(0xE80F2744);
+            bg.setStroke(dp(1), 0x24FFFFFF);
+            softToastView.setTextColor(0xFFFFFFFF);
+        }
+        softToastView.setBackground(bg);
+    }
+
+    private void showSoftToast(final String message) {
+        if (message == null || message.isEmpty()) {
+            return;
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || softToastView == null) {
+                    return;
+                }
+                if (softToastHideTask != null) {
+                    mainHandler.removeCallbacks(softToastHideTask);
+                }
+                styleSoftToast();
+                softToastView.setText(message);
+                softToastView.animate().cancel();
+                if (softToastView.getVisibility() != View.VISIBLE) {
+                    softToastView.setAlpha(0f);
+                    softToastView.setTranslationY(dp(12));
+                    softToastView.setVisibility(View.VISIBLE);
+                }
+                softToastView.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(200)
+                        .setInterpolator(new DecelerateInterpolator(1.6f))
+                        .start();
+                softToastHideTask = new Runnable() {
+                    @Override
+                    public void run() {
+                        if (softToastView == null) {
+                            return;
+                        }
+                        softToastView.animate()
+                                .alpha(0f)
+                                .translationY(dp(8))
+                                .setDuration(180)
+                                .withEndAction(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (softToastView != null) {
+                                            softToastView.setVisibility(View.GONE);
+                                        }
+                                    }
+                                })
+                                .start();
+                    }
+                };
+                mainHandler.postDelayed(softToastHideTask, 2300L);
+            }
+        });
+    }
+
+    private void setupToolsHintPill(FrameLayout root) {
+        toolsHintPill = new LinearLayout(this);
+        toolsHintPill.setOrientation(LinearLayout.HORIZONTAL);
+        toolsHintPill.setGravity(Gravity.CENTER_VERTICAL);
+        toolsHintPill.setPadding(dp(12), dp(8), dp(13), dp(8));
+        toolsHintPill.setElevation(dp(8));
+        toolsHintPill.setClickable(true);
+        toolsHintPill.setFocusable(true);
+        toolsHintPill.setVisibility(View.GONE);
+
+        toolsHintDot = new View(this);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dotLp.rightMargin = dp(7);
+        toolsHintPill.addView(toolsHintDot, dotLp);
+
+        toolsHintText = new TextView(this);
+        toolsHintText.setText("轻点切日夜 · 长按开工具面板");
+        toolsHintText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        toolsHintText.setTypeface(Typeface.DEFAULT_BOLD);
+        toolsHintText.setSingleLine(true);
+        toolsHintPill.addView(toolsHintText);
+
+        toolsHintPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissToolsHint(true);
+                showToolsSheet();
+            }
+        });
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.BOTTOM);
+        lp.rightMargin = dp(70);
+        lp.bottomMargin = dp(28);
+        root.addView(toolsHintPill, lp);
+        styleToolsHintPill();
+    }
+
+    private void styleToolsHintPill() {
+        if (toolsHintPill == null) {
+            return;
+        }
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(99));
+        GradientDrawable dotBg = new GradientDrawable();
+        dotBg.setShape(GradientDrawable.OVAL);
+        if (nightMode) {
+            bg.setColor(0xF0152236);
+            bg.setStroke(dp(1), 0x337DD3FC);
+            toolsHintText.setTextColor(0xFFE2E8F0);
+            dotBg.setColor(0xFF38BDF8);
+        } else {
+            bg.setColor(0xF5FFFFFF);
+            bg.setStroke(dp(1), 0x1F0F2744);
+            toolsHintText.setTextColor(0xFF0F2744);
+            dotBg.setColor(0xFF2563EB);
+        }
+        toolsHintPill.setBackground(bg);
+        toolsHintDot.setBackground(dotBg);
+    }
+
+    private void scheduleToolsHintIfNeeded() {
+        if (destroyed || toolsHintScheduled || syncOverlayVisible || toolsSheetVisible) {
+            return;
+        }
+        SharedPreferences sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (sp.getInt(KEY_TOOLS_HINT_SEEN, 0) >= APP_VERSION_CODE) {
+            return;
+        }
+        toolsHintScheduled = true;
+        mainHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || syncOverlayVisible || toolsSheetVisible || toolsHintPill == null) {
+                    toolsHintScheduled = false;
+                    return;
+                }
+                if (pageLoadOverlay != null && pageLoadOverlay.getVisibility() == View.VISIBLE) {
+                    toolsHintScheduled = false;
+                    return;
+                }
+                styleToolsHintPill();
+                toolsHintPill.animate().cancel();
+                toolsHintPill.setAlpha(0f);
+                toolsHintPill.setTranslationX(dp(14));
+                toolsHintPill.setVisibility(View.VISIBLE);
+                toolsHintPill.animate()
+                        .alpha(1f)
+                        .translationX(0f)
+                        .setDuration(260)
+                        .setInterpolator(new DecelerateInterpolator(1.8f))
+                        .start();
+                if (toolsHintAutoHideTask != null) {
+                    mainHandler.removeCallbacks(toolsHintAutoHideTask);
+                }
+                toolsHintAutoHideTask = new Runnable() {
+                    @Override
+                    public void run() {
+                        dismissToolsHint(true);
+                    }
+                };
+                mainHandler.postDelayed(toolsHintAutoHideTask, 6200L);
+            }
+        }, 700L);
+    }
+
+    private void dismissToolsHint(boolean markSeen) {
+        if (toolsHintAutoHideTask != null) {
+            mainHandler.removeCallbacks(toolsHintAutoHideTask);
+            toolsHintAutoHideTask = null;
+        }
+        if (markSeen) {
+            getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit().putInt(KEY_TOOLS_HINT_SEEN, APP_VERSION_CODE).apply();
+        }
+        if (toolsHintPill == null || toolsHintPill.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        toolsHintPill.animate().cancel();
+        toolsHintPill.animate()
+                .alpha(0f)
+                .translationX(dp(10))
+                .setDuration(180)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (toolsHintPill != null) {
+                            toolsHintPill.setVisibility(View.GONE);
+                        }
+                    }
+                })
+                .start();
+    }
+
+    private void setupToolsSheet(FrameLayout root) {
+        toolsOverlay = new FrameLayout(this);
+        toolsOverlay.setBackgroundColor(0x7809111E);
+        toolsOverlay.setClickable(true);
+        toolsOverlay.setFocusable(true);
+        toolsOverlay.setVisibility(View.GONE);
+        toolsOverlay.setElevation(dp(14));
+        toolsOverlay.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideToolsSheet();
+            }
+        });
+
+        toolsSheet = new LinearLayout(this);
+        toolsSheet.setOrientation(LinearLayout.VERTICAL);
+        toolsSheet.setPadding(dp(18), dp(10), dp(18), dp(16));
+        toolsSheet.setElevation(dp(14));
+        toolsSheet.setClickable(true);
+
+        toolsHandle = new View(this);
+        LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams(dp(36), dp(4));
+        handleLp.gravity = Gravity.CENTER_HORIZONTAL;
+        handleLp.bottomMargin = dp(12);
+        toolsSheet.addView(toolsHandle, handleLp);
+
+        // 顶栏：标题 + 版本徽章 + 圆形关闭按钮
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        toolsTitleText = new TextView(this);
+        toolsTitleText.setText("{{APP_NAME}}工具箱");
+        toolsTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        toolsTitleText.setTypeface(Typeface.DEFAULT_BOLD);
+        headerRow.addView(toolsTitleText);
+
+        toolsVerBadge = new TextView(this);
+        toolsVerBadge.setText("v" + APP_VERSION);
+        toolsVerBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        toolsVerBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        toolsVerBadge.setPadding(dp(8), dp(2), dp(8), dp(2));
+        LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        verLp.leftMargin = dp(8);
+        headerRow.addView(toolsVerBadge, verLp);
+
+        View spacer = new View(this);
+        headerRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        toolsCloseBtn = new TextView(this);
+        toolsCloseBtn.setText("✕");
+        toolsCloseBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        toolsCloseBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        toolsCloseBtn.setGravity(Gravity.CENTER);
+        toolsCloseBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideToolsSheet();
+            }
+        });
+        headerRow.addView(toolsCloseBtn, new LinearLayout.LayoutParams(dp(30), dp(30)));
+
+        LinearLayout.LayoutParams hdrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hdrLp.bottomMargin = dp(12);
+        toolsSheet.addView(headerRow, hdrLp);
+
+        // Soft UI 状态概览卡
+        toolsStatBox = new LinearLayout(this);
+        toolsStatBox.setOrientation(LinearLayout.VERTICAL);
+        toolsStatBox.setPadding(dp(14), dp(11), dp(14), dp(11));
+
+        LinearLayout statTop = new LinearLayout(this);
+        statTop.setOrientation(LinearLayout.HORIZONTAL);
+        statTop.setGravity(Gravity.CENTER_VERTICAL);
+
+        toolsStatPrimary = new TextView(this);
+        toolsStatPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        toolsStatPrimary.setTypeface(Typeface.DEFAULT_BOLD);
+        statTop.addView(toolsStatPrimary, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        toolsStatSize = new TextView(this);
+        toolsStatSize.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        toolsStatSize.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        toolsStatSize.setPadding(dp(8), dp(2), dp(8), dp(2));
+        statTop.addView(toolsStatSize);
+
+        toolsStatBox.addView(statTop, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        toolsStatSub = new TextView(this);
+        toolsStatSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        LinearLayout.LayoutParams statSubLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statSubLp.topMargin = dp(4);
+        toolsStatBox.addView(toolsStatSub, statSubLp);
+
+        LinearLayout.LayoutParams statBoxLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statBoxLp.bottomMargin = dp(12);
+        toolsSheet.addView(toolsStatBox, statBoxLp);
+
+        // 操作项滚动容器（适配小屏与横屏）
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        toolsActionList = new LinearLayout(this);
+        toolsActionList.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(toolsActionList, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        scrollLp.bottomMargin = dp(12);
+        toolsSheet.addView(scroll, scrollLp);
+
+        // 底部柔和完成按钮
+        toolsDoneBtn = new TextView(this);
+        toolsDoneBtn.setText("完成");
+        toolsDoneBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        toolsDoneBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        toolsDoneBtn.setGravity(Gravity.CENTER);
+        toolsDoneBtn.setPadding(dp(16), dp(11), dp(16), dp(11));
+        toolsDoneBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideToolsSheet();
+            }
+        });
+        toolsSheet.addView(toolsDoneBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        int sheetW = Math.min(dp(420), getResources().getDisplayMetrics().widthPixels - dp(24));
+        FrameLayout.LayoutParams sheetLp = new FrameLayout.LayoutParams(
+                sheetW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        sheetLp.bottomMargin = dp(14);
+        toolsOverlay.addView(toolsSheet, sheetLp);
+        root.addView(toolsOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        styleToolsSheet();
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private View buildToolsActionItem(String iconText, int accentBg, int accentFg,
+                                      String title, String subtitle, String rightTag,
+                                      final Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(11), dp(12), dp(11));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        GradientDrawable rowBg = new GradientDrawable();
+        rowBg.setCornerRadius(dp(14));
+        if (nightMode) {
+            rowBg.setColor(0xFF1A283F);
+            rowBg.setStroke(dp(1), 0x1AFFFFFF);
+        } else {
+            rowBg.setColor(0xFFF6F9FE);
+            rowBg.setStroke(dp(1), 0x140F2744);
+        }
+        row.setBackground(rowBg);
+
+        TextView icon = new TextView(this);
+        icon.setText(iconText);
+        icon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        icon.setTypeface(Typeface.DEFAULT_BOLD);
+        icon.setTextColor(accentFg);
+        icon.setGravity(Gravity.CENTER);
+        GradientDrawable iconBg = new GradientDrawable();
+        iconBg.setCornerRadius(dp(10));
+        iconBg.setColor(accentBg);
+        icon.setBackground(iconBg);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        iconLp.rightMargin = dp(12);
+        row.addView(icon, iconLp);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tView = new TextView(this);
+        tView.setText(title);
+        tView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tView.setTypeface(Typeface.DEFAULT_BOLD);
+        tView.setTextColor(nightMode ? 0xFFF1F5F9 : 0xFF0F2744);
+        textCol.addView(tView);
+
+        TextView sView = new TextView(this);
+        sView.setText(subtitle);
+        sView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        sView.setTextColor(nightMode ? 0xFF94A3B8 : 0xFF64748B);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sLp.topMargin = dp(2);
+        textCol.addView(sView, sLp);
+
+        row.addView(textCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (rightTag != null && !rightTag.isEmpty()) {
+            TextView tag = new TextView(this);
+            tag.setText(rightTag);
+            tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            tag.setTypeface(Typeface.DEFAULT_BOLD);
+            tag.setPadding(dp(8), dp(3), dp(8), dp(3));
+            GradientDrawable tagBg = new GradientDrawable();
+            tagBg.setCornerRadius(dp(99));
+            tagBg.setColor(nightMode ? 0x2638BDF8 : 0x181D4ED8);
+            tag.setBackground(tagBg);
+            tag.setTextColor(nightMode ? 0xFF7DD3FC : 0xFF1D4ED8);
+            LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tagLp.leftMargin = dp(8);
+            row.addView(tag, tagLp);
+        } else {
+            TextView arrow = new TextView(this);
+            arrow.setText("›");
+            arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+            arrow.setTextColor(nightMode ? 0xFF64748B : 0xFF94A3B8);
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            aLp.leftMargin = dp(8);
+            row.addView(arrow, aLp);
+        }
+
+        row.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                int act = event.getActionMasked();
+                if (act == MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.985f).scaleY(0.985f).setDuration(90).start();
+                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(130).start();
+                }
+                return false;
+            }
+        });
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (action != null) {
+                    action.run();
+                }
+            }
+        });
+        return row;
+    }
+
+    private void populateToolsSheet() {
+        if (toolsActionList == null) {
+            return;
+        }
+        List<SyncTarget> targets = buildSyncTargets(null);
+        int cachedPages = 0;
+        long totalBytes = 0;
+        for (SyncTarget t : targets) {
+            File f = pageCacheFile(Uri.parse(t.url));
+            if (f.exists() && f.length() > 0) {
+                cachedPages++;
+                totalBytes += f.length();
+            }
+        }
+        toolsStatPrimary.setText("离线资料缓存 · " + cachedPages + " / " + targets.size() + " 页已就绪");
+        toolsStatSize.setText(formatBytes(totalBytes));
+        toolsStatSub.setText((nightMode ? "当前夜间护眼模式" : "当前日间清透模式")
+                + " · " + (isNetworkAvailable() ? "网络在线" : "离线可用"));
+
+        toolsActionList.removeAllViews();
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        itemLp.bottomMargin = dp(8);
+
+        String curPageUrl = webView != null ? webView.getUrl() : null;
+        if (!isHomePageUrl(curPageUrl)) {
+            toolsActionList.addView(buildToolsActionItem(
+                    "⌂",
+                    nightMode ? 0x2938BDF8 : 0x1A0284C7,
+                    nightMode ? 0xFF7DD3FC : 0xFF0369A1,
+                    "返回{{APP_NAME}}首页",
+                    "快速回到学科总目录页",
+                    null,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            hideToolsSheet();
+                            navigateBackToHome();
+                        }
+                    }), itemLp);
+        }
+
+        toolsActionList.addView(buildToolsActionItem(
+                nightMode ? "☀" : "☾",
+                nightMode ? 0x29FBBF24 : 0x1F1E3A8A,
+                nightMode ? 0xFFFBBF24 : 0xFF1E3A8A,
+                nightMode ? "切换为日间模式" : "切换为夜间护眼模式",
+                "单点右下角浮钮也可随时一键切换",
+                nightMode ? "夜间中" : "日间中",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        toggleNightMode();
+                        styleToolsSheet();
+                        populateToolsSheet();
+                    }
+                }), itemLp);
+
+        toolsActionList.addView(buildToolsActionItem(
+                "↻",
+                nightMode ? 0x2938BDF8 : 0x1A0284C7,
+                nightMode ? 0xFF7DD3FC : 0xFF0369A1,
+                "刷新当前页面副本",
+                "从服务器重新拉取当前页最新内容并重载",
+                null,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        hideToolsSheet();
+                        refreshCurrentPageCache();
+                    }
+                }), itemLp);
+
+        toolsActionList.addView(buildToolsActionItem(
+                "⇄",
+                nightMode ? 0x2934D399 : 0x1A059669,
+                nightMode ? 0xFF6EE7B7 : 0xFF047857,
+                "省流同步全部离线资料",
+                "按 ETag 校验更新，仅下载有变动的学科",
+                null,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        hideToolsSheet();
+                        String last = webView != null ? webView.getUrl() : "";
+                        showSyncOverlay(false, buildSyncTargets(last).size());
+                        syncSubText.setText("正在按 ETag 校验离线资料是否有更新…");
+                        startSyncPages(true, false, true, last);
+                    }
+                }), itemLp);
+
+        toolsActionList.addView(buildToolsActionItem(
+                "⬇",
+                nightMode ? 0x29FB923C : 0x1AD97706,
+                nightMode ? 0xFFFDBA74 : 0xFFB45309,
+                "强制重下全部离线包",
+                "清空本地旧缓存并重新同步全部复习页面",
+                null,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        hideToolsSheet();
+                        String last = webView != null ? webView.getUrl() : "";
+                        clearPageCacheDir();
+                        showSyncOverlay(false, buildSyncTargets(last).size());
+                        syncSubText.setText("已清理旧缓存，正在重新拉取全部离线页面");
+                        startSyncPages(true, false, true, last);
+                    }
+                }), itemLp);
+
+        LinearLayout.LayoutParams lastLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        toolsActionList.addView(buildToolsActionItem(
+                "↑",
+                nightMode ? 0x29A78BFA : 0x1A4F46E5,
+                nightMode ? 0xFFC4B5FD : 0xFF4338CA,
+                "检查客户端版本更新",
+                "当前版本 v" + APP_VERSION + "（Build " + APP_VERSION_CODE + "）",
+                null,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        hideToolsSheet();
+                        if (webView != null) {
+                            webView.evaluateJavascript(
+                                    "window.__rvCheckUpdate ? window.__rvCheckUpdate() : void 0", null);
+                            showSoftToast("正在向服务器检查更新（当前 v" + APP_VERSION + "）");
+                        }
+                    }
+                }), lastLp);
+    }
+
+    private void styleToolsSheet() {
+        if (toolsSheet == null) {
+            return;
+        }
+        GradientDrawable sheetBg = new GradientDrawable();
+        sheetBg.setCornerRadius(dp(24));
+        GradientDrawable handleBg = new GradientDrawable();
+        handleBg.setCornerRadius(dp(99));
+        GradientDrawable verBg = new GradientDrawable();
+        verBg.setCornerRadius(dp(99));
+        GradientDrawable closeBg = new GradientDrawable();
+        closeBg.setShape(GradientDrawable.OVAL);
+        GradientDrawable statBg = new GradientDrawable();
+        statBg.setCornerRadius(dp(14));
+        GradientDrawable sizeBg = new GradientDrawable();
+        sizeBg.setCornerRadius(dp(99));
+        GradientDrawable doneBg = new GradientDrawable();
+        doneBg.setCornerRadius(dp(13));
+
+        if (nightMode) {
+            sheetBg.setColor(0xFF131E30);
+            sheetBg.setStroke(dp(1), 0x24FFFFFF);
+            handleBg.setColor(0x40FFFFFF);
+            toolsTitleText.setTextColor(0xFFF1F5F9);
+            verBg.setColor(0x2638BDF8);
+            toolsVerBadge.setTextColor(0xFF7DD3FC);
+            closeBg.setColor(0x16FFFFFF);
+            toolsCloseBtn.setTextColor(0xFFCBD5E1);
+            statBg.setColor(0xFF0D1626);
+            statBg.setStroke(dp(1), 0x1AFFFFFF);
+            toolsStatPrimary.setTextColor(0xFFE2E8F0);
+            sizeBg.setColor(0x2434D399);
+            toolsStatSize.setTextColor(0xFF6EE7B7);
+            toolsStatSub.setTextColor(0xFF94A3B8);
+            doneBg.setColor(0x16FFFFFF);
+            doneBg.setStroke(dp(1), 0x24FFFFFF);
+            toolsDoneBtn.setTextColor(0xFFE2E8F0);
+        } else {
+            sheetBg.setColor(0xFFFFFFFF);
+            sheetBg.setStroke(dp(1), 0x180F2744);
+            handleBg.setColor(0x260F2744);
+            toolsTitleText.setTextColor(0xFF0F2744);
+            verBg.setColor(0x181D4ED8);
+            toolsVerBadge.setTextColor(0xFF1D4ED8);
+            closeBg.setColor(0x100F2744);
+            toolsCloseBtn.setTextColor(0xFF475569);
+            statBg.setColor(0xFFEEF3FA);
+            statBg.setStroke(dp(1), 0x140F2744);
+            toolsStatPrimary.setTextColor(0xFF0F2744);
+            sizeBg.setColor(0x1A059669);
+            toolsStatSize.setTextColor(0xFF047857);
+            toolsStatSub.setTextColor(0xFF64748B);
+            doneBg.setColor(0xFFF1F5F9);
+            doneBg.setStroke(dp(1), 0x160F2744);
+            toolsDoneBtn.setTextColor(0xFF1E3A5F);
+        }
+        toolsSheet.setBackground(sheetBg);
+        toolsHandle.setBackground(handleBg);
+        toolsVerBadge.setBackground(verBg);
+        toolsCloseBtn.setBackground(closeBg);
+        toolsStatBox.setBackground(statBg);
+        toolsStatSize.setBackground(sizeBg);
+        toolsDoneBtn.setBackground(doneBg);
+    }
+
+    private void showToolsSheet() {
+        if (destroyed || toolsOverlay == null || syncOverlayVisible) {
+            return;
+        }
+        dismissToolsHint(true);
+        styleToolsSheet();
+        populateToolsSheet();
+        toolsSheetVisible = true;
+        toolsOverlay.animate().cancel();
+        toolsSheet.animate().cancel();
+        toolsOverlay.setAlpha(0f);
+        toolsOverlay.setVisibility(View.VISIBLE);
+        toolsSheet.setTranslationY(dp(34));
+        toolsSheet.setAlpha(0.92f);
+        toolsOverlay.animate().alpha(1f).setDuration(180).start();
+        toolsSheet.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(240)
+                .setInterpolator(new DecelerateInterpolator(2.0f))
+                .start();
+    }
+
+    private void hideToolsSheet() {
+        if (!toolsSheetVisible || toolsOverlay == null) {
+            return;
+        }
+        toolsSheetVisible = false;
+        toolsOverlay.animate().cancel();
+        toolsSheet.animate().cancel();
+        toolsSheet.animate()
+                .translationY(dp(26))
+                .alpha(0f)
+                .setDuration(160)
+                .start();
+        toolsOverlay.animate()
+                .alpha(0f)
+                .setDuration(170)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (toolsOverlay != null) {
+                            toolsOverlay.setVisibility(View.GONE);
+                            toolsOverlay.setAlpha(1f);
+                            toolsSheet.setAlpha(1f);
+                            toolsSheet.setTranslationY(0f);
+                        }
+                    }
+                })
+                .start();
+    }
+
+    private void setupThemeVeil(FrameLayout root) {
+        themeVeilView = new View(this);
+        themeVeilView.setVisibility(View.GONE);
+        themeVeilView.setClickable(false);
+        themeVeilView.setFocusable(false);
+        themeVeilView.setElevation(dp(5));
+        root.addView(themeVeilView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void animateNightButtonIconFlip() {
+        if (nightBtn == null) {
+            return;
+        }
+        nightBtn.animate().cancel();
+        nightBtn.animate()
+                .rotation(90f)
+                .scaleX(0.76f)
+                .scaleY(0.76f)
+                .setDuration(105)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (destroyed || nightBtn == null) {
+                            return;
+                        }
+                        updateNightButton();
+                        nightBtn.setRotation(-90f);
+                        nightBtn.animate()
+                                .rotation(0f)
+                                .scaleX(1f)
+                                .scaleY(1f)
+                                .setDuration(190)
+                                .setInterpolator(new DecelerateInterpolator(1.8f))
+                                .start();
+                    }
+                })
+                .start();
+    }
+
+    private void toggleNightMode() {
+        nightMode = !nightMode;
+        SharedPreferences sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        sp.edit().putBoolean(KEY_NIGHT, nightMode).apply();
+
+        if (pendingThemeApplyTask != null) {
+            mainHandler.removeCallbacks(pendingThemeApplyTask);
+            pendingThemeApplyTask = null;
+        }
+        animateNightButtonIconFlip();
+
+        final boolean targetNight = nightMode;
+        final Runnable applyAllSync = new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed) {
+                    return;
+                }
+                applyNightMode(targetNight, true);
+                applyContainerColors(false);
+                if (toolsSheetVisible) {
+                    populateToolsSheet();
+                }
+                if (webView != null) {
+                    webView.evaluateJavascript("window.__rvToneSend&&window.__rvToneSend()", null);
+                }
+            }
+        };
+
+        if (themeVeilView == null || container == null || !themeVeilView.isAttachedToWindow()) {
+            applyAllSync.run();
+            return;
+        }
+
+        int veilColor = targetNight ? PAGE_BG_NIGHT : 0xFFE4EBF5;
+        themeVeilView.animate().cancel();
+        themeVeilView.setBackgroundColor(veilColor);
+        themeVeilView.setAlpha(1f);
+        themeVeilView.setVisibility(View.VISIBLE);
+
+        int w = container.getWidth() > 0 ? container.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int h = container.getHeight() > 0 ? container.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        int cx = (nightBtn != null && nightBtn.getWidth() > 0)
+                ? (int) (nightBtn.getX() + nightBtn.getWidth() * 0.5f)
+                : (w - dp(37));
+        int cy = (nightBtn != null && nightBtn.getHeight() > 0)
+                ? (int) (nightBtn.getY() + nightBtn.getHeight() * 0.5f)
+                : (h - dp(45));
+        float maxR = (float) Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
+
+        // 涟漪推进到半屏时在幕布后同步切完网页 CSS、顶栏挖孔条与原生卡片，彻底消除先后撕裂
+        pendingThemeApplyTask = applyAllSync;
+        mainHandler.postDelayed(pendingThemeApplyTask, 105L);
+
+        try {
+            Animator reveal = ViewAnimationUtils.createCircularReveal(themeVeilView, cx, cy, dp(22), maxR);
+            reveal.setDuration(235);
+            reveal.setInterpolator(new DecelerateInterpolator(1.6f));
+            reveal.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (destroyed || themeVeilView == null) {
+                        return;
+                    }
+                    // 留 45ms 让 Chromium 提交新主题首帧，再柔和散去幕布，确保上下 100% 同步呈现
+                    themeVeilView.animate()
+                            .alpha(0f)
+                            .setStartDelay(45)
+                            .setDuration(190)
+                            .withEndAction(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (themeVeilView != null) {
+                                        themeVeilView.setVisibility(View.GONE);
+                                        themeVeilView.setAlpha(1f);
+                                    }
+                                }
+                            })
+                            .start();
+                }
+            });
+            reveal.start();
+        } catch (Throwable ignored) {
+            applyAllSync.run();
+            themeVeilView.setVisibility(View.GONE);
+        }
+    }
+
+    private void refreshCurrentPageCache() {
+        if (webView == null) {
+            return;
+        }
+        final String curUrl = webView.getUrl();
+        if (curUrl == null || !isPageUrl(Uri.parse(curUrl))) {
+            webView.reload();
+            return;
+        }
+        final Uri uri = Uri.parse(curUrl);
+        final File f = pageCacheFile(uri);
+        final String label = resolvePageLabel(uri);
+        final int accent = resolvePageAccent(uri);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                foregroundFetches.incrementAndGet();
+                try {
+                    synchronized (getFileLock(f)) {
+                        showOrUpdatePageLoadOverlay(label, accent, 0, -1);
+                        final boolean ok = downloadWithRetry(curUrl, f, false, new DownloadProgressListener() {
+                            private long lastUiMs;
+
+                            @Override
+                            public void onProgress(long readBytes, long totalBytes) {
+                                long now = System.currentTimeMillis();
+                                if (now - lastUiMs >= 90 || (totalBytes > 0 && readBytes >= totalBytes)) {
+                                    lastUiMs = now;
+                                    showOrUpdatePageLoadOverlay(label, accent, readBytes, totalBytes);
+                                }
+                            }
+                        });
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                hidePageLoadOverlay();
+                                if (destroyed || webView == null) {
+                                    return;
+                                }
+                                if (ok) {
+                                    webView.reload();
+                                    showSoftToast(label + " 已更新到最新副本");
+                                } else {
+                                    showSoftToast("刷新失败，已保留本地缓存");
+                                }
+                            }
+                        });
+                    }
+                } finally {
+                    foregroundFetches.decrementAndGet();
+                }
+            }
+        }, "rv-refresh-cur").start();
+    }
+
+    // =========================================================================
+    // 主题、沉浸、平滑挖孔色条与夜间模式
+    // =========================================================================
+
+    private int dp(int value) {
+        return Math.round(getResources().getDisplayMetrics().density * value);
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupNightButton(FrameLayout root) {
+        nightBtn = new ImageButton(this);
+        nightBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        int pad = dp(10);
+        nightBtn.setPadding(pad, pad, pad, pad);
+        nightBtn.setElevation(dp(6));
+        nightBtn.setClickable(true);
+        nightBtn.setFocusable(true);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                dp(46), dp(46), Gravity.END | Gravity.BOTTOM);
+        lp.rightMargin = dp(14);
+        lp.bottomMargin = dp(22);
+        root.addView(nightBtn, lp);
+        updateNightButton();
+
+        // 触觉按压缩放动效
+        nightBtn.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                int act = event.getActionMasked();
+                if (act == MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(100).start();
+                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(130).start();
+                }
+                return false;
+            }
+        });
+        nightBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissToolsHint(true);
+                toggleNightMode();
+            }
+        });
+        // 长按呼出同风格 Soft UI 工具箱（带物理触觉反馈）
+        nightBtn.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                showToolsSheet();
+                return true;
+            }
+        });
+    }
+
+    private void updateNightButton() {
+        if (nightBtn == null) {
+            return;
+        }
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        if (nightMode) {
+            bg.setColor(0xE61A2A42);
+            bg.setStroke(dp(1), 0x88FFD98A);
+            nightBtn.setImageResource(R.drawable.ic_sun);
+            nightBtn.setContentDescription("切换日间模式（长按打开工具箱）");
+        } else {
+            bg.setColor(0xCC162B47);
+            bg.setStroke(dp(1), 0x55FFFFFF);
+            nightBtn.setImageResource(R.drawable.ic_moon);
+            nightBtn.setContentDescription("切换夜晚模式（长按打开工具箱）");
+        }
+        nightBtn.setBackground(bg);
+    }
+
+    private void applyContainerColors() {
+        applyContainerColors(true);
+    }
+
+    private void applyContainerColors(boolean animateTopBar) {
+        int bg = nightMode ? PAGE_BG_NIGHT : PAGE_BG;
+        if (container != null) {
+            container.setBackgroundColor(bg);
+        }
+        if (webView != null) {
+            webView.setBackgroundColor(bg);
+        }
+        if (topProgressFill != null) {
+            topProgressFill.setBackgroundColor(nightMode ? 0xFF38BDF8 : 0xFF2563EB);
+        }
+        styleSyncOverlay();
+        styleToolsHintPill();
+        styleToolsSheet();
+        styleSoftToast();
+        setTopBarColor(toneOverride != 0
+                ? toneOverride
+                : resolveTopColorByUrl(webView != null ? webView.getUrl() : null), animateTopBar);
+    }
+
+    private int resolveTopColorByUrl(String url) {
+        if (url != null && url.length() > 0) {
+            String decoded = url;
+            try {
+                decoded = Uri.decode(url);
+            } catch (Exception ignored) {
+            }
+            for (int i = 0; i < SUBJECT_KEYS.length; i++) {
+                if (decoded.contains(SUBJECT_KEYS[i])) {
+                    return SUBJECT_COLORS[i];
+                }
+            }
+        }
+        return nightMode ? TOP_BG_NIGHT : TOP_BG_DAY;
+    }
+
+    private void applyCutoutInsets(int left, int top, int right, int bottom) {
+        int l = Math.max(0, left);
+        int t = Math.max(0, top);
+        int r = Math.max(0, right);
+        int b = Math.max(0, bottom);
+        safeTopInset = t;
+        safeRightInset = r;
+        safeBottomInset = b;
+        if (topBand != null) {
+            ViewGroup.LayoutParams lp = topBand.getLayoutParams();
+            if (lp != null) {
+                lp.height = t;
+                topBand.setLayoutParams(lp);
+            }
+            topBand.setVisibility(t > 0 ? View.VISIBLE : View.GONE);
+        }
+        if (topProgressTrack != null) {
+            ViewGroup.LayoutParams lp = topProgressTrack.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams mlp = (FrameLayout.LayoutParams) lp;
+                mlp.topMargin = t;
+                topProgressTrack.setLayoutParams(mlp);
+            }
+        }
+        if (webView != null) {
+            ViewGroup.LayoutParams lp = webView.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams mlp = (FrameLayout.LayoutParams) lp;
+                mlp.setMargins(l, t, r, b);
+                webView.setLayoutParams(mlp);
+            }
+        }
+        if (nightBtn != null) {
+            ViewGroup.LayoutParams lp = nightBtn.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams mlp = (FrameLayout.LayoutParams) lp;
+                mlp.rightMargin = dp(14) + r;
+                mlp.bottomMargin = dp(22) + b;
+                nightBtn.setLayoutParams(mlp);
+            }
+        }
+        if (toolsHintPill != null) {
+            ViewGroup.LayoutParams lp = toolsHintPill.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams mlp = (FrameLayout.LayoutParams) lp;
+                mlp.rightMargin = dp(70) + r;
+                mlp.bottomMargin = dp(28) + b;
+                toolsHintPill.setLayoutParams(mlp);
+            }
+        }
+        if (toolsSheet != null) {
+            ViewGroup.LayoutParams lp = toolsSheet.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams mlp = (FrameLayout.LayoutParams) lp;
+                mlp.bottomMargin = dp(14) + b;
+                toolsSheet.setLayoutParams(mlp);
+            }
+        }
+    }
+
+    private void setTopBarColor(int color, boolean animate) {
+        if (topBand == null) {
+            topColor = color;
+            return;
+        }
+        if (topColor == color) {
+            topBand.setBackgroundColor(color);
+            return;
+        }
+        int from = topColor;
+        topColor = color;
+        if (topColorAnimator != null) {
+            topColorAnimator.cancel();
+            topColorAnimator = null;
+        }
+        if (!animate) {
+            topBand.setBackgroundColor(color);
+            return;
+        }
+        topColorAnimator = ValueAnimator.ofObject(new ArgbEvaluator(), from, color);
+        topColorAnimator.setDuration(180);
+        topColorAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator animation) {
+                if (topBand != null) {
+                    topBand.setBackgroundColor((Integer) animation.getAnimatedValue());
+                }
+            }
+        });
+        topColorAnimator.start();
+    }
+
+    private static int clampByte(int v) {
+        return Math.max(0, Math.min(255, v));
+    }
+
+    private int parseColorValue(String value) {
+        if (value == null) {
+            return 0;
+        }
+        String s = value.trim();
+        if (s.isEmpty() || "null".equals(s)) {
+            return 0;
+        }
+        try {
+            Matcher m = Pattern.compile("rgba?\\(\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})").matcher(s);
+            if (m.find()) {
+                return Color.rgb(clampByte(Integer.parseInt(m.group(1))),
+                        clampByte(Integer.parseInt(m.group(2))),
+                        clampByte(Integer.parseInt(m.group(3))));
+            }
+            m = Pattern.compile("#([0-9a-fA-F]{6})").matcher(s);
+            if (m.find()) {
+                return Color.parseColor("#" + m.group(1));
+            }
+            m = Pattern.compile("#([0-9a-fA-F]{3})\\b").matcher(s);
+            if (m.find()) {
+                String h = m.group(1);
+                return Color.parseColor("#" + h.charAt(0) + h.charAt(0) + h.charAt(1)
+                        + h.charAt(1) + h.charAt(2) + h.charAt(2));
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
+    private void injectToneWatch() {
+        if (webView == null) {
+            return;
+        }
+        webView.evaluateJavascript(TONE_WATCH_JS, null);
+    }
+
+    private String loadQuotedNightCss() {
+        if (quotedNightCss != null) {
+            return quotedNightCss;
+        }
+        if (nightCss == null) {
+            String css = "";
+            try (InputStream in = getResources().openRawResource(R.raw.night)) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    bos.write(buf, 0, n);
+                }
+                css = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                css = "";
+            }
+            nightCss = css;
+        }
+        quotedNightCss = JSONObject.quote(nightCss);
+        return quotedNightCss;
+    }
+
+    private void applyNightMode(boolean on) {
+        applyNightMode(on, true);
+    }
+
+    private void applyNightMode(boolean on, boolean injectFullCss) {
+        if (webView == null) {
+            return;
+        }
+        String js;
+        if (on) {
+            if (injectFullCss) {
+                String quoted = loadQuotedNightCss();
+                js = "(function(){var d=document,h=d.documentElement;if(!h)return;"
+                        + "var e=d.getElementById('" + NIGHT_STYLE_ID + "');"
+                        + "if(!e){e=d.createElement('style');e.id='" + NIGHT_STYLE_ID + "';"
+                        + "e.textContent=" + quoted + ";"
+                        + "(d.head||h).appendChild(e);}"
+                        + "h.classList.add('rv-night');"
+                        + "if(d.querySelector('.app-header')){h.classList.add('rv-night-subject');}"
+                        + "else{h.classList.remove('rv-night-subject');}"
+                        + "})();";
+            } else {
+                js = "(function(){var d=document,h=d.documentElement;if(!h)return;"
+                        + "h.classList.add('rv-night');"
+                        + "if(d.querySelector('.app-header')){h.classList.add('rv-night-subject');}"
+                        + "else{h.classList.remove('rv-night-subject');}"
+                        + "})();";
+            }
+        } else {
+            js = "(function(){var d=document,h=d.documentElement;"
+                    + "if(h){h.classList.remove('rv-night');h.classList.remove('rv-night-subject');}"
+                    + "})();";
+        }
+        webView.evaluateJavascript(appCssJs() + ";" + js, null);
+    }
+
+    private String appCssJs() {
+        return "(function(){var d=document,h=d.documentElement;if(!h)return;"
+                + "h.classList.add('rv-app');"
+                + "if(!d.getElementById('" + APP_STYLE_ID + "')){"
+                + "var e=d.createElement('style');e.id='" + APP_STYLE_ID + "';"
+                + "e.textContent=" + JSONObject.quote(APP_CSS) + ";"
+                + "(d.head||h).appendChild(e);}"
+                + "})()";
+    }
+
+    private static boolean isInternalSchemeUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        return url.regionMatches(true, 0, TONE_SCHEME + ":", 0, TONE_SCHEME.length() + 1)
+                || url.regionMatches(true, 0, BACK_SCHEME + ":", 0, BACK_SCHEME.length() + 1);
+    }
+
+    private boolean isHomePageUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return true;
+        }
+        try {
+            Uri u = Uri.parse(url);
+            String path = u.getPath();
+            if (path == null || path.isEmpty() || "/".equals(path) || "/index.html".equals(path)) {
+                return true;
+            }
+            return !path.contains("/data/");
+        } catch (Throwable ignored) {
+            return !url.contains("/data/");
+        }
+    }
+
+    private void cancelPendingBackFallback() {
+        if (pendingBackFallback != null) {
+            mainHandler.removeCallbacks(pendingBackFallback);
+            pendingBackFallback = null;
+        }
+    }
+
+    private void navigateBackToHome() {
+        cancelPendingBackFallback();
+        if (webView == null) {
+            return;
+        }
+        clearHistoryOnHomeFinished = true;
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_URL, HOME_URL).apply();
+        webView.loadUrl(HOME_URL);
+    }
+
+    private boolean handleUri(Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return false;
+        }
+        scheme = scheme.toLowerCase(Locale.US);
+
+        if (RETRY_SCHEME.equals(scheme)) {
+            webView.loadUrl(HOME_URL);
+            return true;
+        }
+        if (BACK_SCHEME.equals(scheme)) {
+            String ssp = uri.getSchemeSpecificPart();
+            if (ssp != null) {
+                ssp = ssp.replace("/", "").trim();
+            }
+            cancelPendingBackFallback();
+            if ("hub".equalsIgnoreCase(ssp)) {
+                navigateBackToHome();
+            }
+            return true;
+        }
+        if (TONE_SCHEME.equals(scheme)) {
+            String ssp = uri.getSchemeSpecificPart();
+            if (ssp != null) {
+                ssp = ssp.replace("/", "").trim();
+            }
+            if ("reset".equalsIgnoreCase(ssp)) {
+                toneOverride = 0;
+                setTopBarColor(resolveTopColorByUrl(webView != null ? webView.getUrl() : null), true);
+                return true;
+            }
+            if (ssp != null && ssp.matches("[0-9a-fA-F]{6}")) {
+                int color = parseColorValue("#" + ssp);
+                if (color != 0) {
+                    toneOverride = color;
+                    setTopBarColor(color, true);
+                }
+            }
+            return true;
+        }
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            String host = uri.getHost();
+            if (host != null && (host.equalsIgnoreCase(HOME_HOST)
+                    || host.toLowerCase(Locale.US).endsWith("{{ALLOWED_DOMAIN_SUFFIX}}"))) {
+                if ("http".equals(scheme)) {
+                    webView.loadUrl(uri.buildUpon().scheme("https").build().toString());
+                    return true;
+                }
+                return false;
+            }
+            openExternal(uri);
+            return true;
+        }
+        if ("javascript".equals(scheme) || "about".equals(scheme)
+                || "data".equals(scheme) || "blob".equals(scheme)) {
+            return false;
+        }
+        openExternal(uri);
+        return true;
+    }
+
+    private void openExternal(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            showSoftToast("没有可以打开此链接的应用");
+        } catch (Exception e) {
+            showSoftToast("链接打开失败");
+        }
+    }
+
+    private void showOfflinePage() {
+        String bg = nightMode ? "#0a1220" : "#dde4ef";
+        String card = nightMode ? "#152033" : "#ffffff";
+        String fg = nightMode ? "#f1f5f9" : "#0f274a";
+        String sub = nightMode ? "#94a3b8" : "#64748b";
+        String html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
+                + "<style>html,body{height:100%;margin:0}"
+                + "body{display:flex;align-items:center;justify-content:center;background:" + bg + ";color:" + fg + ";"
+                + "font-family:'PingFang SC','Microsoft YaHei',sans-serif;padding:24px;box-sizing:border-box}"
+                + ".box{text-align:center;background:" + card + ";border-radius:22px;padding:34px 30px;max-width:320px;width:100%;"
+                + "box-shadow:0 14px 28px rgba(15,39,68,.16)}"
+                + "h1{font-size:17px;margin:0 0 8px}p{font-size:13px;color:" + sub + ";margin:0 0 20px}"
+                + "a{display:inline-block;padding:10px 26px;border-radius:12px;background:#1d4ed8;"
+                + "color:#fff;text-decoration:none;font-size:14px;font-weight:600}"
+                + "</style></head><body class=\"rv-offline\"><div class=\"box\"><h1>网络连接失败</h1>"
+                + "<p>当前页面尚未缓存，请检查网络后重试</p>"
+                + "<a href=\"" + RETRY_SCHEME + "://retry\">重新加载</a></div></body></html>";
+        webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+    }
+
+    private void enterImmersive() {
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+            }
+        } else {
+            View decor = window.getDecorView();
+            decor.setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(lp);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (webView != null) {
+            try {
+                // 切后台瞬间额外催促页面落盘当前进度，避免 WebView 被杀丢失选中卡片
+                webView.evaluateJavascript("window.saveProgress&&window.saveProgress()", null);
+                String u = webView.getUrl();
+                if (u != null && isPageUrl(Uri.parse(u))) {
+                    getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_URL, u).apply();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        enterImmersive();
+        if (webView != null) {
+            setTopBarColor(toneOverride != 0
+                    ? toneOverride
+                    : resolveTopColorByUrl(webView.getUrl()), false);
+            if (initialUrlLoaded) {
+                webView.evaluateJavascript("window.__rvCheckUpdate&&window.__rvCheckUpdate()", null);
+            }
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            enterImmersive();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (toolsSheetVisible) {
+            hideToolsSheet();
+            return;
+        }
+        if (syncOverlayVisible) {
+            if (syncSkipBtn != null && syncSkipBtn.getVisibility() == View.VISIBLE) {
+                syncInBackground = true;
+                dismissSyncOverlayAndOpen(false);
+            } else {
+                showSoftToast("正在同步离线资料，请稍候…");
+            }
+            return;
+        }
+        if (pageLoadOverlay != null && pageLoadOverlay.getVisibility() == View.VISIBLE) {
+            showSoftToast("页面正在加载中，请稍候…");
+            return;
+        }
+        if (webView != null) {
+            String curUrl = webView.getUrl();
+            if (!isHomePageUrl(curUrl)) {
+                cancelPendingBackFallback();
+                pendingBackFallback = new Runnable() {
+                    @Override
+                    public void run() {
+                        pendingBackFallback = null;
+                        if (!destroyed) {
+                            navigateBackToHome();
+                        }
+                    }
+                };
+                mainHandler.postDelayed(pendingBackFallback, 180L);
+                webView.evaluateJavascript(HANDLE_BACK_JS, null);
+                return;
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBackPressMs < 2000L) {
+            super.onBackPressed();
+        } else {
+            lastBackPressMs = now;
+            showSoftToast("再按一次退出{{APP_NAME}}");
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) {
+            webView.saveState(outState);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyed = true;
+        mainHandler.removeCallbacksAndMessages(null);
+        if (topColorAnimator != null) {
+            topColorAnimator.cancel();
+            topColorAnimator = null;
+        }
+        if (webView != null) {
+            ViewGroup parent = (ViewGroup) webView.getParent();
+            if (parent != null) {
+                parent.removeView(webView);
+            }
+            webView.stopLoading();
+            webView.setWebViewClient(new WebViewClient());
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

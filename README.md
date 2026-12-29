@@ -21,7 +21,7 @@ cd subject-review-generator
 bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能目录
 ```
 
-脚本会复制 `skills/` 下全部 **12 个技能**、`vendor/` 第三方技能，并在目标目录内提供 `vendor/katex` 与 `vendor/wheels`。若涉及化学结构式出图，需 Python 环境已安装 `rdkit`。
+脚本会复制 `skills/` 下全部 **13 个技能**、`vendor/` 第三方技能，并在目标目录内提供 `vendor/katex` 与 `vendor/wheels`。若涉及化学结构式出图，需 Python 环境已安装 `rdkit`；若需打包安卓 APK，需本机已安装 JDK 与 Android SDK。
 
 ### 一句话使用
 
@@ -43,7 +43,7 @@ bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能�
 
 | 步骤 | 工位 | 核心动作与硬性闸门 |
 |---|---|---|
-| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#64` + `P1–P3`），明确全部红线 |
+| **0** | 读护栏 | 完整读取 `docs/GUARDRAILS.md`（`#1–#84` + `P1–P3`），明确全部红线 |
 | **1** | 初始化 | 提取路径与学科名 → 建 `data/{raw,processed,sample,temporary}` 与 `<学科名>/` → 预置 `基础模板-复习页-v3.html` 副本 |
 | **2** | `rv-doc-extractor` + `rv-data-builder` | 多格式提取 → 清洗去噪 → `check-extraction.js` 防静默少提 → AI 通读建模 → `renumber-chapters.js` → `check-categories.js` → `check-formulas.js` |
 | **3** | **头脑风暴（必做）** | **在 `data.json` 产出并通读后执行**：Agent 查模块库并自主判断是否建议 1～3 个 `RV_KIT` 学科互动组件，连同配色偏好一次性向用户确认并写入 `config` |
@@ -55,7 +55,7 @@ bash install.sh ~/.claude/skills        # 示例：安装到 Claude Code 技能�
 | **9** | 生成网页 | 统一执行 `fill-template.js <副本> <data.json> <index.html> [--creative <dir>]`（自动展开 MathML/SVG 并双保险校验 `RV-KIT-STYLES` 样式挂载） |
 | **10** | `rv-verifier` 阶段② | **四道全量验收脚本无豁免全跑**：`test-boot.js` + `check-quiz-logic.js`（含组件 CSS 挂载与统一校验）+ `render-compare.js` + `check-theme.js` |
 | **11** | `rv-polisher` | 真实学习者视角排查 Bug、对齐与视觉质感 → 修复 → 重跑阶段②全 PASS → `polish-report.md` |
-| **12** | `rv-bundle-export`（可选） | 多学科合集导航 / 错题本与知识点打印导出 |
+| **12** | `rv-bundle-export` + `rv-apk-packager`（可选） | 多学科复习总集整合、错题本打印导出，以及无 Gradle 原生 Android APK 打包（支持纯离线内置网页与在线链接壳双模式） |
 | **13** | 演进记录（必做） | 通用新坑按永久编号顺延写入 `GUARDRAILS.md` / `EVOLUTION.md`，可复用组件沉淀入库 |
 
 ---

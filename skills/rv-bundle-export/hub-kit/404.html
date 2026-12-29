@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>页面不存在 · 复习总集</title>
+<style>
+:root{
+  --bg:#dde4ef;
+  --ink:#0f2744;
+  --muted:#64748b;
+  --accent:#2563eb;
+  --font-heading:'Noto Serif SC','Source Han Serif SC','Songti SC',Georgia,serif;
+  --font-body:'PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;display:grid;place-items:center;padding:24px;
+  font-family:var(--font-body);color:var(--ink);
+  background:
+    radial-gradient(1000px 520px at 12% -10%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(196,214,255,0.55) 0%, rgba(196,214,255,0) 58%),
+    linear-gradient(180deg,#e4ebf5 0%, #dde4ef 60%, #d7dfeb 100%);
+}
+.box{
+  width:min(520px, 100%);
+  text-align:center;
+  padding:48px 32px 40px;
+  border-radius:24px;
+  background:linear-gradient(165deg,#ffffff 0%, #f6f9fe 100%);
+  border:1px solid rgba(255,255,255,0.85);
+  box-shadow:
+    -3px -4px 10px rgba(255,255,255,0.95),
+    3px 6px 14px rgba(15,39,68,0.10),
+    0 14px 28px rgba(15,39,68,0.10);
+}
+.code{
+  font-family:var(--font-heading);
+  font-size:64px;font-weight:700;line-height:1;
+  color:var(--ink);letter-spacing:0.04em;
+  opacity:.92;
+}
+h1{
+  margin-top:14px;
+  font-family:var(--font-heading);
+  font-size:22px;font-weight:700;letter-spacing:0.01em;
+}
+p{
+  margin-top:10px;font-size:14px;color:var(--muted);line-height:1.75;
+}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  margin-top:26px;height:44px;padding:0 24px;
+  border-radius:999px;
+  font-size:14px;font-weight:600;
+  color:#fff;text-decoration:none;
+  background:linear-gradient(150deg,#2b4d7c,#102a4f);
+  box-shadow:0 10px 22px rgba(15,39,68,0.26), inset 0 1px 0 rgba(255,255,255,0.22);
+  transition:transform .2s cubic-bezier(0.22,1,0.36,1), box-shadow .2s;
+}
+.btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(15,39,68,0.3), inset 0 1px 0 rgba(255,255,255,0.22)}
+.btn svg{width:16px;height:16px}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="code">404</div>
+    <h1>这个复习页还没生成</h1>
+    <p>你要访问的学科网页暂时不存在。<br>回到总集首页，看看其他学科，或者把 index.html 放进对应学科文件夹后刷新目录。</p>
+    <a class="btn" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      返回复习总集
+    </a>
+  </div>
+</body>
+</html>

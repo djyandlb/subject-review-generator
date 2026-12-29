@@ -3,18 +3,37 @@
 // ============================================================
 function syncSearchCollapsedWidth() {
   if (!dom.searchWrap || !dom.searchTrigger) return;
-  const w = Math.max(72, Math.ceil(dom.searchTrigger.getBoundingClientRect().width));
+  const w = Math.max(70, Math.ceil(dom.searchTrigger.getBoundingClientRect().width));
   dom.searchWrap.style.setProperty('--search-collapsed', w + 'px');
+  if (window.innerWidth <= 767) {
+    const slotW = Math.floor(dom.searchWrap.getBoundingClientRect().width);
+    if (slotW > w) {
+      dom.searchWrap.style.setProperty('--search-expanded', slotW + 'px');
+    } else {
+      dom.searchWrap.style.removeProperty('--search-expanded');
+    }
+  } else {
+    const header = dom.searchWrap.closest('.app-header');
+    const actions = header ? header.querySelector('.header-actions') : null;
+    if (actions) {
+      const wrapRect = dom.searchWrap.getBoundingClientRect();
+      const actRect = actions.getBoundingClientRect();
+      const avail = Math.max(160, Math.min(264, Math.floor(actRect.left - wrapRect.left - 14)));
+      dom.searchWrap.style.setProperty('--search-expanded', avail + 'px');
+    } else {
+      dom.searchWrap.style.setProperty('--search-expanded', '256px');
+    }
+  }
 }
 
 function expandSearch() {
   if (!dom.searchWrap || dom.searchWrap.classList.contains('expanded')) return;
   syncSearchCollapsedWidth();
-  // Force style flush so width transition starts from measured collapsed px (Codrops pattern)
   void dom.searchWrap.offsetWidth;
   dom.searchWrap.classList.add('expanded');
-  const ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280;
-  setTimeout(() => { dom.searchInput && dom.searchInput.focus(); }, ms);
+  if (dom.searchInput) {
+    try { dom.searchInput.focus({ preventScroll: true }); } catch (e) { dom.searchInput.focus(); }
+  }
 }
 
 function collapseSearch() {

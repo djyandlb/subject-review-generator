@@ -1,6 +1,6 @@
 ---
 name: subject-review-generator
-description: 学科复习网页生成器（主编排）。输入 /生成复习页 + 资料文件夹 + 学科名，按严格 14 步流水线编排 11 个子 skill 产出统一 v3 Soft UI 单文件复习网页；Agent 通读资料后在第 3 步头脑风暴自主评估并建议是否增加统一风格的学科互动组件，用户只需拖放文件、参与头脑风暴并等待成品交付。
+description: 学科复习网页生成器（主编排）。输入 /生成复习页 + 资料文件夹 + 学科名，按严格 14 步流水线编排子 skill 产出统一 v3 Soft UI 单文件复习网页；Agent 通读资料后在第 3 步头脑风暴自主评估学科互动组件、配色风格以及是否需要同步封装 Android APK（纯离线内置网页或在线链接壳），第 12 步按需衔接多学科总集（rv-bundle-export）与 APK 打包（rv-apk-packager）。
 ---
 
 # 学科复习网页生成器（主编排）
@@ -97,15 +97,24 @@ xxx/
    - **先做「必要性一票否决」**：判断本学科是否存在「静态文字与静态图表确实讲不清、必须通过动手操作/动态模拟/因果试错才能顿悟」的真实核心痛点；
    - **宁缺毋滥（默认 0 个完全正常）**：若微结构化正文、原位表格与六类题库已经足以覆盖全部学习需求，**必须明确建议「本学科保持简洁，不额外加互动实验室」**，严禁为了显得有创意而硬凑可有可无的玩具；
    - **学科原生自主设计（严禁千篇一律套固定三件套）**：若确有高价值教学增益，完全顺着**本学科自身的思维方式**自由构思 **1～2 个专属互动组件**（经 `window.RV_KIT` 挂载）——不限形态（如交互式结构/树/网络动态图、参数波形/曲线可视化、症状/案情要件勾选推演、分子基团/反应路径模拟等），但**严禁做成「点按钮切换静态文字/塞满纯文本算式的死表格」这类伪互动**；每项提案必须写清「对应哪一章/哪个难点 + 静态正文为何替代不了 + 具体的可视化/动手交互形态」；
-   - **同时提出贴合学科气质的配色/风格建议**（浅色或暗色、主色调方向）。
-4. **🛑 强制暂停交权（Hard Stop）**：一次性向用户清晰输出头脑风暴菜单（① 已提取的章节/概念概览 ② 建议增加的互动组件清单或「保持简洁不加」③ 推荐配色风格；**严禁出现路线 A/B、脚本名、技术名词**），**然后立即停止本轮全部工具调用，把对话交还给用户等待回复！**
+   - **同时提出贴合学科气质的配色/风格建议**（浅色或暗色、主色调方向）；
+   - **同时询问是否需要打包 Android APK 客户端（默认不需要，仅网页）**：
+     - 若用户需要 APK，当场顺带确认：① **封装形态**——「纯离线内置网页（零服务器，安装即用）」或「在线链接壳（托管到服务器/云端，支持离线同步缓存与后续强制/可选更新）」；② 若选在线链接壳，确认**线上访问链接**（如 `https://review.example.com/`）、应用名称与是否启用更新检测（不追问包名/签名等底层参数，给合理默认值即可）。
+4. **🛑 强制暂停交权（Hard Stop）**：一次性向用户清晰输出头脑风暴菜单（① 已提取的章节/概念概览 ② 建议增加的互动组件清单或「保持简洁不加」③ 推荐配色风格 ④ 是否需要 Android APK 端及形态/链接；**严禁出现路线 A/B、脚本名、技术名词**），**然后立即停止本轮全部工具调用，把对话交还给用户等待回复！**
 5. **收到用户回复确认后**：将结果写入 `data.json` 的 `config`：
    ```json
    "config": {
      "brainstormConfirmed": true,
      "modules": ["rv-core", "favorites", "comparison"],
      "creativeComponents": ["..."],
-     "theme": "用户确认的配色与风格描述"
+     "theme": "用户确认的配色与风格描述",
+     "apk": {
+       "enabled": false,
+       "mode": "embedded",
+       "homeUrl": "",
+       "appName": "",
+       "forceUpdate": true
+     }
    }
    ```
    随后才允许进入第 4 步（`export-content.js` 会机器校验 `config.brainstormConfirmed === true` 与 `config.theme`，未确认直接拦截退出码 2）。
@@ -168,8 +177,11 @@ node ./scripts/fill-template.js \
 **命令**：站在真实学习者视角彻查视觉观感、组件对齐、表格排版、微交互与边界 bug（可调 `recheck` / `de-slop` / `emil-design-eng`）→ 修复（必须走 CSS 变量，不破坏骨架）→ 重跑第 10 步全部验收脚本全 PASS｜**产物**：优化后的 `index.html` + `<学科名>/polish-report.md`｜**依赖**：第 10 步
 **验收**：`polish-report.md` 完整且回归全 PASS｜**铁律**：打磨非推倒重来，不改三栏 Soft UI 骨架。
 
-### 第 12 步 · rv-bundle-export（⚪可选）
-**命令**：多学科合集导航或错题本/知识点打印导出；交付末尾提醒后续资料更新可走 `rv-updater`｜**依赖**：第 11 步
+### 第 12 步 · 多学科总集整合与 Android APK 封装（⚪可选，按第 3 步确认触发）
+**命令**：
+1. **多学科总集 / 打印导出（`rv-bundle-export`）**：需把多门学科整合为「复习总集」静态站点（`index.html` + `404.html` + `refresh.ps1` + `data/<学科>/`）或导出错题本/知识点打印清单时，调度 `<同级skill:rv-bundle-export>`。
+2. **Android APK 客户端打包（`rv-apk-packager`）**：若第 3 步确认 `config.apk.enabled === true`，将单科目录（或刚生成的多学科总集目录）及 `config.apk` 直接移交 `<同级skill:rv-apk-packager>`，按已选的 `embedded`（纯离线内置网页）或 `remote`（在线链接壳）模式构建签名 APK（不再重复向用户提问）。
+3. 交付末尾提醒后续资料更新可走 `rv-updater`｜**依赖**：第 11 步
 
 ### 第 13 步 · 演进记录（🔴必做，成长闭环）
 **命令**：回顾本轮踩到的通用问题或新组件范式，分层固化到脚本自检 / `./docs/GUARDRAILS.md`（从现有最大编号顺延，永不改写旧编号） / `./docs/EVOLUTION.md`；如本轮无新增通用问题，诚实记一句无新增，不注水｜**依赖**：全程
@@ -193,4 +205,4 @@ node ./scripts/fill-template.js \
 ## 协作子技能
 
 - 必调：`rv-doc-extractor`、`rv-data-builder`、`rv-content-refiner`、`rv-quiz-designer`、`rv-answer-verifier`、`rv-builder`、`rv-verifier`、`rv-polisher`
-- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`、`rv-updater`、`ui-ux-pro-max`、`emil-design-eng`、`de-slop`、`recheck`
+- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`（多学科复习总集整合与打印导出）、`rv-apk-packager`（Android APK 双模式打包与升版）、`rv-updater`、`ui-ux-pro-max`、`emil-design-eng`、`de-slop`、`recheck`

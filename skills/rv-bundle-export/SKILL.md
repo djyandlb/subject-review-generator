@@ -1,51 +1,89 @@
 ---
 name: rv-bundle-export
-description: 合集与导出。输入 /rv-bundle-export + 多份 data.json，生成多学科合集导航；导出错题本/知识点清单为可打印 HTML 或 PDF。
+description: 多学科复习总集整合与导出。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/），支持本地双击打开与线上托管；同时支持错题本/知识点清单打印导出。如需打包为 Android APK，可无缝衔接 rv-apk-packager。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分通用核心护栏必守）。
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#78`）。
 
-# 合集与导出（rv-bundle-export）
+# 多学科复习总集整合与导出（rv-bundle-export）
 
 ## 触发条件
 
-- 用户说「做个合集」「把几个学科放一起」「导出错题本」「打印」
-- 由主编排调度（可选第 12 步）
+- 用户说「做个合集」「把这几个科目的复习网页整合到一起」「生成复习总集」「把多学科放一起看」
+- 用户说「导出错题本」「打印知识点清单」
+- 由主编排 `subject-review-generator` 第 12 步按需调度
 
 ## 输入
 
-- 多份 `data.json`（多学科）或单个网页
-- 导出目标（错题本 / 知识点清单 / 全部）
+- **模式 A · 多学科总集整合（主路径）**：多个学科复习网页目录（各自含 `index.html` 与可选 `theme.css`），或包含多个学科子目录的父目录
+- **模式 B · 打印导出（次路径）**：单个或多个复习网页 `index.html` / `data.json`
 
-## 工作流程（多学科合集）
+## 标准总集输出结构
 
-1. **收集**：读多份 data.json，提取各学科 subject + 章节数（= `categories.length`）+ 概念数 + 错题数
-2. **生成合集首页**：一个入口 `合集.html`（输出到**用户指定目录**，默认取各学科 `index.html` 的共同父目录；多学科合集跨多个工作根 `xxx/`，不默认某个学科根），列出各学科卡片（学科名/章节数/概念数/错题数/主题预览），点击跳转到对应单文件网页
-3. **保持单文件**：每个学科仍是独立单文件网页，合集只提供导航入口，不合并数据
+```text
+<总集目录>/
+├── index.html          # Soft UI 多学科总集导航页（带搜索、卡片网格、日期芯片、可选 APK 下载入口与更新弹窗槽位）
+├── 404.html            # 同风格 404 兜底页
+├── refresh.ps1         # 扫描 data/ 刷新 window.__HUB_SNAPSHOT__（UTF-8 BOM，兼容 PowerShell 5.1/7）
+├── 刷新目录.bat        # Windows 双击一键刷新入口
+├── hub-meta.json       # 自动提取的各学科标题、路径与 --color-header 主题色映射（供 rv-apk-packager 直接读取）
+└── data/
+    ├── <学科1>/index.html  （+ theme.css / answer-audit.md / polish-report.md）
+    ├── <学科2>/index.html
+    └── ...
+```
 
-## 工作流程（导出）
+> **红线**：网页端总集始终保持纯静态、**严禁在网页端注入任何预加载 / ServiceWorker / 后台静默拉取脚本**；离线同步缓存仅属于 Android APK 端（由 `rv-apk-packager` 负责）。
 
-1. **错题本导出**：从目标 `index.html` 的 localStorage 读取错题（**key 按模式区分**——模板模式为 `{subject去非词字符}_wrongbook`，模块化模式为 `rv_wrong_{subject}`；最稳妥是从页面源码搜索 `STORAGE_WRONG` 常量值再读取）→ 生成清单（**data.json 无错题字段**，错题是浏览器运行时数据）
-2. **知识点清单导出**：按章节导出 title + summary + content
-3. **打印样式**：导出 HTML 内嵌 `@media print` 样式（去掉交互元素、优化分页）
-4. **引导打印**：提示用户浏览器打印 → 另存为 PDF
+---
 
-## 接口契约
+## 工作流程 A：多学科复习总集整合
 
-- 合集首页引用各学科单文件路径（相对路径）
-- 导出 HTML 为自包含单文件（内联样式），可直接打印
+### 1. 扫描学科产物
+列出候选的学科目录（含 `index.html`），核对学科名与文件完整性（跳过已有 `__HUB_SNAPSHOT__` 的旧总集目录）。
 
-## 阶段自检（流程末尾必做，PASS 才交付）
+### 2. 单轮精简确认（合集头脑风暴，不重复打扰）
+若用户尚未明确，**一次性**确认以下 3 项后即全程自动执行：
+1. **总集标题与输出目录**（如 `2026-大三上复习资料` → `<父目录>/复习总集/`）
+2. **纳入的学科列表与展示顺序**
+3. **是否需要同步打包为 Android APK 客户端？**
+   - 默认「不需要（纯网页总集）」；
+   - 若需要 → 确认 APK 形态（**内置离线网页** vs **在线链接壳**）及在线链接 URL（如 `https://review2026.1chyang.top/`），生成总集后自动移交 `rv-apk-packager`。
 
-- **合集**：各学科入口可用（点击跳转正确，不破坏单文件独立性）
-- **导出**：清单内容完整、无乱码、格式适合打印
-- **FAIL → 返回修正，禁止带病交付**
+### 3. 一键生成标准总集
+运行内置脚本：
 
-## 质量要求
+```bash
+node ./scripts/build-hub.js \
+  --out "<总集输出目录>" \
+  --title "<总集标题>" \
+  --parent "<多学科父目录>" \
+  [--no-apk-btn]
+```
 
-- 合集各学科入口可用，不破坏单文件独立性
-- 导出清单内容完整、无乱码、格式适合打印
+（若学科分散在不同盘符/目录，改用 `--sources "<目录1>,<目录2>,..."`；若随后要打包在线链接壳 APK，去掉 `--no-apk-btn` 并可传 `--apk-file "<名>.apk" --apk-ver "1.0"`。）
+
+### 4. 联动 APK 打包（仅当第 2 步确认需要时）
+将 `<总集输出目录>` 与刚生成的 `hub-meta.json` 直接交由 `<同级skill:rv-apk-packager>` 完成 APK 封装（继承已确认参数，不再重复提问）。
+
+---
+
+## 工作流程 B：错题本 / 知识点清单打印导出
+
+1. **错题本导出**：从目标 `index.html` 源码定位 `STORAGE_WRONG` 常量名，引导或从 `localStorage` 读取错题 ID → 生成自包含可打印 HTML（内联 `@media print` 样式）。
+2. **知识点清单导出**：读取 `data.json` 按章节输出 `title + summary + content` 的精简打印版单文件 HTML。
+3. **引导打印**：提示用户在浏览器 `Ctrl+P` → 另存为 PDF。
+
+---
+
+## 阶段自检（交付前必过，FAIL 返工）
+
+- [ ] `<总集目录>/index.html`、`404.html`、`refresh.ps1`、`刷新目录.bat`、`hub-meta.json` 齐全
+- [ ] `window.__HUB_SNAPSHOT__` JSON 合法且所有 `data/<学科>/index.html` 存在非空
+- [ ] `hub-meta.json` 已为每个学科提取出准确的 `headerColor`（hex）
+- [ ] 各科单文件 `index.html` 保持完全独立，双击仍可单独打开；网页端零预加载脚本
+- [ ] 如用户要求在线部署，提醒搭配 Nginx `gzip on` 与首页 `Cache-Control: no-cache`（详见 `rv-apk-packager/docs/DEPLOY-NGINX.md`）
 
 ## 协作
 
-- 依赖各学科 data.json 与单文件产物
-- 可调 `design`（幻灯片排版参考）/ `ppt-master` / `doc-writer` 辅助排版
+- 上游：`subject-review-generator`（生成各科独立单文件网页）
+- 下游：`rv-apk-packager`（将总集站点封装为「内置离线」或「在线链接壳」Android APK）

@@ -13,6 +13,24 @@
 
 ---
 
+## 2026-12-28 · v2.0 APK 全量优化与双子 Skill 沉淀（多学科总集 + 双模式 APK 打包）
+
+### 💥 事故与痛点
+
+1. **v1.9 APK 打开无提示且点不开页面**：后台预取线程持有全局大锁 `pageCacheLock` 下载 7.09 MB 学科页，导致用户前台点击任意页面在 `shouldInterceptRequest -> servePage()` 抢同一把锁被卡死数十秒且零进度提示。
+2. **线上未开 Gzip + 增量 tar 漏填 `mtime`**：7.09 MB 单页裸传耗时 13 秒；更致命的是 `TarInfo` 默认 `mtime=0`（`1970-01-01`）配合 Nginx 未给 `/` 设 `Cache-Control: no-cache`，触发 Android WebView 5.6 年启发式强缓存，导致旧版 App 根本不请求新首页、强制更新弹窗失效。
+3. **总集与 APK 制作链路散落在临时会话目录**：原 `rv-bundle-export` 仅有 51 行空壳，APK 工程留在私有目录，无法跨项目复用。
+
+### ✏️ 处置与体系升级
+
+- **v2.0 APK 重构与服务端调优**：废除全局缓存锁改用按文件名细粒度锁 + 前台让路；新增 `ETag 304` 省流校验与 Gzip 字节级实时进度；构建三层原生加载 UI（首次全屏同步页 + 单页下载遮罩 + 顶部 3dp 进度条，仅 APK 端生效，网页端零预加载）；补齐平滑挖孔色条（`ArgbEvaluator`）、夜间按钮按压缩放与长按呼出原生缓存工具箱；Nginx 开启 `gzip_comp_level 6`（7.09 MB → `997 KB`，`1.09s`）并强制 `/`, `/index.html`, `/version.json`, `.apk` 返回 `no-cache`。
+- **双子 Skill 正交拆分**：
+  - 升级 `rv-bundle-export`：沉淀 `hub-kit/`（`index.html.tmpl` / `404.html` / UTF-8 BOM `refresh.ps1` / `刷新目录.bat`）与 `scripts/build-hub.js`，专职多学科总集站点整合与错题/清单导出。
+  - 新建 `rv-apk-packager`：沉淀 `apk-kit/`（支持 `remote` 在线链接壳与 `embedded` 纯离线内置网页双模式、`assets/www` 虚拟域名 `https://appassets.local/` 零权限加载、`build.ps1` 兼容 PowerShell 5.1/7）与 `scripts/scaffold-apk.js`（自动按长度降序生成 `SUBJECT_KEYS`）。
+  - 联动 `subject-review-generator`：第 3 步头脑风暴新增第 ④ 项 APK 客户端决策，第 12 步按需衔接两大子 Skill；护栏顺延追加 `#75`–`#78`。
+
+---
+
 ## 2026-11-27 · 公式标准化只到客观题 / 速览 token 断链（结构动力学二轮）
 
 ### 💥 事故

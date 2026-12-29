@@ -9,7 +9,7 @@
 #
 # 安装内容：
 #   ① 家族根 review-page-skill/  （docs 护栏 + samples 模板）——各子技能向上查找的解析锚点
-#   ② 12 个技能               → $SKILL_DIR/
+#   ② 13 个技能               → $SKILL_DIR/
 #   ③ vendor/ 第三方依赖技能  → $SKILL_DIR/
 #   ④ Python 依赖（RDKit 等） → 用内置离线 wheel 安装，全程不联网
 #
@@ -49,7 +49,7 @@ cp -r "$FAMILY_SRC/docs"    "$SKILL_DIR/review-page-skill/"
 cp -r "$FAMILY_SRC/samples" "$SKILL_DIR/review-page-skill/"
 echo "[1/4] 家族根    -> $SKILL_DIR/review-page-skill/  (docs + samples)"
 
-# 2) 12 个技能摊到顶层
+# 2) 13 个技能摊到顶层
 cp -r "$REPO_DIR/skills"/* "$SKILL_DIR/"
 echo "[2/4] 技能本体  -> $SKILL_DIR/  ($(ls "$REPO_DIR/skills" | wc -l) 个)"
 

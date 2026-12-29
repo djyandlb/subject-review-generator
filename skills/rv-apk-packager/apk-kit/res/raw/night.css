@@ -1,0 +1,277 @@
+/* ==========================================================
+   RV Night Mode —— APK 独占注入样式（仅 html.rv-night 生效）
+   由宿主 WebView 在页面加载完成后挂载到 <style id="rv-night-style">
+   ========================================================== */
+
+/* ---------- 0. 通用语义变量（总集页与学科页共用部分） ---------- */
+html.rv-night{
+  color-scheme: dark;
+  --bg-page:#0a1220;
+  --bg-card:#131d2e;
+  --bg-card-hover:#19263a;
+  --bg-sidebar:#0d1727;
+  --bg-soft:#172438;
+  --text-main:#e9eff8;
+  --text-light:#c3d0e0;
+  --text-muted:#90a3ba;
+  --color-border:#2a3b54;
+  --color-border-soft:#203049;
+  --color-primary:#8ac8ff;
+  --color-accent:#5fb3f7;
+  --accent-rgb:95,179,247;
+  --color-correct:#34d399;
+  --color-wrong:#f87171;
+  --color-master:#fb7185;
+  --color-familiar:#fbbf24;
+  --color-understand:#6cb0ff;
+  --color-correct-bg:#0e2b24;
+  --color-wrong-bg:#2c1719;
+  --color-master-bg:#2c181d;
+  --color-familiar-bg:#2b2313;
+  --color-understand-bg:#112a3c;
+  --color-hint-bg:#2b2313;
+  --color-correct-text:#6ee7b7;
+  --color-wrong-text:#fca5a5;
+  --color-star:#fbbf24;
+  --elev-1:0 1px 2px rgba(0,0,0,.40), 0 2px 6px rgba(0,0,0,.35);
+  --elev-2:0 2px 4px rgba(0,0,0,.40), 0 8px 18px rgba(0,0,0,.45);
+  --elev-3:0 6px 14px rgba(0,0,0,.45), 0 18px 40px rgba(0,0,0,.50);
+  --elev-4:0 12px 28px rgba(0,0,0,.55), 0 28px 56px rgba(0,0,0,.60);
+  --elev-card:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px rgba(0,0,0,.45);
+  --elev-card-hover:inset 0 1px 0 rgba(255,255,255,.08), 0 16px 34px rgba(0,0,0,.55);
+  --shadow-card:var(--elev-card);
+  --shadow-card-hover:var(--elev-card-hover);
+  --shadow-modal:var(--elev-4);
+  --shadow-header:0 1px 0 rgba(255,255,255,.06) inset, 0 8px 24px rgba(0,0,0,.55);
+  --focus-ring:0 0 0 3px rgba(var(--accent-rgb),.42);
+  --bg-page-glow:radial-gradient(1200px 600px at 12% -10%,rgba(95,179,247,.10),transparent 60%);
+  --bg-page-glow-2:radial-gradient(900px 500px at 100% 0%,rgba(95,179,247,.07),transparent 55%);
+  --surface-shine:linear-gradient(180deg,rgba(255,255,255,.05),transparent);
+  --active-bg:rgba(var(--accent-rgb),.16);
+  --hover-bg:rgba(var(--accent-rgb),.09);
+  --active-ring:inset 0 0 0 1.5px rgba(var(--accent-rgb),.35);
+  --inset-highlight:inset 0 1px 0 rgba(255,255,255,.06);
+  --soft-edge:0 0 0 1px rgba(255,255,255,.07);
+  --panel-edge:0 0 0 1px rgba(255,255,255,.06);
+  --cmp-head-bg:linear-gradient(115deg,#1b3554,#132a44);
+  --cmp-head-fg:#f3f8ff;
+  --cmp-head-line:rgba(255,255,255,.10);
+  --cmp-th-bg:#16243a;
+  --cmp-th-fg:#c3d0e0;
+  --cmp-key-bg:#152238;
+  --cmp-key-fg:#8ac8ff;
+  --cmp-alt-bg:#101b2d;
+  --cmp-hover-bg:rgba(var(--accent-rgb),.10);
+  --cmp-panel-bg:#131d2e;
+  --cmp-flow-bg:#16243a;
+  --cmp-flow-fg:#e9eff8;
+  --cmp-fc-a-fg:#8ac8ff;
+}
+html.rv-night ::selection{background:rgba(108,176,255,.30);color:#fff}
+html.rv-night ::-webkit-scrollbar-track{background:transparent}
+html.rv-night ::-webkit-scrollbar-thumb{background:rgba(150,175,215,.28)}
+html.rv-night ::-webkit-scrollbar-thumb:hover{background:rgba(150,175,215,.42)}
+
+/* ==========================================================
+   1. 总集首页（html 带 rv-night、不带 rv-night-subject）
+   ========================================================== */
+html.rv-night:not(.rv-night-subject){
+  --color-header:#e4edff;
+  --header-rgb:140,165,205;
+  --rv-top-color:#132238;
+  --ink:#e9eff8;
+  --muted:#90a3ba;
+  --elev-card:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px rgba(0,0,0,.45);
+  --elev-card-hover:inset 0 1px 0 rgba(255,255,255,.08), 0 16px 34px rgba(0,0,0,.55);
+}
+html.rv-night:not(.rv-night-subject) body{
+  background:
+    radial-gradient(1100px 560px at 10% -12%, rgba(66,116,196,.22) 0%, rgba(66,116,196,0) 62%),
+    radial-gradient(1000px 520px at 102% -4%, rgba(44,94,164,.20) 0%, rgba(44,94,164,0) 58%),
+    radial-gradient(900px 620px at 50% 118%, rgba(32,74,134,.22) 0%, rgba(32,74,134,0) 60%),
+    linear-gradient(180deg,#0b1424 0%, #0a1220 55%, #080f1b 100%);
+  background-attachment:scroll;
+}
+html.rv-night:not(.rv-night-subject) .brand-mark{
+  box-shadow:0 10px 20px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 1px rgba(255,255,255,.10);
+}
+html.rv-night:not(.rv-night-subject) .date-chip,
+html.rv-night:not(.rv-night-subject) .ghost-btn{
+  background:rgba(255,255,255,.06);
+  border-color:rgba(255,255,255,.10);
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+  color:var(--text-light);
+}
+html.rv-night:not(.rv-night-subject) .ghost-btn:hover{background:rgba(255,255,255,.12)}
+html.rv-night:not(.rv-night-subject) .notice{
+  background:rgba(146,104,20,.18);
+  border-color:rgba(234,179,8,.30);
+  color:#fcd34d;
+}
+html.rv-night:not(.rv-night-subject) .hero-eyebrow{color:#8ab8f5}
+html.rv-night:not(.rv-night-subject) .hero-eyebrow::before{
+  background:linear-gradient(90deg,#6cb0ff,rgba(108,176,255,.15));
+}
+html.rv-night:not(.rv-night-subject) .hero-title{text-shadow:none}
+html.rv-night:not(.rv-night-subject) .stat{
+  background:rgba(255,255,255,.045);
+  border-color:rgba(255,255,255,.08);
+  box-shadow:0 4px 14px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.06);
+}
+html.rv-night:not(.rv-night-subject) .stat-icon{
+  box-shadow:0 6px 12px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.22);
+}
+html.rv-night:not(.rv-night-subject) .card{
+  background:linear-gradient(165deg,#152034 0%, #0f1929 100%);
+  border-color:rgba(255,255,255,.07);
+}
+html.rv-night:not(.rv-night-subject) .card-no{color:#7d92ad}
+html.rv-night:not(.rv-night-subject) .badge.ok{
+  background:rgba(20,150,110,.18);
+  color:#5eead4;
+  box-shadow:inset 0 0 0 1px rgba(94,234,212,.22);
+}
+html.rv-night:not(.rv-night-subject) .badge.pending{
+  background:rgba(180,83,9,.20);
+  color:#fbbf24;
+  box-shadow:inset 0 0 0 1px rgba(251,191,36,.22);
+}
+html.rv-night:not(.rv-night-subject) .bars{
+  background-image:
+    linear-gradient(180deg,color-mix(in srgb,var(--sub-accent,hsl(var(--hue,217),80%,64%)) 78%,#ffffff) 0%,rgba(var(--sub-accent-rgb,95,179,247),0.42) 52%,rgba(var(--sub-accent-rgb,95,179,247),0) 100%),
+    linear-gradient(180deg,color-mix(in srgb,var(--sub-accent,hsl(var(--hue,217),80%,64%)) 62%,#ffffff) 0%,rgba(var(--sub-accent-rgb,95,179,247),0.34) 52%,rgba(var(--sub-accent-rgb,95,179,247),0) 100%),
+    linear-gradient(180deg,color-mix(in srgb,var(--sub-accent,hsl(var(--hue,217),80%,64%)) 48%,#ffffff) 0%,rgba(var(--sub-accent-rgb,95,179,247),0.24) 52%,rgba(var(--sub-accent-rgb,95,179,247),0) 100%);
+}
+html.rv-night:not(.rv-night-subject) .card-icon{
+  box-shadow:0 10px 20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.28);
+}
+html.rv-night:not(.rv-night-subject) .card.is-pending .card-icon{
+  background:linear-gradient(150deg,#3c4a60,#2a3648);
+  box-shadow:0 10px 20px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.16);
+}
+html.rv-night:not(.rv-night-subject) .card-foot{
+  border-top-color:rgba(255,255,255,.10);
+  color:color-mix(in srgb,var(--sub-accent,hsl(var(--hue,217),72%,72%)) 72%,#ffffff);
+}
+html.rv-night:not(.rv-night-subject) .card.is-pending .card-foot{color:#879ab1}
+html.rv-night:not(.rv-night-subject) .empty{
+  background:rgba(255,255,255,.04);
+  border-color:rgba(255,255,255,.12);
+  box-shadow:none;
+}
+html.rv-night:not(.rv-night-subject) .empty svg{color:#7f93ab}
+html.rv-night:not(.rv-night-subject) .foot{
+  border-top-color:rgba(255,255,255,.08);
+  color:#8799ae;
+}
+html.rv-night:not(.rv-night-subject) .foot code{
+  background:rgba(255,255,255,.07);
+  color:#c3d0e0;
+}
+html.rv-night:not(.rv-night-subject) .toast{
+  background:linear-gradient(160deg,#2b2414 0%,#261f11 55%,#221a0d 100%);
+  color:#fcd34d;
+  box-shadow:0 18px 44px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.40), 0 0 0 1px rgba(234,179,8,.32) inset;
+}
+/* 404 页（body 直接子元素 .box 卡片） */
+html.rv-night:not(.rv-night-subject) body > .box{
+  background:linear-gradient(165deg,#152034 0%, #0f1929 100%);
+  border-color:rgba(255,255,255,.07);
+  box-shadow:0 14px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+}
+html.rv-night:not(.rv-night-subject) body > .box .btn{
+  background:linear-gradient(150deg,#2f5d95,#15365f);
+  box-shadow:0 10px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18);
+}
+
+/* ==========================================================
+   2. 学科复习页（html 带 rv-night rv-night-subject）
+   变量已由第 0 节统一接管，这里只处理写死以主色/强调色作底的控件
+   ========================================================== */
+html.rv-night-subject .btn-primary{
+  background:linear-gradient(135deg,
+    color-mix(in srgb, var(--color-accent) 46%, #0b1526),
+    color-mix(in srgb, var(--color-primary) 36%, #0b1526));
+  color:#f4f8ff;
+  box-shadow:0 6px 18px rgba(0,0,0,.45);
+}
+html.rv-night-subject .btn-favorites.active,
+html.rv-night-subject .rv-step-btn.active{
+  background:color-mix(in srgb, var(--color-accent) 42%, #0b1526);
+  color:#f4f8ff;
+  box-shadow:0 4px 12px rgba(0,0,0,.40);
+}
+html.rv-night-subject .sidebar-subcategory:hover{
+  background:rgba(255,255,255,.08);
+  color:var(--color-primary);
+  border-color:rgba(255,255,255,.08);
+}
+html.rv-night-subject .mastery-tag:hover{
+  background:rgba(255,255,255,.12);
+  color:var(--text-main);
+}
+html.rv-night-subject .main-title{text-shadow:none}
+html.rv-night-subject .btn-primary:hover{
+  background:linear-gradient(135deg,
+    color-mix(in srgb, var(--color-accent) 56%, #0b1526),
+    color-mix(in srgb, var(--color-primary) 46%, #0b1526));
+}
+
+/* ---------- 2.1 早期模板遗留的硬编码白底 / 白边（药物化学页等） ---------- */
+html.rv-night-subject .concept-card,
+html.rv-night-subject .question-item,
+html.rv-night-subject .terminology-item,
+html.rv-night-subject .app-detail-section,
+html.rv-night-subject .app-detail-empty{
+  border-color:var(--color-border-soft);
+}
+html.rv-night-subject .mastery-filters{
+  background:rgba(255,255,255,.05);
+  border-color:rgba(255,255,255,.09);
+  box-shadow:var(--elev-1), inset 0 1px 0 rgba(255,255,255,.06);
+}
+html.rv-night-subject .mastery-pill{
+  background:linear-gradient(180deg,#263955,#1b2b44);
+  box-shadow:-1px -1px 3px rgba(255,255,255,.06), 1px 2px 6px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06);
+}
+html.rv-night-subject .detail-back-btn:hover{
+  background:var(--bg-card-hover);
+}
+html.rv-night-subject .modal{
+  background:var(--bg-card);
+  border-color:var(--color-border-soft);
+}
+html.rv-night-subject .modal-overlay{
+  background:rgba(3,8,16,.70);
+}
+/* 化学结构式（RDKit SVG）：暗底 + 反相保留元素配色 */
+html.rv-night-subject .chem-figure,
+html.rv-night-subject .chem-opt-svg,
+html.rv-night-subject .quiz-opt-review.chem-option-svg{
+  background:#0f1a2b;
+  border-color:var(--color-border);
+}
+html.rv-night-subject .chem-figure svg,
+html.rv-night-subject .chem-opt-svg svg{
+  filter:invert(1) hue-rotate(180deg) brightness(1.04);
+}
+
+/* ==========================================================
+   3. 离线错误页（body.rv-offline）
+   ========================================================== */
+html.rv-night:not(.rv-night-subject) body.rv-offline{
+  background:
+    radial-gradient(1100px 560px at 10% -12%, rgba(66,116,196,.18) 0%, rgba(66,116,196,0) 62%),
+    linear-gradient(180deg,#132238 0%, #0b1424 42%, #080f1b 100%);
+  color:#e9eff8;
+}
+html.rv-night:not(.rv-night-subject) body.rv-offline .box{
+  background:linear-gradient(165deg,#152034 0%, #0f1929 100%);
+  border-color:rgba(255,255,255,.07);
+  box-shadow:0 14px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+}
+html.rv-night:not(.rv-night-subject) body.rv-offline p{color:#90a3ba}
+html.rv-night:not(.rv-night-subject) body.rv-offline a{
+  background:linear-gradient(150deg,#2f5d95,#15365f);
+  color:#f4f8ff;
+}

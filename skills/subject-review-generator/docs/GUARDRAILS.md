@@ -5,7 +5,7 @@
 > - **第二部分 · v3 统一模板与扩展组件专项护栏**：三栏 Soft UI 骨架、主题变量闭环、增强标记与扩展组件 CSS 挂载/视觉统一红线。
 > - **第三部分 · 学科扩展组件设计范式（持续成长）**：记录实践中验证过、适合在原模板上通过 `RV_KIT` 挂载的高价值互动组件范式。
 >
-> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#65`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
+> **成长写入规则（永不断号）**：所有条目保留原始永久编号（便于与 `EVOLUTION.md` 互相追溯）。新踩到通用坑从 **`#81`** 起顺延追加至对应分区；新沉淀可复用好范式从 **`P4`** 起顺延追加至第三部分。
 
 ---
 
@@ -168,6 +168,26 @@
 - **`#73`** **正文结构化严禁删丢别名 / 英文名 / 缩写 / 括注，须自然融合进首段「概述」（不单独成排），且块级图示不得插在句中劈裂句子**——真实事故：① 药理学「对乙酰氨基酚」首行 `对乙酰氨基酚（扑热息痛，Paracetamol）：` 与「盐酸可乐定」首行 `盐酸可乐定（Clonidine Hydrochloride）：` 在执行「去重复大标题」时整行被删，导致别名「扑热息痛」与英文名「Paracetamol」「Clonidine Hydrochloride」彻底消失；② `[[chem:id]]` 塞在逗号前，导致结构式图下悬着孤立的「，又名氯压定…」。规则：① **禁止**在「概述：」上方单独成排挂标题行，**更严禁**一刀切删掉首行括号内的别名/俗名/商品名/化学名/英文名/缩写/年代人物——必须**相对性地融合重构进首段 `<p class="detail-lead"><strong>概述：</strong>...</p>`**（如 `<strong>对乙酰氨基酚</strong>（又名<strong>扑热息痛</strong>，Paracetamol）属苯胺类药物…`；`rv-data-builder` 亦建议顺手写入 `tags[]` 便于搜别名直达）；② 结构化旨在提升可读性与准确度，**严禁删细节/括注/数值/解救药/禁忌证**；③ 块级 `[[chem:id]]`/`[[circuit:id]]` 必须置于完整句子之后，严禁插在逗号前劈断句子；④ `export-content.js --import` 内置三项无损硬拦截（首行括号别名/长英文名防丢且不以 `chem.nameEn` 豁免、专有英文术语 ≥4 字母防丢、有效正文缩水破 72% 拦截），`check-prose-structure.js` 硬拦截「概述上方单独成排标题行」与「句中插图劈裂」。
 
 - **`#74`** **严禁写脚本机械拼接首段「概述」，别名与英文名必须先辨清归属（拿不准先搜索核实）再用自然通顺的中文陈述句重写**——真实事故：执行 Agent 偷懒用脚本把标题与括号机械拼成 `概述：组胺（又称Histamine）：组胺（Histamine）由…` 及 `概述：渗透性利尿药——甘露醇（又称脱水药，Mannitol）：甘露醇为…`，直接造成三大丑态：① 学科事实张冠李戴（「脱水药」是「渗透性利尿药」的别称而非「甘露醇」的别称）；② 英文名误写「又称 Histamine」；③ 双重冒号 + 主语复读。规则：① 遇复合标题与多个别称/英文名，**必须先按学科语义辨清每个别称与英文名的准确归属（不确定立即联网检索核实）**，精准挂在各自修饰词后（如 `<strong>甘露醇</strong>（Mannitol）属<strong>渗透性利尿药</strong>（又称<strong>脱水药</strong>）…`）；② 英文名直接放括号，仅中文别称用「又称/又名」；③ `export-content.js --import` 与 `check-prose-structure.js` 双关机器硬拦截「双重冒号拼接」「又称 + 纯英文」「概述开头主语/英文名复读」。
+
+- **`#75`** **APK 端缓存禁止全局大锁，必须按文件细粒度加锁并配原生加载页防白屏乱点；网页端严禁做预加载**——真实事故：v1.9 后台预取线程持有全局 `synchronized(pageCacheLock)` 拉取 7 MB 单页时，`shouldInterceptRequest -> servePage()` 抢同一把锁导致整个 WebView 卡死数十秒且屏幕零反馈，用户点不开任何页面。规则：① 改用按缓存文件名分锁 `ConcurrentHashMap<String, Object>`，后台预取检测前台请求时主动让路；② 首次安装/换版展示全屏原生同步加载页（含实时进度与「转后台先进入」安全出口），单页未命中缓存时展示实时字节进度遮罩，全部拦截底层触摸防乱点；③ 预取与离线同步仅限 APK 原生端，网页端保持纯净零预加载。固化：`rv-apk-packager/apk-kit/MainActivity.remote.java.tmpl`。
+
+- **`#76`** **在线链接壳服务端必开 Gzip，入口 HTML / `version.json` / `.apk` 必须禁止强缓存且严禁 `1970-01-01` 零时间戳**——真实事故：① 服务器未开 Gzip，7.09 MB 学科页裸传耗时 13 秒（开 `gzip_comp_level 6` 后压至 `997 KB`，`1.09 秒` 完成）；② 增量打包 `TarInfo` 漏填 `mtime` 导致解压文件时间为 `1970-01-01`，叠加上 Nginx 未配 `Cache-Control: no-cache`，Android WebView 按 RFC 7234 启发式缓存公式 `(Date - Last-Modified)*10%` 算出 5.6 年强缓存，旧版 App 根本不请求新页面导致强制更新弹窗不出现。规则：打包必设当前 `mtime`（部署后 `touch`），Nginx 必开 `gzip on` 并对 `/`、`/index.html`、`/version.json`、`.apk` 下发 `Cache-Control: no-cache, no-store, must-revalidate`。固化：`rv-apk-packager/docs/DEPLOY-NGINX.md`。
+
+- **`#77`** **APK 同包名覆盖升级必须复用同一 `keystore` 且四处版本号同步递增**——换签名密钥会导致 Android 覆盖安装直接报签名冲突；漏升 `PAGE_CACHE_APK` / `RVApp/<ver>` / `versionCode` / `version.json` 任一处会导致旧缓存不刷新或反复死循环弹更新。规则：项目级 `keystore` 持久化在项目 `apkbuild/` 下并在升版时通过 `--keystore` 复用，每次发版同步递增 `versionCode`、`versionName`、`PAGE_CACHE_APK`、`RVApp/<ver>` 与 `version.json`。
+
+- **`#78`** **无 Gradle APK 构建脚本必须兼容 Windows PowerShell 5.1，中文 `assets/` 走 UTF-8 ZIP 注入，且学科匹配表按名称长度降序排列**——真实事故：① UTF-8 无 BOM 脚本含中文注释、单元素数组解包、`keytool` 写 stderr 在 PowerShell 5.1 下均会中断；② Windows 版 `aapt2 -A assets` 遇中文路径（如 `assets\www\data\药理学`）报 `failed to open file`；③ 学科颜色匹配若将「药理学」排在「中药药理学」前会子串误匹配错色。规则：`build.ps1` 纯 ASCII 注释、对 `javac/keytool` 临时切 `Continue` 并判 `$LASTEXITCODE`、通过 .NET `ZipFile(..., UTF8)` 直接注入 `assets/` 绕开 `aapt2 -A` 中文缺陷；`scaffold-apk.js` 生成 `SUBJECT_KEYS` / `SUBJECT_COLORS` 按学科名长度降序排布。
+
+- **`#79`** **顶栏搜索框双端必须锚定左侧原位向右丝滑展开，三层统一圆角 `10px` 严禁方形焦点框或撞右侧按钮**——真实事故：① `.search-input-inner` 漏写 `border-radius` 却画外框阴影导致圆角搜索框背后出现方形焦点框；② 移动端曾硬写 `--search-expanded: 220px` 捅进右侧「收藏 ★ / 刷题 📝」按钮，或错误挪到右侧导致展开方向违背直觉。规则：① `.search-trigger` / `.search-input-inner` / `input` 三层统一 `border-radius: 10px`（内层 `input` 透明无框无阴影，仅 `.search-input-inner` 承接背景与圆角聚焦环）；② 双端均锚定 `left: 0`（移动端 `.header-center` 设 `justify-content: flex-start` 保持在左侧原位），由 `syncSearchCollapsedWidth()` 实测精确像素起止宽，展开用 `340ms cubic-bezier(0.22,1,0.36,1)`、收起用 `250ms cubic-bezier(0.32,0.72,0,1)`，点击瞬间零延迟 `focus()` 并配放大镜微抬与清除键弹簧动画，绝不越界碰触 `.header-actions`。
+
+- **`#80`** **多学科总集页面必须沿用复习页面 Soft UI 设计语言与原本目录用法，零开发者提示且学科标志色 100% 同步**——真实事故：① 旧总集页脚直接印出「在 `data` 下新建文件夹……双击 `刷新目录.bat`」给终端用户看；② 卡片走假轮换 `HUES` 导致学科标志色错乱；③ 顶栏 `.apk-btn`（`38px`）与 `.date-chip`（靠 padding 撑高）高度不齐；④ 擅自改版丢掉原版 Soft UI 三道竖线 `.bars` 与卡片风格。规则：① 必须沿用复习页同源 Soft UI（`--elev-card`、顶色渐变条、右上角三道竖线 `.bars`、圆角书本图标、虚线底部「进入复习 →」），完整保留 `refresh.ps1` / 标题文件夹改名 / `data/` 扫描原本用法；② 面向用户页严禁暴露任何目录/`.bat` 提示；③ `refresh.ps1` 与 `build-hub.js` 自动提取各科真实 `--color-header` / `--color-accent` 注入卡片（含 `night.css` 暗色同步），更新时间精确到分钟（`yyyy-MM-dd HH:mm`），顶栏 `.apk-btn` 与 `.date-chip` 严格等高（`height: 38px`）。
+
+- **`#81`** **APK 交互面板与轻提示严禁使用安卓原生 `AlertDialog` / 系统 `Toast`，须内置同源 Soft UI 面板、长按引导气泡与 `RVCode` 双轨版本检测**——规则：① 长按右下角夜间按钮必须提供首次进入/换版可见的 Soft UI 引导提示胶囊（「轻点切日夜 · 长按开工具面板」，点击胶囊可直接展开、数秒后自动淡出、长按附带物理震动反馈）；② 工具面板必须用原生 View 手写与页面同源的 Soft UI 圆角底部浮卡（日夜实时联动、支持返回键/点遮罩平滑收起），提示统一走 Soft UI 胶囊浮层；③ 新建正式基准包默认三段式语义化版本 `1.0.0`，UA 必带 `RVApp/<ver> RVCode/<versionCode>`，配合 `version.json` 的 `apkCode`/`minApkCode` 实现版本命名重置也能平滑覆盖升级。
+
+- **`#82`** **APK 必须固定复习总集首页为绝对根首页，手机返回键逐层关闭浮层后直接 `loadUrl(HOME_URL)` 并清理历史栈，仅在总集首页双击退出**——真实事故：① 旧版冷启动通过 `?resume=1` 自动跳离首页，导致重开 App 后把上次退出的学科页当成首页、按返回键卡死或直接退出；② 依赖 `webView.goBack()` 返回首页易被历史栈残留干扰。规则：① APK 冷启动永远固定进入 `HOME_URL`，上次阅读学科通过首页轻量「继续上次复习」胶囊按需进入（不强行劫持首页）；② 非首页（含 `/data/`）按手机返回键走 `rv-back://consumed` 与 `rv-back://hub` 协议（附 `180ms` 兜底）依次关闭刷题弹窗 → 详情面板 → 侧边栏 → 搜索框 → 强制 `webView.loadUrl(HOME_URL)` 并在首页 `onPageFinished` 执行 `clearHistory()` 锁定根栈；③ 仅 `isHomePageUrl(curUrl) == true` 时允许触发「再按一次退出」。
+
+- **`#84`** **总集页版本更新弹窗严禁误判普通手机浏览器为 APK 端**——真实事故：`checkUpdate()` 曾在非 APK 壳的 `else` 分支对所有带 `Android|iPhone|iPad|Mobile` UA 的普通手机浏览器弹出 `force: true` 更新锁屏，导致浏览器端彻底无法使用。规则：版本更新检测与强制更新弹窗仅当 UA 明确携带 `RVApp/` 或 `RVCode/`（真正的 APK 壳）时触发；普通手机/桌面浏览器直接放行浏览网页版，下载入口由顶栏右上角 `.apk-btn` 提供。
+
+- **`#83`** **细节与性能铁律：三道竖线同色递减、同步页图标圆角裁剪、双端卡片统一等高防重叠、日夜切换齐帧涟漪与并发拉取**——真实事故：① 总集 `.bars` 中间条误用 `--sub-header-rgb` 致颜色偏黑突兀；② 同步页直接渲染 `R.mipmap.ic_launcher` 未设 `ViewOutlineProvider` 圆角裁剪导致直角方块；③ 移动端 `.concept-grid` 曾写死 `152px` 导致 2 行标题卡片摘要压住底栏，改成 `auto` 又导致同类型卡片高矮不一破坏视觉韵律；④ 日夜切换时顶栏、WebView 与原生按钮各自异步变色出现肉眼可见时差；⑤ 移动端 `background-attachment: fixed` 与单线程串行同步拖慢帧率与启动速度。规则：① `.bars` 三条统一 `--sub-accent-rgb` 透明度 `0.96/0.78/0.58`；② 同步页图标加 `dp(15)` 圆角 `ViewOutlineProvider` + `clipToOutline`；③ 同类型知识点卡片严格统一度量衡且免疫手机系统字号缩放：按最坏满载内容（上下内边距 + 2 行标题 + 3 行摘要 + 底栏）用相对单位统一设 `grid-auto-rows: 11.8rem`（双端一致）、`.concept-card { height: 100% }`、`.concept-card-summary { line-height: 1.52; max-height: calc(3 * 1.52em); align-self: start }`，兼得全站严格等高、零重叠且绝不腰斩半行文字，并启用 `contain: layout style paint` 及 `background-attachment: scroll`；④ 日夜切换走原生 `Circular Reveal` 涟漪幕布 + 图标旋转，在幕布遮盖瞬间齐帧完成 WebView CSS（预缓存 `quotedNightCss`）与原生顶条同步换肤；⑤ APK 离线同步采用首页优先 + 3 线程并发拉取，WebView 启硬件层与 `setOffscreenPreRaster(true)`。
 
 ---
 
