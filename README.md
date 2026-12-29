@@ -87,21 +87,24 @@ bash install.sh ~/.claude/skills
 
 ## 三、14 步刚性流水线
 
-```mermaid
-flowchart LR
-  A["① 提取与建模 (0-2)"] --> B["② 头脑风暴 (3)"]
-  B --> C["③ 精修与审题 (4-7)"]
-  C --> D["④ 构建与打磨 (8-11)"]
-  D --> E["⑤ 总集与APK (12-13)"]
-```
+> 全程单线按序执行，上一步产物 = 下一步输入；仅在**第 3 步头脑风暴**停下与你确认一次，其余全自动跑通。
 
-| 阶段 | 步骤 | 关键产物与硬性闸门 |
-| --- | --- | --- |
-| **准备与建模** | 第 0–2 步 | 通读 `GUARDRAILS.md` → 预置 v3 模板副本 → `check-extraction.js` + `check-categories.js` + `check-formulas.js` 全 PASS |
-| **头脑风暴** | **第 3 步（停下确认）** | 通读 `data.json` 后一次性确认：是否新增 `RV_KIT` 互动组件（默认宁缺毋滥）、配色风格、是否需要 Android APK 及形态/链接 |
-| **内容与题库** | 第 4–7 步 | 全卡微结构化 + 化学式/电路图矢量出图 → `isKey` 100% 覆盖出题 + 选项均衡 → 逐题双源审校 → 阶段①数据全检 PASS |
-| **构建与交付** | 第 8–11 步 | `theme.css` + `patch-enhance.js` + `fill-template.js` → 无豁免全跑 `test-boot` / `check-quiz-logic` / `render-compare` / `check-theme` → 打磨回归 |
-| **延伸与成长** | 第 12–13 步 | 按需执行多学科总集整合（`rv-bundle-export`）与 APK 封装（`rv-apk-packager`）→ 通用新坑沉淀至 `GUARDRAILS.md` / `EVOLUTION.md` |
+| 步骤 | 所属阶段 | 负责工位 | 核心动作与硬性闸门 |
+| :---: | --- | --- | --- |
+| **0** | 准备 | 读护栏 | 通读 `GUARDRAILS.md`（`#1–#84` + `P1–P3`）明确红线 |
+| **1** | 准备 | 初始化 | 建立 `data/{raw,processed,sample,temporary}` 与 `<学科名>/`，预置 v3 模板副本 |
+| **2** | 建模 | `rv-doc-extractor` + `rv-data-builder` | 多格式提取清洗 → 知识建模 → `check-extraction` / `check-categories` / `check-formulas` 全 PASS |
+| **3** | **确认点** | **头脑风暴（必停）** | 通读 `data.json` 后一次性确认：互动组件建议、配色风格、是否打包 Android APK 及形态/链接 |
+| **4** | 精修 | `rv-content-refiner` | 正文微结构化（概述+小节短项）+ 原位增强块 + 化学式（RDKit）与电路图（Schemdraw）矢量出图 |
+| **5** | 题库 | `rv-quiz-designer` | `isKey` 100% 覆盖出六类题型，均衡选项分布并校验解析质量 |
+| **6** | 审题 | `rv-answer-verifier` | 逐题原文 + 联网双源核对，修正错误并产出 `answer-audit.md` |
+| **7** | 质检 ① | `rv-verifier` | 校验 `data.json` 完整性、必背覆盖与公式闭环（PASS 才进入构建） |
+| **8** | 构建 | `rv-builder` | 生成 `theme.css` → 执行 `patch-enhance.js` → 按需编写 `window.RV_KIT` 扩展组件 |
+| **9** | 出页 | `fill-template.js` | 展开 MathML/SVG 并注入扩展组件，产出单文件 `<学科名>/index.html` |
+| **10** | 质检 ② | `rv-verifier` | 无豁免全跑 `test-boot` / `check-quiz-logic` / `render-compare` / `check-theme` 四道脚本 |
+| **11** | 打磨 | `rv-polisher` | 真实学习者视角排查排版、交互与边界 Bug，修复并重跑四道验收，产出 `polish-report.md` |
+| **12** | 延伸（可选） | `rv-bundle-export` + `rv-apk-packager` | 按需整合多学科复习总集 / 导出错题打印清单 / 打包离线或在线壳 Android APK |
+| **13** | 沉淀 | 演进记录 | 通用新坑与组件范式顺延写入 `GUARDRAILS.md` / `EVOLUTION.md` |
 
 ---
 
