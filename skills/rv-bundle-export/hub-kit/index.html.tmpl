@@ -1017,7 +1017,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
     }).then(function(v){
-      if (!v || !v.apkName) { maybeResume(); return; }
+      if (!v || !v.apkName) return;
       var curVer = currentShellVer();
       var curCode = currentShellCode();
       var targetCode = parseInt(v.apkCode, 10) || 0;
