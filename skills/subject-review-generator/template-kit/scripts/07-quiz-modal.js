@@ -100,7 +100,7 @@ function openQuizModal(preset) {
   /* 3. 题型胶囊多选 */
   html += '<div class="qm-section">';
   html += '<div class="qm-sec-head"><span class="qm-sec-title">题型筛选</span></div>';
-  html += '<div class="qm-chip-grid">';
+  html += '<div class="qm-chip-grid qm-type-grid">';
   for (const t of QUESTION_TYPE_ORDER) {
     if (!existTypes.has(t)) continue;
     const on = quizConfig.types.has(t);
@@ -134,6 +134,7 @@ function openQuizModal(preset) {
 
   html += '</div>';
   dom.quizModalBody.innerHTML = html;
+  dom.quizModalFooter.className = 'modal-footer is-setup';
   dom.quizModalFooter.innerHTML = '<span class="qm-hit-info" id="qmHitInfo">共命中 0 题</span><div class="qm-foot-btns"><button type="button" class="btn-secondary" id="quizModalCancel">取消</button><button type="button" class="btn-primary" id="quizModalStart">开始答题</button></div>';
   dom.quizModalOverlay.classList.add('show');
 
@@ -346,6 +347,7 @@ function showQuizQuestion() {
 
   if (isExam) {
     const isLast = idx === qs.questions.length - 1;
+    dom.quizModalFooter.className = 'modal-footer is-play';
     dom.quizModalFooter.innerHTML = '<button type="button" class="btn-secondary" id="quizPrev"' + (idx === 0 ? ' disabled' : '') + '>上一题</button><span style="font-size:.82rem;color:var(--text-muted);">' + (idx + 1) + ' / ' + qs.questions.length + '</span><button type="button" class="btn-primary" id="quizNext">' + (isLast ? '提交试卷' : '下一题') + '</button>';
     document.getElementById('quizPrev').onclick = function () { if (qs.currentIndex > 0) { qs.currentIndex--; showQuizQuestion(); } };
     document.getElementById('quizNext').onclick = function () {
@@ -373,6 +375,7 @@ function showQuizQuestion() {
   }
 
   /* 即时练习模式 */
+  dom.quizModalFooter.className = 'modal-footer is-play';
   dom.quizModalFooter.innerHTML = '<span style="font-size:0.84rem;color:var(--text-muted);">' + (idx + 1) + ' / ' + qs.questions.length + '</span><div class="qm-foot-btns"><button type="button" class="btn-secondary" id="quizSkip">跳过</button><button type="button" class="btn-primary hidden" id="quizNext">' + (idx === qs.questions.length - 1 ? '查看成绩' : '下一题') + '</button></div>';
   document.getElementById('quizSkip').onclick = function () {
     qs.answers[idx] = null;
@@ -531,6 +534,7 @@ function showQuizResult() {
   }
 
   dom.quizModalBody.innerHTML = body;
+  dom.quizModalFooter.className = 'modal-footer is-play';
   const retryWrongBtn = (qs.wrongItems && qs.wrongItems.length > 0) ? '<button type="button" class="btn-secondary" id="quizRetryWrong">只重做错题 (' + qs.wrongItems.length + ')</button>' : '';
   dom.quizModalFooter.innerHTML = '<div class="qm-foot-btns">' + retryWrongBtn + '<button type="button" class="btn-secondary" id="quizRetry">重新配置</button></div><button type="button" class="btn-primary" id="quizClose">完成</button>';
   if (document.getElementById('quizRetryWrong')) {

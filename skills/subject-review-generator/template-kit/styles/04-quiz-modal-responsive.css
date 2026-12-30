@@ -284,19 +284,38 @@
 .quiz-score-label{font-size:1rem;color:var(--text-light);margin-top:var(--space-2)}
 
 /* ---------- v4 习题章节手风琴 / 题目章节标签 / 新版 Soft UI 刷题弹窗 ---------- */
+.sidebar-category-header{align-items:center;padding:9px 11px;gap:7px}
+.sidebar-count{margin-top:0}
 .sidebar-arrow{
   display:inline-flex;align-items:center;justify-content:center;
-  width:24px;height:24px;margin:-4px 0 -4px -5px;border-radius:6px;flex:none;
+  width:24px;height:24px;margin:0 -2px 0 -4px;border-radius:7px;flex:none;
   cursor:pointer;transition:transform var(--transition-fast),background var(--transition-fast),color var(--transition-fast);
 }
 .sidebar-arrow:hover{background:rgba(var(--accent-rgb),0.12);color:var(--color-accent)}
-.sidebar-qcat.is-empty-qcat .sidebar-category-header{opacity:.62}
-.sidebar-qsub{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.sidebar-qsub .qsub-count{
-  font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:999px;
-  background:rgba(var(--header-rgb),0.06);color:var(--text-muted);font-variant-numeric:tabular-nums;
+.sidebar-category.expanded .sidebar-subcategories{
+  padding:5px 8px 8px 14px;
 }
-.sidebar-qsub.active .qsub-count{background:rgba(var(--accent-rgb),0.16);color:var(--color-accent)}
+.sidebar-subcategories{position:relative}
+.sidebar-category.expanded .sidebar-subcategories::before{
+  content:'';position:absolute;left:19px;top:6px;bottom:10px;width:1.5px;border-radius:2px;
+  background:rgba(var(--accent-rgb),0.18);pointer-events:none;
+}
+.sidebar-qcat.is-empty-qcat .sidebar-category-header{opacity:.62}
+.sidebar-qsub{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 10px 7px 14px;min-height:36px;border-radius:9px;
+}
+.sidebar-qsub > span:first-child{
+  flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.sidebar-qsub > .qsub-count{
+  flex:0 0 auto !important;width:auto !important;min-width:24px;height:20px;
+  padding:0 7px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:.7rem;font-weight:650;line-height:1;white-space:nowrap;
+  background:rgba(var(--header-rgb),0.08);color:var(--text-muted);font-variant-numeric:tabular-nums;
+}
+.sidebar-qsub.active > .qsub-count{background:rgba(var(--accent-rgb),0.18);color:var(--color-accent)}
 .sidebar-qsub.is-empty-sub{opacity:.55;cursor:default;pointer-events:none;font-size:.76rem}
 
 .question-header-top{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0}
@@ -523,7 +542,7 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
   .app { grid-template-columns: 1fr; grid-template-areas: "header" "main"; }
   .app-sidebar {
     display: flex; position: fixed; top: var(--header-height); left: 0; bottom: 0;
-    width: 270px; z-index: 90; transform: translateX(-100%);
+    width: min(84vw, 316px); z-index: 90; transform: translateX(-100%);
     transition: transform var(--transition-slow);
     box-shadow: 8px 0 28px rgba(var(--header-rgb),0.16);
   }
@@ -531,6 +550,9 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
   .sidebar-overlay.show { display: block; }
   .sidebar-overlay { top: var(--header-height); z-index: 85; }
   .sidebar-mobile-header { display: none; }
+  .sidebar-category-header { padding: 10px 12px; gap: 8px; }
+  .sidebar-name { font-size: .85rem; }
+  .sidebar-qsub { min-height: 38px; padding: 8px 10px 8px 14px; font-size: .82rem; }
   .app-detail {
     display: none; position: fixed; top: 0; left: 0;
     width: 100vw; height: 100vh; height: 100dvh; z-index: 151; flex-direction: column;
@@ -580,7 +602,95 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
   .concept-card, .question-item { contain: layout style paint; }
   body { background-attachment: scroll; }
   .main-title { font-size: 1.05rem; }
-  .modal { width: 95vw; max-width: 95vw; border-radius: var(--radius-md); }
+
+  /* 手机端刷题模式弹窗专属重构：宽敞、齐整、零挤压折行 */
+  .modal-overlay { padding: 10px; }
+  .modal { width: 100%; max-width: 100%; max-height: 86dvh; border-radius: 20px; }
+  .modal-header { padding: 13px 16px; }
+  .modal-title { font-size: 1rem; }
+  .modal-body { padding: 12px 14px; -webkit-overflow-scrolling: touch; }
+  .qm-setup { gap: 10px; }
+  .qm-section { padding: 11px 11px; border-radius: 14px; }
+  .qm-sec-head { margin-bottom: 8px; }
+  .qm-sec-title { font-size: .78rem; }
+  .qm-mini-btn { padding: 3px 10px; font-size: .72rem; }
+
+  /* 出题章节：手机端整齐单列列表，左标题右数字零参差 */
+  .qm-chip-grid.qm-chap-grid {
+    display: grid; grid-template-columns: 1fr; gap: 6px;
+    max-height: 146px; padding-right: 4px;
+  }
+  .qm-chap-grid .qm-chip {
+    width: 100%; justify-content: space-between;
+    padding: 8px 11px; border-radius: 11px; font-size: .8rem;
+  }
+  .qm-chap-grid .qm-chip-text { max-width: none; flex: 1; text-align: left; }
+  .qm-chap-grid .qm-chip-cnt { flex: 0 0 auto; }
+
+  /* 题目范围：严格 2 列等宽（5 项时首项「全部题库」跨 2 列，下方 4 项完美 2×2） */
+  .qm-seg-row, .qm-seg-row.has-5 {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  }
+  .qm-seg-row.has-5 > .qm-seg-btn:first-child { grid-column: 1 / -1; }
+  .qm-seg-row .qm-seg-btn {
+    height: 38px; padding: 0 11px; border-radius: 11px;
+    justify-content: space-between; font-size: .8rem;
+  }
+  .qm-seg-row.has-5 > .qm-seg-btn:first-child { justify-content: center; gap: 8px; }
+
+  /* 题型筛选：严格 2 列等宽，左图标文字 + 右数字徽章齐刷刷对齐 */
+  .qm-chip-grid.qm-type-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  }
+  .qm-chip-grid.qm-type-grid .qm-type-chip {
+    width: 100%; height: 38px; padding: 0 10px; border-radius: 11px;
+    justify-content: space-between; font-size: .79rem;
+  }
+  .qm-chip-grid.qm-type-grid .qm-type-chip > span:first-child {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+  }
+  .qm-chip-grid.qm-type-grid .qm-chip-cnt { flex: 0 0 auto; }
+
+  /* 题量设置 + 答题方式：单行等分不换行 */
+  .qm-row-2 { grid-template-columns: 1fr; gap: 11px; }
+  .qm-count-row {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 54px; gap: 5px;
+  }
+  .qm-cnt-pill { height: 36px; padding: 0 4px; font-size: .78rem; border-radius: 10px; }
+  .qm-cnt-input { width: 100%; height: 36px; padding: 0 4px; font-size: .8rem; border-radius: 10px; }
+  .qm-mode-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+  }
+  .qm-mode-row .qm-seg-btn {
+    height: 38px; padding: 0 6px; font-size: .78rem; border-radius: 10px; justify-content: center;
+  }
+
+  /* 底部操作栏：配置页两行堆叠（上统计、下大按钮），答题页防折行 */
+  .modal-footer.is-setup {
+    flex-direction: column; align-items: stretch; gap: 10px;
+    padding: 11px 14px calc(13px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-footer.is-setup .qm-hit-info {
+    text-align: center; font-size: .78rem; line-height: 1.35;
+  }
+  .modal-footer.is-setup .qm-foot-btns {
+    display: grid; grid-template-columns: 88px 1fr; gap: 10px; width: 100%;
+  }
+  .modal-footer.is-setup .btn-secondary,
+  .modal-footer.is-setup .btn-primary {
+    height: 44px; padding: 0 14px; border-radius: 13px;
+    display: inline-flex; align-items: center; justify-content: center;
+    white-space: nowrap; font-size: .88rem;
+  }
+  .modal-footer.is-play {
+    flex-wrap: wrap; gap: 8px;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-footer.is-play .btn-secondary,
+  .modal-footer.is-play .btn-primary {
+    height: 40px; padding: 0 16px; white-space: nowrap; font-size: .84rem;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
   button { touch-action: manipulation; }
 }
 @media (max-width: 380px) {
