@@ -303,17 +303,20 @@ function handleMainClick(e) {
 function handleModeToggle(e) {
   const btn = e.target.closest('.sidebar-mode-btn');
   if (!btn) return;
+  const nextMode = btn.dataset.mode;
+  if (!nextMode) return;
   if (typeof cancelKnowledgeTransition === 'function') cancelKnowledgeTransition();
-  state.sidebarMode = btn.dataset.mode;
+  /* 切换「知识点 ↔ 题目」前分别落盘当前视图与详情进度，绝不清空另一边的章节/筛选/卡片进度 */
+  if (typeof saveMainScrollForView === 'function' && typeof getCurrentMainViewKey === 'function') {
+    saveMainScrollForView(getCurrentMainViewKey(), { force: true, silentSync: true });
+  }
+  if (state.selectedDetail && state.selectedDetail.id && typeof saveDetailScrollForKey === 'function') {
+    saveDetailScrollForKey(String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id), { force: true, silentSync: true });
+  }
+  state.sidebarMode = nextMode;
   state.activeCreativeTab = null;
   if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
   if (window.innerWidth <= 767) closeMobileSidebar();
-  state.activeCategoryId = null;
-  state.activeSubcategoryId = null;
-  state.masteryFilter = null;
-  state.selectedDetail = null;
-  state.showFavoritesOnly = false;
-  if (dom.btnFavorites) dom.btnFavorites.classList.remove('active');
   document.querySelectorAll('.sidebar-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === state.sidebarMode));
   renderAll();
 }
@@ -436,6 +439,7 @@ function init() {
   loadDoneQuestions();
   loadProgress();
   syncModeToggleUI();
+  if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active', !!state.showFavoritesOnly);
   updateFavCount();
   if (dom.sidebarTree) dom.sidebarTree.addEventListener('click', handleSidebarClick);
   if (dom.sidebarQuestionTabs) dom.sidebarQuestionTabs.addEventListener('click', handleSidebarClick);
@@ -498,6 +502,7 @@ function init() {
   window.addEventListener('resize', syncMasteryPill);
   window.addEventListener('resize', syncAllTableScrolls);
   window.addEventListener('beforeunload', saveProgress);
+  if (typeof bindNativeScrollMemory === 'function') bindNativeScrollMemory();
   initTableHorizontalScroll();
   renderAll();
   resumeStudyFocus();

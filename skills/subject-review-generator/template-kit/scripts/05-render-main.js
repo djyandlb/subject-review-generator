@@ -2,6 +2,7 @@
 // RENDER: MAIN CONTENT
 // ============================================================
 let _lastMainViewKey = null;
+let _mainRestoreSeq = 0;
 function getCurrentMainViewKey() {
   if (state.sidebarMode === 'creative') return 'c:' + String(state.activeCreativeTab || '');
   if (state.sidebarMode === 'question') {
@@ -11,29 +12,81 @@ function getCurrentMainViewKey() {
 }
 if (typeof window !== 'undefined') window.__rvGetMainViewKey = getCurrentMainViewKey;
 function resetMainScrollTop() {
+  if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(220);
   if (dom.mainContent) dom.mainContent.scrollTop = 0;
   try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
 }
+function restoreMainScrollForView(viewKey) {
+  const saved = (typeof getSavedMainScroll === 'function') ? getSavedMainScroll(viewKey) : null;
+  if (!saved || (saved.m <= 0 && saved.w <= 0)) {
+    resetMainScrollTop();
+    return false;
+  }
+  const seq = ++_mainRestoreSeq;
+  const abortOnUser = function () { _mainRestoreSeq++; };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('wheel', abortOnUser, { passive: true, once: true });
+    window.addEventListener('touchstart', abortOnUser, { passive: true, once: true });
+  }
+  const applyOnce = function () {
+    if (seq !== _mainRestoreSeq || getCurrentMainViewKey() !== viewKey) return;
+    if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(240);
+    /* 习题分批懒加载：如果保存的阅读位置超出当前已渲染批次高度，先同步补齐批次再精确定位 */
+    if (state.sidebarMode === 'question' && _qLazyState && _qLazyState.rendered < _qLazyState.list.length) {
+      let guard = 0;
+      const targetN = Math.min(_qLazyState.list.length, saved.n || 0);
+      while (_qLazyState && _qLazyState.rendered < _qLazyState.list.length && guard++ < 40) {
+        const curH = dom.mainContent ? dom.mainContent.scrollHeight : 0;
+        const viewH = dom.mainContent ? dom.mainContent.clientHeight : 0;
+        const needMoreHeight = saved.m > 0 && curH < saved.m + viewH + 120;
+        const needMoreCount = targetN > 0 && _qLazyState.rendered < targetN;
+        if (!needMoreHeight && !needMoreCount) break;
+        appendMoreQuestions();
+      }
+    }
+    if (dom.mainContent) {
+      try { dom.mainContent.scrollTop = saved.m; } catch (e) {}
+    }
+    if (saved.w > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try { window.scrollTo(0, saved.w); } catch (e) {}
+    }
+  };
+  applyOnce();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(applyOnce);
+  }
+  setTimeout(applyOnce, 90);
+  return true;
+}
 function renderMain() {
+  const prevViewKey = _lastMainViewKey;
   const nextViewKey = getCurrentMainViewKey();
-  const viewChanged = (_lastMainViewKey !== null && _lastMainViewKey !== nextViewKey);
+  const isFirstRender = (prevViewKey === null);
+  const viewChanged = (!isFirstRender && prevViewKey !== nextViewKey);
+  /* 切换视角前，先将上一个视图的真实滚动进度独立落盘，绝不互相覆盖 */
+  if (viewChanged && typeof saveMainScrollForView === 'function') {
+    saveMainScrollForView(prevViewKey, { force: true, silentSync: true });
+  }
   _lastMainViewKey = nextViewKey;
   if (viewChanged) {
     if (typeof window !== 'undefined' && typeof window.__rvCancelPosRestore === 'function') {
       window.__rvCancelPosRestore();
     }
-    resetMainScrollTop();
   }
   if (state.sidebarMode !== 'knowledge') cancelKnowledgeTransition();
   if (state.sidebarMode === 'creative' && window.RV_KIT && typeof window.RV_KIT._renderActiveTab === 'function') {
     if (window.RV_KIT._renderActiveTab()) {
-      if (viewChanged) resetMainScrollTop();
+      if (isFirstRender || viewChanged) restoreMainScrollForView(nextViewKey);
       return;
     }
     state.sidebarMode = 'knowledge';
   }
-  if (state.sidebarMode === 'knowledge') { renderMainKnowledge({ resetScroll: viewChanged }); }
-  else { renderMainQuestions(); if (viewChanged) resetMainScrollTop(); }
+  if (state.sidebarMode === 'knowledge') {
+    renderMainKnowledge({ restoreViewKey: (isFirstRender || viewChanged) ? nextViewKey : null });
+  } else {
+    renderMainQuestions();
+    if (isFirstRender || viewChanged) restoreMainScrollForView(nextViewKey);
+  }
 }
 function knowledgeTitleText() {
   const activeCat = state.activeCategoryId ? getCategoryById(state.activeCategoryId) : null;
@@ -105,10 +158,9 @@ function cancelKnowledgeTransition() {
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
-function transitionKnowledgeList(concepts, resetScroll) {
+function transitionKnowledgeList(concepts, restoreViewKey) {
   const root = dom.mainContent;
   if (!root || state.sidebarMode !== 'knowledge') return;
-  if (resetScroll) resetMainScrollTop();
   if (knowledgeAnimTimer) {
     clearTimeout(knowledgeAnimTimer);
     knowledgeAnimTimer = null;
@@ -148,7 +200,7 @@ function transitionKnowledgeList(concepts, resetScroll) {
       }
       root.appendChild(node);
     }
-    if (resetScroll) resetMainScrollTop();
+    if (restoreViewKey) restoreMainScrollForView(restoreViewKey);
     knowledgeTransitionLock = false;
   };
 
@@ -183,8 +235,9 @@ function renderMainKnowledge(opts) {
   const headerEl = dom.mainContent && dom.mainContent.querySelector('.main-header');
   const hasShell = !!(headerEl && headerEl.querySelector('.mastery-filters'));
   const canAnimate = opts.animate !== false && hasShell;
+  const restoreVk = opts.restoreViewKey || (opts.resetScroll ? getCurrentMainViewKey() : null);
   if (canAnimate) {
-    transitionKnowledgeList(concepts, !!opts.resetScroll);
+    transitionKnowledgeList(concepts, restoreVk);
     return;
   }
   let html = '';
@@ -205,8 +258,9 @@ function renderMainKnowledge(opts) {
   }
   html += '</div></div>';
   html += buildConceptListHtml(concepts);
+  if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(220);
   dom.mainContent.innerHTML = html;
-  if (opts.resetScroll) resetMainScrollTop();
+  if (restoreVk) restoreMainScrollForView(restoreVk);
   requestAnimationFrame(function () {
     syncMasteryPill();
     if (opts.enter !== false) {
@@ -443,6 +497,7 @@ function renderMainQuestions() {
   if (questions.length > initCount) {
     html += '<div class="q-load-more" id="qLoadMoreSentinel"><button type="button" class="q-load-more-btn" id="btnLoadMoreQ">加载更多（已显示 ' + initCount + ' / ' + questions.length + ' 题）</button></div>';
   }
+  if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(220);
   dom.mainContent.innerHTML = html;
 
   if (questions.length > initCount) {

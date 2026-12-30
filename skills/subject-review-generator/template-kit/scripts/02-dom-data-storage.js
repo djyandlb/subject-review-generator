@@ -348,10 +348,12 @@ function loadProgress() {
     if (p.sidebarMode === 'knowledge' || p.sidebarMode === 'question' || p.sidebarMode === 'creative') state.sidebarMode = p.sidebarMode;
     if (typeof p.activeCreativeTab === 'string') state.activeCreativeTab = p.activeCreativeTab;
     if (typeof p.questionTab === 'string') state.questionTab = p.questionTab;
+    if (typeof p.questionSourceFilter === 'string') state.questionSourceFilter = p.questionSourceFilter;
     if (p.activeCategoryId !== undefined) state.activeCategoryId = p.activeCategoryId;
     if (p.activeSubcategoryId !== undefined) state.activeSubcategoryId = p.activeSubcategoryId;
     if (p.activeQuestionChapterId !== undefined) state.activeQuestionChapterId = p.activeQuestionChapterId;
     if (p.masteryFilter !== undefined) state.masteryFilter = p.masteryFilter;
+    if (typeof p.showFavoritesOnly === 'boolean') state.showFavoritesOnly = p.showFavoritesOnly;
     if (p.selectedDetail && typeof p.selectedDetail === 'object') state.selectedDetail = p.selectedDetail;
     if (Array.isArray(p.expandedCategories)) {
       state.expandedCategories = new Set(p.expandedCategories.filter(Boolean));
@@ -368,10 +370,12 @@ function saveProgress() {
       sidebarMode: state.sidebarMode,
       activeCreativeTab: state.activeCreativeTab,
       questionTab: state.questionTab,
+      questionSourceFilter: state.questionSourceFilter,
       activeCategoryId: state.activeCategoryId,
       activeSubcategoryId: state.activeSubcategoryId,
       activeQuestionChapterId: state.activeQuestionChapterId,
       masteryFilter: state.masteryFilter,
+      showFavoritesOnly: !!state.showFavoritesOnly,
       selectedDetail: state.selectedDetail,
       expandedCategories: Array.from(state.expandedCategories),
       expandedQuestionCategories: Array.from(state.expandedQuestionCategories),
@@ -381,12 +385,179 @@ function saveProgress() {
   _rvTouchKeyTs(STORAGE_PROGRESS);
   scheduleCloudSyncPush(false);
 }
+
+/* ================= 习题与知识卡独立阅读位置记忆引擎（按视图键 + 按卡片 ID 隔离持久化） ================= */
+var _rvScrollGuardUntil = 0;
+var _rvDetailGuardUntil = 0;
+if (typeof window !== 'undefined') window.__rvNativePosMem = true;
+
+function _rvPosPathKey() {
+  try {
+    if (typeof location !== 'undefined' && location.pathname) return location.pathname;
+  } catch (e) {}
+  return getDoneStorageKey();
+}
+function _rvMainScrollStoreKey() { return 'rvpos:' + _rvPosPathKey(); }
+function _rvDetailScrollStoreKey() { return 'rvposd:' + _rvPosPathKey(); }
+
+function _rvReadPosDict(storageKey, field) {
+  var out = { v: 2, t: 0 };
+  out[field] = {};
+  try {
+    var raw = localStorage.getItem(storageKey);
+    if (!raw) return out;
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return out;
+    if (parsed[field] && typeof parsed[field] === 'object') {
+      out.t = Number(parsed.t || 0) || 0;
+      out[field] = Object.assign({}, parsed[field]);
+      return out;
+    }
+    /* 兼容迁移 v1 单槽位旧格式 */
+    if (field === 'views' && parsed.vk && (Number(parsed.m || 0) > 0 || Number(parsed.w || 0) > 0)) {
+      out.t = Number(parsed.t || Date.now());
+      out.views[String(parsed.vk)] = {
+        m: Math.max(0, Math.round(Number(parsed.m || 0))),
+        w: Math.max(0, Math.round(Number(parsed.w || 0))),
+        t: out.t
+      };
+    } else if (field === 'cards' && parsed.id && Number(parsed.top || 0) > 0) {
+      out.t = Number(parsed.t || Date.now());
+      out.cards[String(parsed.id)] = {
+        top: Math.max(0, Math.round(Number(parsed.top || 0))),
+        t: out.t
+      };
+    }
+  } catch (e) {}
+  return out;
+}
+function _rvWritePosDict(storageKey, field, dict, maxItems) {
+  try {
+    var map = dict[field] || {};
+    var keys = Object.keys(map);
+    if (keys.length > maxItems) {
+      keys.sort(function (a, b) { return ((map[b] && map[b].t) || 0) - ((map[a] && map[a].t) || 0); });
+      var trimmed = {};
+      for (var i = 0; i < maxItems; i++) trimmed[keys[i]] = map[keys[i]];
+      dict[field] = trimmed;
+    }
+    dict.v = 2;
+    dict.t = Date.now();
+    localStorage.setItem(storageKey, JSON.stringify(dict));
+    _rvTouchKeyTs(storageKey, dict.t);
+  } catch (e) {}
+}
+function getSavedMainScroll(viewKey) {
+  if (!viewKey) return null;
+  var dict = _rvReadPosDict(_rvMainScrollStoreKey(), 'views');
+  var item = dict.views[String(viewKey)];
+  if (!item || typeof item !== 'object') return null;
+  return {
+    m: Math.max(0, Math.round(Number(item.m || 0))),
+    w: Math.max(0, Math.round(Number(item.w || 0))),
+    n: Math.max(0, Math.round(Number(item.n || 0))),
+    t: Number(item.t || 0) || 0
+  };
+}
+function saveMainScrollForView(viewKey, opts) {
+  if (!viewKey) return;
+  opts = opts || {};
+  if (!opts.force && Date.now() < _rvScrollGuardUntil) return;
+  var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
+  var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
+  var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
+  var n = 0;
+  if (String(viewKey).indexOf('q:') === 0 && typeof _qLazyState !== 'undefined' && _qLazyState && _qLazyState.rendered) {
+    n = _qLazyState.rendered;
+  }
+  var dict = _rvReadPosDict(_rvMainScrollStoreKey(), 'views');
+  var prev = dict.views[String(viewKey)];
+  if (prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
+  var entry = { m: m, w: w, t: Date.now() };
+  if (n > 0) entry.n = n;
+  dict.views[String(viewKey)] = entry;
+  _rvWritePosDict(_rvMainScrollStoreKey(), 'views', dict, 80);
+  if (!opts.silentSync) scheduleCloudSyncPush(false);
+}
+function getSavedDetailScroll(detailKey) {
+  if (!detailKey) return 0;
+  var dict = _rvReadPosDict(_rvDetailScrollStoreKey(), 'cards');
+  var item = dict.cards[String(detailKey)];
+  return (item && typeof item === 'object') ? Math.max(0, Math.round(Number(item.top || 0))) : 0;
+}
+function saveDetailScrollForKey(detailKey, opts) {
+  if (!detailKey) return;
+  opts = opts || {};
+  if (!opts.force && Date.now() < _rvDetailGuardUntil) return;
+  var bodyEl = dom.detailBody || (typeof document !== 'undefined' ? document.getElementById('detailBody') : null);
+  if (!bodyEl) return;
+  var top = Math.max(0, Math.round(bodyEl.scrollTop || 0));
+  var dict = _rvReadPosDict(_rvDetailScrollStoreKey(), 'cards');
+  var prev = dict.cards[String(detailKey)];
+  if (prev && prev.top === top) return;
+  dict.cards[String(detailKey)] = { top: top, t: Date.now() };
+  _rvWritePosDict(_rvDetailScrollStoreKey(), 'cards', dict, 120);
+  if (!opts.silentSync) scheduleCloudSyncPush(false);
+}
+function markMainScrollProgrammatic(ms) {
+  _rvScrollGuardUntil = Math.max(_rvScrollGuardUntil, Date.now() + (ms || 180));
+}
+function markDetailScrollProgrammatic(ms) {
+  _rvDetailGuardUntil = Math.max(_rvDetailGuardUntil, Date.now() + (ms || 180));
+}
+function bindNativeScrollMemory() {
+  if (typeof document === 'undefined' || bindNativeScrollMemory._bound) return;
+  bindNativeScrollMemory._bound = true;
+  var mainTimer = null, detailTimer = null;
+  document.addEventListener('scroll', function (e) {
+    var tgt = e.target;
+    if (tgt && tgt.id === 'detailBody') {
+      if (Date.now() < _rvDetailGuardUntil) return;
+      clearTimeout(detailTimer);
+      detailTimer = setTimeout(function () {
+        if (state.selectedDetail && state.selectedDetail.id) {
+          var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
+          saveDetailScrollForKey(dk);
+        }
+      }, 180);
+    } else if (tgt === dom.mainContent || tgt === document || tgt === document.documentElement || tgt === document.body || (tgt && tgt.classList && tgt.classList.contains('app-main'))) {
+      if (Date.now() < _rvScrollGuardUntil) return;
+      clearTimeout(mainTimer);
+      mainTimer = setTimeout(function () {
+        if (typeof getCurrentMainViewKey === 'function') {
+          saveMainScrollForView(getCurrentMainViewKey());
+        }
+      }, 180);
+    }
+  }, { capture: true, passive: true });
+  var flushAllPos = function () {
+    clearTimeout(mainTimer);
+    clearTimeout(detailTimer);
+    if (typeof getCurrentMainViewKey === 'function') {
+      saveMainScrollForView(getCurrentMainViewKey(), { force: true, silentSync: true });
+    }
+    if (state.selectedDetail && state.selectedDetail.id) {
+      var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
+      saveDetailScrollForKey(dk, { force: true, silentSync: true });
+    }
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushAllPos();
+  });
+  window.addEventListener('pagehide', flushAllPos);
+  window.addEventListener('beforeunload', flushAllPos);
+}
+
 function syncModeToggleUI() {
   document.querySelectorAll('.sidebar-mode-btn').forEach(function (b) {
     b.classList.toggle('active', b.dataset.mode === state.sidebarMode);
   });
 }
 function resumeStudyFocus() {
+  if (typeof getCurrentMainViewKey === 'function') {
+    var saved = getSavedMainScroll(getCurrentMainViewKey());
+    if (saved && (saved.m > 0 || saved.w > 0)) return;
+  }
   requestAnimationFrame(function () {
     const card = document.querySelector('.concept-card.is-selected');
     if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -683,9 +854,42 @@ function _rvApplyCloudBundle(bundle, meta) {
         mergedKeyTs[k] = Math.max(rt, lt);
       }
     } else if ((k.indexOf('rvpos:') === 0 || k.indexOf('rvposd:') === 0) && rv && typeof rv === 'object') {
-      var lpt = (lv && typeof lv === 'object' && typeof lv.t === 'number') ? lv.t : 0;
-      var rpt = (typeof rv.t === 'number') ? rv.t : bundleTs;
-      if (lraw == null || rpt >= lpt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
+      var field = k.indexOf('rvposd:') === 0 ? 'cards' : 'views';
+      var maxKeep = field === 'cards' ? 120 : 80;
+      var normMap = function (obj, fallbackTs) {
+        var m = {};
+        if (!obj || typeof obj !== 'object') return m;
+        if (obj[field] && typeof obj[field] === 'object') {
+          Object.keys(obj[field]).forEach(function (subk) {
+            var it = obj[field][subk];
+            if (it && typeof it === 'object') m[subk] = it;
+          });
+        } else if (field === 'views' && obj.vk) {
+          m[String(obj.vk)] = { m: Number(obj.m || 0) || 0, w: Number(obj.w || 0) || 0, t: Number(obj.t || fallbackTs) || fallbackTs };
+        } else if (field === 'cards' && obj.id) {
+          m[String(obj.id)] = { top: Number(obj.top || 0) || 0, t: Number(obj.t || fallbackTs) || fallbackTs };
+        }
+        return m;
+      };
+      var lm = normMap(lv, 0);
+      var rm = normMap(rv, bundleTs);
+      var merged = Object.assign({}, lm);
+      Object.keys(rm).forEach(function (subk) {
+        var rIt = rm[subk], lIt = merged[subk];
+        var rt2 = (rIt && typeof rIt.t === 'number') ? rIt.t : bundleTs;
+        var lt2 = (lIt && typeof lIt.t === 'number') ? lIt.t : 0;
+        if (!lIt || rt2 >= lt2) merged[subk] = rIt;
+      });
+      var mkeys = Object.keys(merged);
+      if (mkeys.length > maxKeep) {
+        mkeys.sort(function (a, b) { return ((merged[b] && merged[b].t) || 0) - ((merged[a] && merged[a].t) || 0); });
+        var cut = {};
+        for (var mi = 0; mi < maxKeep; mi++) cut[mkeys[mi]] = merged[mkeys[mi]];
+        merged = cut;
+      }
+      var outObj = { v: 2, t: Math.max(Number((lv && lv.t) || 0), Number((rv && rv.t) || 0), bundleTs) };
+      outObj[field] = merged;
+      try { localStorage.setItem(k, JSON.stringify(outObj)); } catch (e) {}
     }
   });
   if (remote['rv-last-page'] && remoteLastTs >= localLastTs) {
@@ -829,23 +1033,13 @@ function autoCloudSyncPullOnBoot() {
       _rvFlushCloudSyncNow(true);
       _rvDisconnectSyncEvents();
     });
-    /* 滚动停顿后同步阅读位置到云端 */
+    /* 滚动停顿后同步阅读位置到云端（由原生 bindNativeScrollMemory 负责写入，这里仅兜底保活） */
     var _scrollSyncTimer = null;
     document.addEventListener('scroll', function () {
+      if (Date.now() < _rvScrollGuardUntil && Date.now() < _rvDetailGuardUntil) return;
       clearTimeout(_scrollSyncTimer);
       _scrollSyncTimer = setTimeout(function () {
-        try {
-          var pk = 'rvpos:' + (location.pathname || '');
-          var raw = localStorage.getItem(pk);
-          if (raw) {
-            var obj = JSON.parse(raw);
-            if (obj && typeof obj === 'object') {
-              obj.t = Date.now();
-              localStorage.setItem(pk, JSON.stringify(obj));
-            }
-          }
-        } catch (e) {}
-        scheduleCloudSyncPush();
+        scheduleCloudSyncPush(false);
       }, 1500);
     }, { capture: true, passive: true });
   }

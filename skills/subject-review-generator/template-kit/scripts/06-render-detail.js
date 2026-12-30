@@ -186,11 +186,37 @@ function renderContentWithEnhancements(content) {
 // RENDER: DETAIL PANEL
 // ============================================================
 let _lastDetailKey = null;
+let _detailRestoreSeq = 0;
 function resetDetailScrollTop() {
+  if (typeof markDetailScrollProgrammatic === 'function') markDetailScrollProgrammatic(220);
   if (dom.detailBody) dom.detailBody.scrollTop = 0;
+}
+function restoreDetailScrollForKey(detailKey) {
+  const savedTop = (typeof getSavedDetailScroll === 'function') ? getSavedDetailScroll(detailKey) : 0;
+  if (savedTop <= 0) {
+    resetDetailScrollTop();
+    return;
+  }
+  const seq = ++_detailRestoreSeq;
+  const abortOnUser = function () { _detailRestoreSeq++; };
+  if (dom.detailBody) {
+    dom.detailBody.addEventListener('wheel', abortOnUser, { passive: true, once: true });
+    dom.detailBody.addEventListener('touchstart', abortOnUser, { passive: true, once: true });
+  }
+  const applyOnce = function () {
+    if (seq !== _detailRestoreSeq || _lastDetailKey !== detailKey || !dom.detailBody) return;
+    if (typeof markDetailScrollProgrammatic === 'function') markDetailScrollProgrammatic(240);
+    try { dom.detailBody.scrollTop = savedTop; } catch (e) {}
+  };
+  applyOnce();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyOnce);
+  setTimeout(applyOnce, 90);
 }
 function renderDetailPanel() {
   if (!state.selectedDetail) {
+    if (_lastDetailKey && typeof saveDetailScrollForKey === 'function') {
+      saveDetailScrollForKey(_lastDetailKey, { force: true, silentSync: true });
+    }
     _lastDetailKey = null;
     dom.detailTitle.textContent = '详情';
     dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
@@ -206,8 +232,13 @@ function renderDetailPanel() {
   }
   const { type, id } = state.selectedDetail;
   const detailKey = String(type || '') + ':' + String(id || '');
-  const detailChanged = (_lastDetailKey !== detailKey);
-  const wasAlreadyOpen = (_lastDetailKey !== null);
+  const prevDetailKey = _lastDetailKey;
+  const detailChanged = (prevDetailKey !== detailKey);
+  const wasAlreadyOpen = (prevDetailKey !== null);
+  /* 切换知识卡前，先独立保存上一张知识卡的阅读滚动进度 */
+  if (detailChanged && wasAlreadyOpen && typeof saveDetailScrollForKey === 'function') {
+    saveDetailScrollForKey(prevDetailKey, { force: true, silentSync: true });
+  }
   _lastDetailKey = detailKey;
   if (detailChanged && wasAlreadyOpen && typeof window !== 'undefined' && typeof window.__rvCancelDetailRestore === 'function') {
     window.__rvCancelDetailRestore();
@@ -341,19 +372,15 @@ function renderDetailPanel() {
     dom.detailOverlay.style.display = 'block';
   }
   if (detailChanged) {
-    resetDetailScrollTop();
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(function () {
-        if (_lastDetailKey === detailKey && typeof window !== 'undefined' && window.__rvDetailUserNavigated) {
-          resetDetailScrollTop();
-        }
-      });
-    }
+    restoreDetailScrollForKey(detailKey);
   }
   syncSelectedCard();
   if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
 }
 function closeDetail() {
+  if (_lastDetailKey && typeof saveDetailScrollForKey === 'function') {
+    saveDetailScrollForKey(_lastDetailKey, { force: true, silentSync: true });
+  }
   _lastDetailKey = null;
   if (typeof window !== 'undefined' && typeof window.__rvCancelDetailRestore === 'function') {
     window.__rvCancelDetailRestore();
@@ -370,4 +397,5 @@ function closeDetail() {
     dom.detailOverlay.style.display = 'none';
   }
   syncSelectedCard();
+  saveProgress();
 }
