@@ -281,7 +281,6 @@ function renderMainQuestions() {
       const customTags = getQuestionTags(q).filter(function (tg) { return tg !== '真题' && tg !== '练习'; });
       const metaHead = '<div class="qcard-meta">'
         + '<div class="qcard-meta-tags">'
-        + (isReal ? '<span class="qcard-real-tag">⭐ 真题</span>' : '')
         + '<span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[qtype] || qtype) + '</span>'
         + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
         + customTags.map(function (tg) { return '<span class="qcard-custom-tag">' + tg + '</span>'; }).join('')

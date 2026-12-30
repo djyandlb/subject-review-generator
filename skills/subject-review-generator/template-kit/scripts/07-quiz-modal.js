@@ -299,7 +299,6 @@ function showQuizQuestion() {
 
   let bodyHtml = '<div class="quiz-progress"><div class="quiz-progress-bar" style="width:' + progress + '%"></div></div>';
   bodyHtml += '<div class="qm-q-topbar"><div class="qcard-meta-tags">'
-    + (q._isReal ? '<span class="qcard-real-tag">⭐ 真题</span>' : '')
     + '<span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[q._type] || q._type) + '</span>'
     + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
     + '</div>';
