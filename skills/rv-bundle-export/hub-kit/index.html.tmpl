@@ -635,38 +635,26 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
 .settings-btn:hover .settings-gear{transform:rotate(32deg)}
 .settings-btn:active{transform:translateY(0) scale(.96)}
 .settings-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.25)}
-/* 设置按钮三态有机流动网状水波光环（SVG 极坐标谐波 + 动态编织网格）
-   - .is-attention（未设同步码且未点击过设置）：珊瑚红/暖橙水波网提醒点击
-   - .is-synced（已绑定同步码）：翠绿/黄绿水波网表示实时同步在线
+/* 设置按钮三态高清 Canvas 丝绸经纬水波网光环（双层反相流动经纬网格 + 柔和光晕）
+   - .is-attention（未设同步码且未点击过设置）：珊瑚红/暖橘丝绸水波网提醒点击
+   - .is-synced（已绑定同步码）：翠绿/青柠丝绸水波网表示实时同步在线
    - 默认（已点击过设置但未同步）：无动效 */
 .settings-btn{isolation:isolate}
-.settings-btn.is-synced{border-color:rgba(16,185,129,0.52);background:rgba(255,255,255,0.92)}
-.settings-btn.is-attention{border-color:rgba(239,68,68,0.52);background:rgba(255,255,255,0.92)}
+.settings-btn.is-synced{border-color:rgba(16,185,129,0.48);background:rgba(255,255,255,0.94)}
+.settings-btn.is-attention{border-color:rgba(244,63,94,0.48);background:rgba(255,255,255,0.94)}
 .settings-btn .sync-wave-mesh{
-  position:absolute;top:50%;left:50%;width:60px;height:60px;
-  transform:translate(-50%,-50%);overflow:visible;pointer-events:none;z-index:-1;
-  opacity:0;transition:opacity .32s var(--ease);
+  position:absolute;top:50%;left:50%;width:68px;height:68px;
+  transform:translate(-50%,-50%);pointer-events:none;z-index:-1;
+  opacity:0;transition:opacity .35s var(--ease);
 }
 .settings-btn.is-synced .sync-wave-mesh,
 .settings-btn.is-attention .sync-wave-mesh{opacity:1}
-/* 绿色同步态配色 */
-.settings-btn.is-synced #syncWaveOuter{stroke:url(#rvWaveGradA)}
-.settings-btn.is-synced #syncWaveMid{stroke:url(#rvWaveGradB)}
-.settings-btn.is-synced #syncWaveInner{stroke:#10b981}
-.settings-btn.is-synced #syncMeshGrid{stroke:rgba(16,185,129,0.62)}
-.settings-btn.is-synced #syncMeshGrid2{stroke:rgba(132,204,22,0.58)}
-/* 红色首次引导态配色 */
-.settings-btn.is-attention #syncWaveOuter{stroke:url(#rvWaveRedA)}
-.settings-btn.is-attention #syncWaveMid{stroke:url(#rvWaveRedB)}
-.settings-btn.is-attention #syncWaveInner{stroke:#ef4444}
-.settings-btn.is-attention #syncMeshGrid{stroke:rgba(239,68,68,0.62)}
-.settings-btn.is-attention #syncMeshGrid2{stroke:rgba(251,146,60,0.58)}
 html.rv-night .settings-btn{
-  background:rgba(17,28,48,0.92);border-color:rgba(255,255,255,0.16);color:var(--text-main);box-shadow:none;
+  background:rgba(17,28,48,0.94);border-color:rgba(255,255,255,0.16);color:#e2ecf8;box-shadow:none;
 }
 html.rv-night .settings-btn:hover{background:rgba(24,40,68,0.96)}
 html.rv-night .settings-btn.is-synced{border-color:rgba(52,211,153,0.56)}
-html.rv-night .settings-btn.is-attention{border-color:rgba(248,113,113,0.58)}
+html.rv-night .settings-btn.is-attention{border-color:rgba(251,113,133,0.58)}
 
 .rv-sync-card{width:min(92vw,408px);padding:22px 22px 20px;max-height:min(88vh,88dvh);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .rv-sync-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
@@ -801,35 +789,7 @@ html.rv-night .rv-sync-divider::before,html.rv-night .rv-sync-divider::after{bac
       </a>
       <span class="date-chip" id="dateChip"></span>
       <button type="button" class="settings-btn" id="btnHubSettings" title="跨设备同步与设置" aria-label="设置">
-        <svg class="sync-wave-mesh" id="syncWaveMesh" viewBox="-36 -36 72 72" aria-hidden="true">
-          <defs>
-            <linearGradient id="rvWaveGradA" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#10b981"/>
-              <stop offset="52%" stop-color="#22c55e"/>
-              <stop offset="100%" stop-color="#84cc16"/>
-            </linearGradient>
-            <linearGradient id="rvWaveGradB" x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#a3e635"/>
-              <stop offset="52%" stop-color="#34d399"/>
-              <stop offset="100%" stop-color="#059669"/>
-            </linearGradient>
-            <linearGradient id="rvWaveRedA" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#ef4444"/>
-              <stop offset="52%" stop-color="#f43f5e"/>
-              <stop offset="100%" stop-color="#fb7185"/>
-            </linearGradient>
-            <linearGradient id="rvWaveRedB" x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#fb923c"/>
-              <stop offset="52%" stop-color="#f43f5e"/>
-              <stop offset="100%" stop-color="#dc2626"/>
-            </linearGradient>
-          </defs>
-          <path id="syncMeshGrid" fill="none" stroke-width="0.72" stroke-linecap="round"/>
-          <path id="syncMeshGrid2" fill="none" stroke-width="0.64" stroke-linecap="round"/>
-          <path id="syncWaveOuter" fill="none" stroke-width="1.25" opacity="0.92"/>
-          <path id="syncWaveMid" fill="none" stroke-width="1.05" opacity="0.84"/>
-          <path id="syncWaveInner" fill="none" stroke-width="0.78" opacity="0.58"/>
-        </svg>
+        <canvas class="sync-wave-mesh" id="syncWaveMesh" width="136" height="136" aria-hidden="true"></canvas>
         <svg class="settings-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -1486,83 +1446,171 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
 
   var syncWaveRaf = 0;
   var syncWaveTime = 0;
-  var syncWaveLastFrame = 0;
+  var syncWaveLastTs = 0;
   var syncWaveHover = false;
 
-  function _polarPts(baseR, n, t, h1, h2, amp1, amp2, phaseShift){
-    var pts = [];
-    for (var i = 0; i < n; i++) {
-      var th = (i / n) * Math.PI * 2;
-      var w = Math.sin(th * h1 + t + phaseShift) * amp1 + Math.cos(th * h2 - t * 0.72 + phaseShift * 0.6) * amp2;
-      var r = baseR + w;
-      pts.push([r * Math.cos(th), r * Math.sin(th), r]);
-    }
-    return pts;
-  }
-  function _smoothClosedPath(pts){
-    var n = pts.length;
-    if (!n) return '';
-    var d = '';
-    for (var i = 0; i < n; i++) {
-      var p0 = pts[i], p1 = pts[(i + 1) % n];
-      var mx = ((p0[0] + p1[0]) * 0.5).toFixed(2);
-      var my = ((p0[1] + p1[1]) * 0.5).toFixed(2);
-      if (i === 0) {
-        var prev = pts[n - 1];
-        d = 'M' + ((prev[0] + p0[0]) * 0.5).toFixed(2) + ',' + ((prev[1] + p0[1]) * 0.5).toFixed(2);
+  /* 高清 Canvas 双层反相流动丝绸经纬水波网光环（60fps 时间步长无关，零锯齿，低功耗） */
+  function _drawSilkWaveLayer(ctx, cx, cy, t, cfg){
+    var rings = cfg.rings;
+    var pts = cfg.pts;
+    var mesh = [];
+    var rBtn = 19.0;
+
+    for (var r = 0; r < rings; r++) {
+      var rf = r / (rings - 1);
+      var ring = [];
+      for (var p = 0; p < pts; p++) {
+        var th = (p / pts) * Math.PI * 2;
+        var ph = t * cfg.speed + cfg.phase;
+        /* 非对称有机波瓣：外凸处平滑隆起成水波丝网，波谷贴回按钮边缘 */
+        var w1 = Math.sin(th * cfg.h1 + ph + r * 0.26);
+        var w2 = Math.cos(th * cfg.h2 - ph * 0.78 + r * 0.19);
+        var lobe = Math.pow(0.5 + 0.5 * w1, 1.55) * (cfg.amp1 * (0.38 + 0.62 * rf))
+                 + (0.5 + 0.5 * w2) * (cfg.amp2 * (0.35 + 0.65 * rf));
+        var rad = rBtn - 0.8 + rf * cfg.spread + lobe * cfg.boost;
+        ring.push({ x: cx + Math.cos(th) * rad, y: cy + Math.sin(th) * rad, r: rad });
       }
-      d += 'Q' + p0[0].toFixed(2) + ',' + p0[1].toFixed(2) + ' ' + mx + ',' + my;
+      mesh.push(ring);
     }
-    return d + 'Z';
+
+    /* 1) 最外层极轻水波光雾衬底，增强立体丝绸感 */
+    var outer = mesh[rings - 1];
+    ctx.beginPath();
+    for (var i = 0; i < pts; i++) {
+      var a = outer[i], b = outer[(i + 1) % pts];
+      var mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+      if (i === 0) {
+        var prev = outer[pts - 1];
+        ctx.moveTo((prev.x + a.x) * 0.5, (prev.y + a.y) * 0.5);
+      }
+      ctx.quadraticCurveTo(a.x, a.y, mx, my);
+    }
+    ctx.closePath();
+    var rg = ctx.createRadialGradient(cx, cy, rBtn - 1, cx, cy, rBtn + cfg.spread + cfg.amp1 + cfg.amp2 + 2);
+    rg.addColorStop(0, 'hsla(' + cfg.hueA + ',' + cfg.sat + '%,' + cfg.light + '%,0)');
+    rg.addColorStop(0.55, 'hsla(' + cfg.hueA + ',' + cfg.sat + '%,' + cfg.light + '%,' + cfg.fillAlpha + ')');
+    rg.addColorStop(1, 'hsla(' + cfg.hueB + ',' + cfg.sat + '%,' + cfg.light + '%,0)');
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    /* 2) 双向螺旋弯曲纬线（形成丝绸般的菱形编织网，波峰清晰、波谷渐隐） */
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.62;
+    for (var p2 = 0; p2 < pts; p2 += cfg.step) {
+      var peak = (outer[p2].r - rBtn) / (cfg.spread + cfg.amp1 + cfg.amp2);
+      if (peak < 0.24) continue;
+      var ribAlpha = Math.min(0.62, (peak - 0.22) * 0.92) * cfg.alphaScale;
+      var hueRib = cfg.hueA + (cfg.hueB - cfg.hueA) * (0.5 + 0.5 * Math.sin(p2 * 0.25 + t));
+
+      /* 正向弧肋 */
+      ctx.beginPath();
+      for (var r1 = 0; r1 < rings; r1++) {
+        var pt1 = mesh[r1][(p2 + r1) % pts];
+        if (r1 === 0) ctx.moveTo(pt1.x, pt1.y);
+        else ctx.lineTo(pt1.x, pt1.y);
+      }
+      ctx.strokeStyle = 'hsla(' + hueRib.toFixed(0) + ',' + cfg.sat + '%,' + cfg.light + '%,' + ribAlpha.toFixed(3) + ')';
+      ctx.stroke();
+
+      /* 反向交织弧肋 */
+      ctx.beginPath();
+      for (var r2 = 0; r2 < rings; r2++) {
+        var pt2 = mesh[r2][(p2 - r2 + pts) % pts];
+        if (r2 === 0) ctx.moveTo(pt2.x, pt2.y);
+        else ctx.lineTo(pt2.x, pt2.y);
+      }
+      ctx.strokeStyle = 'hsla(' + cfg.hueB + ',' + cfg.sat + '%,' + (cfg.light + 4) + '%,' + (ribAlpha * 0.72).toFixed(3) + ')';
+      ctx.stroke();
+    }
+
+    /* 3) 6 层同心流动丝绸经线（由内向外渐亮，最外环带柔和微光） */
+    for (var r3 = 0; r3 < rings; r3++) {
+      var prog = r3 / (rings - 1);
+      var ring3 = mesh[r3];
+      ctx.beginPath();
+      for (var k = 0; k < pts; k++) {
+        var c0 = ring3[k], c1 = ring3[(k + 1) % pts];
+        var cmx = (c0.x + c1.x) * 0.5, cmy = (c0.y + c1.y) * 0.5;
+        if (k === 0) {
+          var cp = ring3[pts - 1];
+          ctx.moveTo((cp.x + c0.x) * 0.5, (cp.y + c0.y) * 0.5);
+        }
+        ctx.quadraticCurveTo(c0.x, c0.y, cmx, cmy);
+      }
+      ctx.closePath();
+      var hue = cfg.hueA + (cfg.hueB - cfg.hueA) * prog + Math.sin(t * 0.7 + r3 * 0.5) * 8;
+      var lineAlpha = (0.18 + prog * 0.58) * cfg.alphaScale;
+      ctx.lineWidth = r3 === rings - 1 ? 1.05 : (0.55 + prog * 0.32);
+      ctx.strokeStyle = 'hsla(' + hue.toFixed(0) + ',' + cfg.sat + '%,' + cfg.light + '%,' + lineAlpha.toFixed(3) + ')';
+      if (r3 === rings - 1) {
+        ctx.shadowBlur = 4;
+        ctx.shadowColor = 'hsla(' + cfg.hueA + ',' + cfg.sat + '%,' + cfg.light + '%,0.42)';
+      } else {
+        ctx.shadowBlur = 0;
+      }
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
   }
+
   function renderSyncWaveFrame(ts){
     var btn = $('#btnHubSettings');
-    var active = btn && (btn.classList.contains('is-synced') || btn.classList.contains('is-attention'));
-    if (!active || document.visibilityState === 'hidden') {
+    var isSynced = btn && btn.classList.contains('is-synced');
+    var isAttn = btn && btn.classList.contains('is-attention');
+    if ((!isSynced && !isAttn) || document.visibilityState === 'hidden') {
       syncWaveRaf = 0;
+      syncWaveLastTs = 0;
       return;
     }
-    if (ts && syncWaveLastFrame && (ts - syncWaveLastFrame) < 32) {
-      syncWaveRaf = requestAnimationFrame(renderSyncWaveFrame);
-      return;
+    var canvas = $('#syncWaveMesh');
+    if (!canvas || !canvas.getContext) { syncWaveRaf = 0; return; }
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cssSize = 68;
+    var needW = Math.round(cssSize * dpr);
+    if (canvas.width !== needW || canvas.height !== needW) {
+      canvas.width = needW;
+      canvas.height = needW;
     }
-    syncWaveLastFrame = ts || 0;
-    syncWaveTime += syncWaveHover ? 0.042 : 0.024;
-    var boost = syncWaveHover ? 1.12 : 1.0;
-    var N = 36;
-    /* 按钮外沿在 viewBox(-36..36, 60px) 下半径约 22.8，波瓣克制外扩至 24..28.8（约 2~5px）并编织细密交叉网线 */
-    var pOut = _polarPts(25.2, N, syncWaveTime, 2, 3, 2.3 * boost, 1.3 * boost, 0);
-    var pMid = _polarPts(24.4, N, -syncWaveTime * 0.84, 3, 2, 2.0 * boost, 1.1 * boost, 1.55);
-    var pIn  = _polarPts(22.4, N, syncWaveTime * 0.62, 2, 4, 0.7 * boost, 0.45 * boost, 2.5);
+    var dt = syncWaveLastTs ? Math.min(0.05, (ts - syncWaveLastTs) / 1000) : 0.016;
+    syncWaveLastTs = ts || performance.now();
+    syncWaveTime += dt * (syncWaveHover ? 1.85 : 1.15);
 
-    var elOut = $('#syncWaveOuter'), elMid = $('#syncWaveMid'), elIn = $('#syncWaveInner');
-    var elGrid = $('#syncMeshGrid'), elGrid2 = $('#syncMeshGrid2');
-    if (elOut) elOut.setAttribute('d', _smoothClosedPath(pOut));
-    if (elMid) elMid.setAttribute('d', _smoothClosedPath(pMid));
-    if (elIn)  elIn.setAttribute('d', _smoothClosedPath(pIn));
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssSize, cssSize);
 
-    /* 在波瓣外凸区域编织细腻交错网状线性结构 */
-    if (elGrid && elGrid2) {
-      var g1 = '', g2 = '';
-      for (var i = 0; i < N; i++) {
-        var a = pOut[i], b = pIn[(i + 3) % N], bRev = pIn[(i + N - 3) % N];
-        var c = pMid[i], d2 = pIn[(i + N - 2) % N];
-        if (a[2] > 23.4) {
-          g1 += 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + 'L' + b[0].toFixed(1) + ',' + b[1].toFixed(1);
-          if (i % 2 === 0) {
-            g1 += 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + 'L' + bRev[0].toFixed(1) + ',' + bRev[1].toFixed(1);
-          }
-        }
-        if (c[2] > 23.0) {
-          g2 += 'M' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + 'L' + d2[0].toFixed(1) + ',' + d2[1].toFixed(1);
-          if (i % 2 === 1) {
-            var cNext = pMid[(i + 2) % N];
-            g2 += 'M' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + 'L' + cNext[0].toFixed(1) + ',' + cNext[1].toFixed(1);
-          }
-        }
-      }
-      elGrid.setAttribute('d', g1);
-      elGrid2.setAttribute('d', g2);
+    var night = document.documentElement.classList.contains('rv-night');
+    var cx = cssSize * 0.5, cy = cssSize * 0.5;
+    var boost = syncWaveHover ? 1.14 : 1.0;
+
+    if (isSynced) {
+      /* 翠绿主丝网 + 青柠黄绿反相副丝网 */
+      _drawSilkWaveLayer(ctx, cx, cy, syncWaveTime, {
+        rings: 6, pts: 72, step: 3, h1: 2, h2: 3, speed: 1.0, phase: 0,
+        spread: 2.2, amp1: 4.4, amp2: 1.5, boost: boost,
+        hueA: 156, hueB: 128, sat: night ? 82 : 76, light: night ? 56 : 42,
+        fillAlpha: night ? 0.16 : 0.12, alphaScale: night ? 1.05 : 0.96
+      });
+      _drawSilkWaveLayer(ctx, cx, cy, syncWaveTime, {
+        rings: 5, pts: 72, step: 4, h1: 3, h2: 2, speed: -0.78, phase: 2.1,
+        spread: 1.8, amp1: 3.8, amp2: 1.3, boost: boost,
+        hueA: 92, hueB: 152, sat: night ? 86 : 78, light: night ? 58 : 45,
+        fillAlpha: night ? 0.12 : 0.09, alphaScale: night ? 0.95 : 0.88
+      });
+    } else {
+      /* 珊瑚玫红主丝网 + 暖橘红反相副丝网（走 342°~378° 短弧，纯净珊瑚玫红不偏青紫） */
+      _drawSilkWaveLayer(ctx, cx, cy, syncWaveTime, {
+        rings: 6, pts: 72, step: 3, h1: 2, h2: 3, speed: 1.12, phase: 0.4,
+        spread: 2.2, amp1: 4.5, amp2: 1.5, boost: boost,
+        hueA: 350, hueB: 368, sat: night ? 90 : 86, light: night ? 62 : 53,
+        fillAlpha: night ? 0.17 : 0.13, alphaScale: night ? 1.06 : 0.98
+      });
+      _drawSilkWaveLayer(ctx, cx, cy, syncWaveTime, {
+        rings: 5, pts: 72, step: 4, h1: 3, h2: 2, speed: -0.85, phase: 2.4,
+        spread: 1.8, amp1: 3.8, amp2: 1.3, boost: boost,
+        hueA: 378, hueB: 344, sat: night ? 92 : 88, light: night ? 63 : 54,
+        fillAlpha: night ? 0.13 : 0.09, alphaScale: night ? 0.96 : 0.88
+      });
     }
 
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1578,6 +1626,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     } else if (syncWaveRaf) {
       cancelAnimationFrame(syncWaveRaf);
       syncWaveRaf = 0;
+      syncWaveLastTs = 0;
     }
   }
 
