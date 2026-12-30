@@ -25,7 +25,7 @@ function renderKnowledgeSidebar() {
     html += '<span class="sidebar-name">' + cat.name + '</span>';
     html += '<span class="sidebar-count">' + conceptCount + '</span>';
     html += '</div></div>';
-    html += '<div class="sidebar-subcategories">';
+    html += '<div class="sidebar-subcategories"><div class="sidebar-subcategories-inner"><div class="sidebar-sub-pad">';
     if (cat.subcategories) {
       for (const sub of cat.subcategories) {
         const subIsActive = String(state.activeSubcategoryId || '') === String(sub.id || '');
@@ -33,7 +33,7 @@ function renderKnowledgeSidebar() {
         html += '<span>' + sub.name + '</span></div>';
       }
     }
-    html += '</div></div>';
+    html += '</div></div></div></div>';
   }
   if (dom.sidebarTree) dom.sidebarTree.innerHTML = html;
 }
@@ -100,7 +100,7 @@ function renderQuestionSidebar() {
     html += '<span class="sidebar-name">' + cat.name + '</span>';
     html += '<span class="sidebar-count">' + stat.total + '</span>';
     html += '</div></div>';
-    html += '<div class="sidebar-subcategories">';
+    html += '<div class="sidebar-subcategories"><div class="sidebar-subcategories-inner"><div class="sidebar-sub-pad">';
     if (stat.total > 0) {
       const subAllActive = isActive && (!state.questionTab || state.questionTab === 'all') && state.questionSourceFilter !== 'real';
       html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAllActive ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="all" data-qsub-src="all">';
@@ -121,7 +121,7 @@ function renderQuestionSidebar() {
     } else {
       html += '<div class="sidebar-subcategory sidebar-qsub is-empty-sub"><span>本章节暂无习题</span></div>';
     }
-    html += '</div></div>';
+    html += '</div></div></div></div>';
   }
 
   /* 错题本固定在底部 */
