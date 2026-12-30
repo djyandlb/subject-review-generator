@@ -185,10 +185,16 @@ function renderContentWithEnhancements(content) {
 // ============================================================
 // RENDER: DETAIL PANEL
 // ============================================================
+let _lastDetailKey = null;
+function resetDetailScrollTop() {
+  if (dom.detailBody) dom.detailBody.scrollTop = 0;
+}
 function renderDetailPanel() {
   if (!state.selectedDetail) {
+    _lastDetailKey = null;
     dom.detailTitle.textContent = '详情';
     dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
+    resetDetailScrollTop();
     if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
     if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
     if (window.innerWidth <= 1024) {
@@ -199,6 +205,13 @@ function renderDetailPanel() {
     return;
   }
   const { type, id } = state.selectedDetail;
+  const detailKey = String(type || '') + ':' + String(id || '');
+  const detailChanged = (_lastDetailKey !== detailKey);
+  const wasAlreadyOpen = (_lastDetailKey !== null);
+  _lastDetailKey = detailKey;
+  if (detailChanged && wasAlreadyOpen && typeof window !== 'undefined' && typeof window.__rvCancelDetailRestore === 'function') {
+    window.__rvCancelDetailRestore();
+  }
   if (type === 'concept') {
     const concept = getConceptById(id);
     if (!concept) { closeDetail(); return; }
@@ -327,14 +340,29 @@ function renderDetailPanel() {
     dom.appDetail.classList.add('show');
     dom.detailOverlay.style.display = 'block';
   }
+  if (detailChanged) {
+    resetDetailScrollTop();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        if (_lastDetailKey === detailKey && typeof window !== 'undefined' && window.__rvDetailUserNavigated) {
+          resetDetailScrollTop();
+        }
+      });
+    }
+  }
   syncSelectedCard();
   if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
 }
 function closeDetail() {
+  _lastDetailKey = null;
+  if (typeof window !== 'undefined' && typeof window.__rvCancelDetailRestore === 'function') {
+    window.__rvCancelDetailRestore();
+  }
   state.selectedDetail = null;
   state.detailHistory = [];
   dom.detailTitle.textContent = '详情';
   dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
+  resetDetailScrollTop();
   if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
   if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
   if (window.innerWidth <= 1024) {

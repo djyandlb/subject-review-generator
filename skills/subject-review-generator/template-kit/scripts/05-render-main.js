@@ -1,14 +1,39 @@
 // ============================================================
 // RENDER: MAIN CONTENT
 // ============================================================
+let _lastMainViewKey = null;
+function getCurrentMainViewKey() {
+  if (state.sidebarMode === 'creative') return 'c:' + String(state.activeCreativeTab || '');
+  if (state.sidebarMode === 'question') {
+    return 'q:' + String(state.questionTab || 'all') + '|' + String(state.activeQuestionChapterId || '') + '|' + String(state.questionSourceFilter || 'all') + '|' + String(state.searchQuery || '');
+  }
+  return 'k:' + String(state.activeCategoryId || '') + '|' + String(state.activeSubcategoryId || '') + '|' + String(state.masteryFilter || '') + '|' + (state.showFavoritesOnly ? '1' : '0') + '|' + String(state.searchQuery || '');
+}
+if (typeof window !== 'undefined') window.__rvGetMainViewKey = getCurrentMainViewKey;
+function resetMainScrollTop() {
+  if (dom.mainContent) dom.mainContent.scrollTop = 0;
+  try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
+}
 function renderMain() {
+  const nextViewKey = getCurrentMainViewKey();
+  const viewChanged = (_lastMainViewKey !== null && _lastMainViewKey !== nextViewKey);
+  _lastMainViewKey = nextViewKey;
+  if (viewChanged) {
+    if (typeof window !== 'undefined' && typeof window.__rvCancelPosRestore === 'function') {
+      window.__rvCancelPosRestore();
+    }
+    resetMainScrollTop();
+  }
   if (state.sidebarMode !== 'knowledge') cancelKnowledgeTransition();
   if (state.sidebarMode === 'creative' && window.RV_KIT && typeof window.RV_KIT._renderActiveTab === 'function') {
-    if (window.RV_KIT._renderActiveTab()) return;
+    if (window.RV_KIT._renderActiveTab()) {
+      if (viewChanged) resetMainScrollTop();
+      return;
+    }
     state.sidebarMode = 'knowledge';
   }
-  if (state.sidebarMode === 'knowledge') { renderMainKnowledge(); }
-  else { renderMainQuestions(); }
+  if (state.sidebarMode === 'knowledge') { renderMainKnowledge({ resetScroll: viewChanged }); }
+  else { renderMainQuestions(); if (viewChanged) resetMainScrollTop(); }
 }
 function knowledgeTitleText() {
   const activeCat = state.activeCategoryId ? getCategoryById(state.activeCategoryId) : null;
@@ -80,9 +105,10 @@ function cancelKnowledgeTransition() {
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
-function transitionKnowledgeList(concepts) {
+function transitionKnowledgeList(concepts, resetScroll) {
   const root = dom.mainContent;
   if (!root || state.sidebarMode !== 'knowledge') return;
+  if (resetScroll) resetMainScrollTop();
   if (knowledgeAnimTimer) {
     clearTimeout(knowledgeAnimTimer);
     knowledgeAnimTimer = null;
@@ -122,6 +148,7 @@ function transitionKnowledgeList(concepts) {
       }
       root.appendChild(node);
     }
+    if (resetScroll) resetMainScrollTop();
     knowledgeTransitionLock = false;
   };
 
@@ -157,7 +184,7 @@ function renderMainKnowledge(opts) {
   const hasShell = !!(headerEl && headerEl.querySelector('.mastery-filters'));
   const canAnimate = opts.animate !== false && hasShell;
   if (canAnimate) {
-    transitionKnowledgeList(concepts);
+    transitionKnowledgeList(concepts, !!opts.resetScroll);
     return;
   }
   let html = '';
@@ -179,6 +206,7 @@ function renderMainKnowledge(opts) {
   html += '</div></div>';
   html += buildConceptListHtml(concepts);
   dom.mainContent.innerHTML = html;
+  if (opts.resetScroll) resetMainScrollTop();
   requestAnimationFrame(function () {
     syncMasteryPill();
     if (opts.enter !== false) {

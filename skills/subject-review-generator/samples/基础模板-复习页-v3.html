@@ -3762,14 +3762,39 @@ function renderQuestionSidebar() {
 // ============================================================
 // RENDER: MAIN CONTENT
 // ============================================================
+let _lastMainViewKey = null;
+function getCurrentMainViewKey() {
+  if (state.sidebarMode === 'creative') return 'c:' + String(state.activeCreativeTab || '');
+  if (state.sidebarMode === 'question') {
+    return 'q:' + String(state.questionTab || 'all') + '|' + String(state.activeQuestionChapterId || '') + '|' + String(state.questionSourceFilter || 'all') + '|' + String(state.searchQuery || '');
+  }
+  return 'k:' + String(state.activeCategoryId || '') + '|' + String(state.activeSubcategoryId || '') + '|' + String(state.masteryFilter || '') + '|' + (state.showFavoritesOnly ? '1' : '0') + '|' + String(state.searchQuery || '');
+}
+if (typeof window !== 'undefined') window.__rvGetMainViewKey = getCurrentMainViewKey;
+function resetMainScrollTop() {
+  if (dom.mainContent) dom.mainContent.scrollTop = 0;
+  try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
+}
 function renderMain() {
+  const nextViewKey = getCurrentMainViewKey();
+  const viewChanged = (_lastMainViewKey !== null && _lastMainViewKey !== nextViewKey);
+  _lastMainViewKey = nextViewKey;
+  if (viewChanged) {
+    if (typeof window !== 'undefined' && typeof window.__rvCancelPosRestore === 'function') {
+      window.__rvCancelPosRestore();
+    }
+    resetMainScrollTop();
+  }
   if (state.sidebarMode !== 'knowledge') cancelKnowledgeTransition();
   if (state.sidebarMode === 'creative' && window.RV_KIT && typeof window.RV_KIT._renderActiveTab === 'function') {
-    if (window.RV_KIT._renderActiveTab()) return;
+    if (window.RV_KIT._renderActiveTab()) {
+      if (viewChanged) resetMainScrollTop();
+      return;
+    }
     state.sidebarMode = 'knowledge';
   }
-  if (state.sidebarMode === 'knowledge') { renderMainKnowledge(); }
-  else { renderMainQuestions(); }
+  if (state.sidebarMode === 'knowledge') { renderMainKnowledge({ resetScroll: viewChanged }); }
+  else { renderMainQuestions(); if (viewChanged) resetMainScrollTop(); }
 }
 function knowledgeTitleText() {
   const activeCat = state.activeCategoryId ? getCategoryById(state.activeCategoryId) : null;
@@ -3841,9 +3866,10 @@ function cancelKnowledgeTransition() {
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
-function transitionKnowledgeList(concepts) {
+function transitionKnowledgeList(concepts, resetScroll) {
   const root = dom.mainContent;
   if (!root || state.sidebarMode !== 'knowledge') return;
+  if (resetScroll) resetMainScrollTop();
   if (knowledgeAnimTimer) {
     clearTimeout(knowledgeAnimTimer);
     knowledgeAnimTimer = null;
@@ -3883,6 +3909,7 @@ function transitionKnowledgeList(concepts) {
       }
       root.appendChild(node);
     }
+    if (resetScroll) resetMainScrollTop();
     knowledgeTransitionLock = false;
   };
 
@@ -3918,7 +3945,7 @@ function renderMainKnowledge(opts) {
   const hasShell = !!(headerEl && headerEl.querySelector('.mastery-filters'));
   const canAnimate = opts.animate !== false && hasShell;
   if (canAnimate) {
-    transitionKnowledgeList(concepts);
+    transitionKnowledgeList(concepts, !!opts.resetScroll);
     return;
   }
   let html = '';
@@ -3940,6 +3967,7 @@ function renderMainKnowledge(opts) {
   html += '</div></div>';
   html += buildConceptListHtml(concepts);
   dom.mainContent.innerHTML = html;
+  if (opts.resetScroll) resetMainScrollTop();
   requestAnimationFrame(function () {
     syncMasteryPill();
     if (opts.enter !== false) {
@@ -4386,10 +4414,16 @@ function renderContentWithEnhancements(content) {
 // ============================================================
 // RENDER: DETAIL PANEL
 // ============================================================
+let _lastDetailKey = null;
+function resetDetailScrollTop() {
+  if (dom.detailBody) dom.detailBody.scrollTop = 0;
+}
 function renderDetailPanel() {
   if (!state.selectedDetail) {
+    _lastDetailKey = null;
     dom.detailTitle.textContent = '详情';
     dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
+    resetDetailScrollTop();
     if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
     if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
     if (window.innerWidth <= 1024) {
@@ -4400,6 +4434,13 @@ function renderDetailPanel() {
     return;
   }
   const { type, id } = state.selectedDetail;
+  const detailKey = String(type || '') + ':' + String(id || '');
+  const detailChanged = (_lastDetailKey !== detailKey);
+  const wasAlreadyOpen = (_lastDetailKey !== null);
+  _lastDetailKey = detailKey;
+  if (detailChanged && wasAlreadyOpen && typeof window !== 'undefined' && typeof window.__rvCancelDetailRestore === 'function') {
+    window.__rvCancelDetailRestore();
+  }
   if (type === 'concept') {
     const concept = getConceptById(id);
     if (!concept) { closeDetail(); return; }
@@ -4528,14 +4569,29 @@ function renderDetailPanel() {
     dom.appDetail.classList.add('show');
     dom.detailOverlay.style.display = 'block';
   }
+  if (detailChanged) {
+    resetDetailScrollTop();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        if (_lastDetailKey === detailKey && typeof window !== 'undefined' && window.__rvDetailUserNavigated) {
+          resetDetailScrollTop();
+        }
+      });
+    }
+  }
   syncSelectedCard();
   if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
 }
 function closeDetail() {
+  _lastDetailKey = null;
+  if (typeof window !== 'undefined' && typeof window.__rvCancelDetailRestore === 'function') {
+    window.__rvCancelDetailRestore();
+  }
   state.selectedDetail = null;
   state.detailHistory = [];
   dom.detailTitle.textContent = '详情';
   dom.detailBody.innerHTML = '<div class="app-detail-empty">点击知识点或题目查看详情</div>';
+  resetDetailScrollTop();
   if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
   if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
   if (window.innerWidth <= 1024) {
