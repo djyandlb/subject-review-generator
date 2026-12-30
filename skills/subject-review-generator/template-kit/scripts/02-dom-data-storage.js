@@ -480,6 +480,17 @@ function saveDoneQuestions() {
   _rvTouchKeyTs(dk);
   scheduleCloudSyncPush(true);
 }
+function syncQuestionDoneUI(qid) {
+  if (typeof document === 'undefined' || !qid) return;
+  try {
+    var on = isQuestionDone(qid);
+    document.querySelectorAll('.question-item[data-qid], .terminology-item[data-qid]').forEach(function (card) {
+      if (String(card.getAttribute('data-qid')) === String(qid)) {
+        card.classList.toggle('is-done', on);
+      }
+    });
+  } catch (e) {}
+}
 function markQuestionDone(qid) {
   if (!qid) return;
   if (!Array.isArray(state.doneQuestions)) state.doneQuestions = [];
@@ -487,6 +498,7 @@ function markQuestionDone(qid) {
     state.doneQuestions.push(qid);
     saveDoneQuestions();
   }
+  syncQuestionDoneUI(qid);
 }
 function isQuestionDone(qid) {
   return Array.isArray(state.doneQuestions) && state.doneQuestions.indexOf(qid) >= 0;
@@ -720,20 +732,9 @@ function _rvApplyCloudBundle(bundle, meta) {
         });
       }
       if (doneChanged) {
-        document.querySelectorAll('[data-qid]').forEach(function (card) {
+        document.querySelectorAll('.question-item[data-qid], .terminology-item[data-qid]').forEach(function (card) {
           var qid = card.getAttribute('data-qid');
-          var tagsWrap = card.querySelector('.qcard-meta-tags');
-          if (!tagsWrap) return;
-          var doneEl = tagsWrap.querySelector('.qcard-done-tag');
-          var isDone = isQuestionDone(qid);
-          if (isDone && !doneEl) {
-            var sp = document.createElement('span');
-            sp.className = 'qcard-done-tag';
-            sp.textContent = '已做';
-            tagsWrap.appendChild(sp);
-          } else if (!isDone && doneEl) {
-            doneEl.remove();
-          }
+          card.classList.toggle('is-done', isQuestionDone(qid));
         });
       }
     } catch (e) {}

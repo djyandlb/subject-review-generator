@@ -918,6 +918,7 @@ img,svg{display:block}
 
 
 .question-item{
+  position:relative;overflow:hidden;
   background:var(--bg-card);border-radius:var(--radius-md);padding:14px var(--space-4);margin-bottom:var(--space-3);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
   box-shadow:var(--elev-card);
@@ -955,6 +956,7 @@ img,svg{display:block}
 .question-tf-btn.selected-wrong{border-color:transparent;background:var(--color-wrong-bg);color:var(--color-wrong)}
 
 .terminology-item{
+  position:relative;overflow:hidden;
   background:var(--bg-card);border-radius:var(--radius-md);padding:14px var(--space-4);margin-bottom:var(--space-3);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));box-shadow:var(--elev-card);cursor:pointer;
   transition:transform var(--transition-fast),box-shadow var(--transition-fast),border-color var(--transition-fast);
@@ -1313,7 +1315,43 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
 .qcard-custom-tag{background:rgba(var(--header-rgb),0.07);color:var(--text-light)}
 .qcard-type-tag{background:color-mix(in srgb,var(--color-accent) 12%,var(--bg-card));color:var(--color-accent)}
 .qcard-chap-tag{background:var(--bg-soft);color:var(--text-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qcard-done-tag{background:var(--color-correct-bg);color:var(--color-correct-text)}
+.qcard-done-tag{display:none}
+/* 已做题右下角半透明灰色斜向角标 */
+.question-item.is-done::after,
+.terminology-item.is-done::after{
+  content:'已完成';
+  position:absolute;
+  right:-31px;
+  bottom:8px;
+  width:112px;
+  height:20px;
+  line-height:18px;
+  text-align:center;
+  font-size:.66rem;
+  font-weight:700;
+  letter-spacing:.14em;
+  padding-left:.14em;
+  color:rgba(71,85,105,0.74);
+  background:rgba(148,163,184,0.22);
+  border-top:1px solid rgba(100,116,139,0.26);
+  border-bottom:1px solid rgba(100,116,139,0.20);
+  box-sizing:border-box;
+  transform:rotate(-35deg);
+  pointer-events:none;
+  user-select:none;
+  z-index:4;
+  animation:q-done-ribbon-in 200ms var(--ease) both;
+}
+html.rv-night .question-item.is-done::after,
+html.rv-night .terminology-item.is-done::after,
+html.rv-night-subject .question-item.is-done::after,
+html.rv-night-subject .terminology-item.is-done::after{
+  color:rgba(226,232,240,0.78);
+  background:rgba(148,163,184,0.22);
+  border-top-color:rgba(148,163,184,0.34);
+  border-bottom-color:rgba(148,163,184,0.22);
+}
+@keyframes q-done-ribbon-in{from{opacity:0}to{opacity:1}}
 .qcard-star{width:28px;height:28px;min-width:28px;border-radius:8px;font-size:.92rem;flex-shrink:0}
 .sidebar-qtab-real .qtab-label{font-weight:700}
 .sidebar-qtab-real .qtab-icon{filter:drop-shadow(0 0 2px rgba(217,119,6,0.45))}
@@ -3077,6 +3115,17 @@ function saveDoneQuestions() {
   _rvTouchKeyTs(dk);
   scheduleCloudSyncPush(true);
 }
+function syncQuestionDoneUI(qid) {
+  if (typeof document === 'undefined' || !qid) return;
+  try {
+    var on = isQuestionDone(qid);
+    document.querySelectorAll('.question-item[data-qid], .terminology-item[data-qid]').forEach(function (card) {
+      if (String(card.getAttribute('data-qid')) === String(qid)) {
+        card.classList.toggle('is-done', on);
+      }
+    });
+  } catch (e) {}
+}
 function markQuestionDone(qid) {
   if (!qid) return;
   if (!Array.isArray(state.doneQuestions)) state.doneQuestions = [];
@@ -3084,6 +3133,7 @@ function markQuestionDone(qid) {
     state.doneQuestions.push(qid);
     saveDoneQuestions();
   }
+  syncQuestionDoneUI(qid);
 }
 function isQuestionDone(qid) {
   return Array.isArray(state.doneQuestions) && state.doneQuestions.indexOf(qid) >= 0;
@@ -3317,20 +3367,9 @@ function _rvApplyCloudBundle(bundle, meta) {
         });
       }
       if (doneChanged) {
-        document.querySelectorAll('[data-qid]').forEach(function (card) {
+        document.querySelectorAll('.question-item[data-qid], .terminology-item[data-qid]').forEach(function (card) {
           var qid = card.getAttribute('data-qid');
-          var tagsWrap = card.querySelector('.qcard-meta-tags');
-          if (!tagsWrap) return;
-          var doneEl = tagsWrap.querySelector('.qcard-done-tag');
-          var isDone = isQuestionDone(qid);
-          if (isDone && !doneEl) {
-            var sp = document.createElement('span');
-            sp.className = 'qcard-done-tag';
-            sp.textContent = '已做';
-            tagsWrap.appendChild(sp);
-          } else if (!isDone && doneEl) {
-            doneEl.remove();
-          }
+          card.classList.toggle('is-done', isQuestionDone(qid));
         });
       }
     } catch (e) {}
@@ -4004,19 +4043,19 @@ function buildQuestionCardHtml(q, i, activeType) {
     + '<span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[qtype] || qtype) + '</span>'
     + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
     + customTags.map(function (tg) { return '<span class="qcard-custom-tag">' + tg + '</span>'; }).join('')
-    + (qDone ? '<span class="qcard-done-tag">已做</span>' : '')
     + '</div>'
     + '<button type="button" class="concept-card-star qcard-star ' + (qFav ? 'favorited' : '') + '" data-star-question="' + q.id + '" title="' + (qFav ? '取消收藏本题' : '收藏本题') + '" aria-label="收藏本题" aria-pressed="' + (qFav ? 'true' : 'false') + '">★</button>'
     + '</div>';
   const rmBtn = activeType === 'wrongbook'
     ? '<button type="button" class="btn-wb-remove" onclick="event.stopPropagation();removeFromWrongBook(\'' + q.id + '\');renderMain();">✕ 从错题本移除</button>' : '';
   const realPrefix = isReal ? '<span class="qstem-real-badge">【真题】</span>' : '';
+  const cardFlags = (isReal ? ' is-real-item' : '') + (qDone ? ' is-done' : '');
   let html = '';
 
   if (qtype === 'choice') {
     const aIdx = (typeof q.answer === 'number' && q.answer >= 0 && q.answer < (q.options || []).length) ? q.answer : 0;
     const _hasChem = questionHasSvgOptions(q);
-    html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="choice">';
+    html += '<div class="question-item' + cardFlags + '" data-qid="' + q.id + '" data-qtype="choice">';
     html += metaHead;
     html += '<div class="question-stem">' + realPrefix + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
     html += '<div class="question-options' + (_hasChem ? ' chem-options' : '') + '">';
@@ -4028,7 +4067,7 @@ function buildQuestionCardHtml(q, i, activeType) {
     html += rmBtn;
     html += '</div>';
   } else if (qtype === 'truefalse') {
-    html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="truefalse">';
+    html += '<div class="question-item' + cardFlags + '" data-qid="' + q.id + '" data-qtype="truefalse">';
     html += metaHead;
     html += '<div class="question-stem">' + realPrefix + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
     html += '<div class="question-tf">';
@@ -4041,7 +4080,7 @@ function buildQuestionCardHtml(q, i, activeType) {
   } else if (qtype === 'terminology') {
     var termMain = q.fullAnswer || q.answer || '';
     var termExtraExp = (q.explanation && q.explanation.trim() && q.explanation.trim() !== termMain.trim()) ? formatExplanation(q.explanation) : '';
-    html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="terminology">';
+    html += '<div class="terminology-item' + cardFlags + '" data-qid="' + q.id + '" data-qtype="terminology">';
     html += metaHead;
     html += '<div class="terminology-term">' + realPrefix + '📖 <span class="question-number">' + (i + 1) + '.</span> ' + (q.term || q.stem || '术语') + '</div>';
     html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
@@ -4049,7 +4088,7 @@ function buildQuestionCardHtml(q, i, activeType) {
     html += rmBtn;
     html += '</div>';
   } else if (qtype === 'fill') {
-    html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="fill">';
+    html += '<div class="terminology-item' + cardFlags + '" data-qid="' + q.id + '" data-qtype="fill">';
     html += metaHead;
     html += '<div class="terminology-term">' + realPrefix + '✍️ <span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
     html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
@@ -4057,7 +4096,7 @@ function buildQuestionCardHtml(q, i, activeType) {
     html += rmBtn;
     html += '</div>';
   } else if (qtype === 'essay') {
-    html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="essay">';
+    html += '<div class="terminology-item' + cardFlags + '" data-qid="' + q.id + '" data-qtype="essay">';
     html += metaHead;
     html += '<div class="terminology-term">' + realPrefix + '📝 <span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
     html += '<div class="terminology-hint">👆 点击显示答案要点与解析</div>';
@@ -4066,7 +4105,7 @@ function buildQuestionCardHtml(q, i, activeType) {
     html += '</div>';
   } else if (qtype === 'multi') {
     const _hasChemM = questionHasSvgOptions(q);
-    html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="multi">';
+    html += '<div class="question-item' + cardFlags + '" data-qid="' + q.id + '" data-qtype="multi">';
     html += metaHead;
     html += '<div class="question-stem">' + realPrefix + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '<span style="font-size:.7rem;color:var(--text-muted);margin-left:6px;">（多选）</span></div>';
     html += '<div class="question-options multi-opts' + (_hasChemM ? ' chem-options' : '') + '">';

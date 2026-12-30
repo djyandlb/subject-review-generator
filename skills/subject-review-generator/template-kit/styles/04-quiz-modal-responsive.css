@@ -1,4 +1,5 @@
 .question-item{
+  position:relative;overflow:hidden;
   background:var(--bg-card);border-radius:var(--radius-md);padding:14px var(--space-4);margin-bottom:var(--space-3);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
   box-shadow:var(--elev-card);
@@ -36,6 +37,7 @@
 .question-tf-btn.selected-wrong{border-color:transparent;background:var(--color-wrong-bg);color:var(--color-wrong)}
 
 .terminology-item{
+  position:relative;overflow:hidden;
   background:var(--bg-card);border-radius:var(--radius-md);padding:14px var(--space-4);margin-bottom:var(--space-3);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));box-shadow:var(--elev-card);cursor:pointer;
   transition:transform var(--transition-fast),box-shadow var(--transition-fast),border-color var(--transition-fast);
@@ -394,7 +396,43 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
 .qcard-custom-tag{background:rgba(var(--header-rgb),0.07);color:var(--text-light)}
 .qcard-type-tag{background:color-mix(in srgb,var(--color-accent) 12%,var(--bg-card));color:var(--color-accent)}
 .qcard-chap-tag{background:var(--bg-soft);color:var(--text-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qcard-done-tag{background:var(--color-correct-bg);color:var(--color-correct-text)}
+.qcard-done-tag{display:none}
+/* 已做题右下角半透明灰色斜向角标 */
+.question-item.is-done::after,
+.terminology-item.is-done::after{
+  content:'已完成';
+  position:absolute;
+  right:-31px;
+  bottom:8px;
+  width:112px;
+  height:20px;
+  line-height:18px;
+  text-align:center;
+  font-size:.66rem;
+  font-weight:700;
+  letter-spacing:.14em;
+  padding-left:.14em;
+  color:rgba(71,85,105,0.74);
+  background:rgba(148,163,184,0.22);
+  border-top:1px solid rgba(100,116,139,0.26);
+  border-bottom:1px solid rgba(100,116,139,0.20);
+  box-sizing:border-box;
+  transform:rotate(-35deg);
+  pointer-events:none;
+  user-select:none;
+  z-index:4;
+  animation:q-done-ribbon-in 200ms var(--ease) both;
+}
+html.rv-night .question-item.is-done::after,
+html.rv-night .terminology-item.is-done::after,
+html.rv-night-subject .question-item.is-done::after,
+html.rv-night-subject .terminology-item.is-done::after{
+  color:rgba(226,232,240,0.78);
+  background:rgba(148,163,184,0.22);
+  border-top-color:rgba(148,163,184,0.34);
+  border-bottom-color:rgba(148,163,184,0.22);
+}
+@keyframes q-done-ribbon-in{from{opacity:0}to{opacity:1}}
 .qcard-star{width:28px;height:28px;min-width:28px;border-radius:8px;font-size:.92rem;flex-shrink:0}
 .sidebar-qtab-real .qtab-label{font-weight:700}
 .sidebar-qtab-real .qtab-icon{filter:drop-shadow(0 0 2px rgba(217,119,6,0.45))}
