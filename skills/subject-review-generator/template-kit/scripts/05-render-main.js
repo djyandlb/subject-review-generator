@@ -292,12 +292,14 @@ function renderMainQuestions() {
       const rmBtn = activeType === 'wrongbook'
         ? '<button type="button" class="btn-wb-remove" onclick="event.stopPropagation();removeFromWrongBook(\'' + q.id + '\');renderSidebar();renderMain();">✕ 从错题本移除</button>' : '';
 
+      const realPrefix = isReal ? '<span class="qstem-real-badge">【真题】</span>' : '';
+
       if (qtype === 'choice') {
         const aIdx = (typeof q.answer === 'number' && q.answer >= 0 && q.answer < (q.options || []).length) ? q.answer : 0;
         const _hasChem = questionHasSvgOptions(q);
         html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="choice">';
         html += metaHead;
-        html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
+        html += '<div class="question-stem">' + realPrefix + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="question-options' + (_hasChem ? ' chem-options' : '') + '">';
         for (let j = 0; j < (q.options || []).length; j++) {
           html += '<span class="question-option' + (optionHasSvg(q, j) ? ' chem-option' : '') + '" data-opt="' + j + '">' + renderOptionContent(q, j, labels) + '</span>';
@@ -309,7 +311,7 @@ function renderMainQuestions() {
       } else if (qtype === 'truefalse') {
         html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="truefalse">';
         html += metaHead;
-        html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
+        html += '<div class="question-stem">' + realPrefix + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="question-tf">';
         html += '<button class="question-tf-btn tf-true" data-opt="0">✓ 正确</button>';
         html += '<button class="question-tf-btn tf-false" data-opt="1">✗ 错误</button>';
@@ -322,7 +324,7 @@ function renderMainQuestions() {
         var termExtraExp = (q.explanation && q.explanation.trim() && q.explanation.trim() !== termMain.trim()) ? formatExplanation(q.explanation) : '';
         html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="terminology">';
         html += metaHead;
-        html += '<div class="terminology-term">📖 ' + (q.term || q.stem || '术语') + '</div>';
+        html += '<div class="terminology-term">' + realPrefix + '📖 <span class="question-number">' + (i + 1) + '.</span> ' + (q.term || q.stem || '术语') + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
         html += '<div class="terminology-answer">' + formatTermAnswer(termMain || q.explanation) + termExtraExp + '</div>';
         html += rmBtn;
@@ -330,7 +332,7 @@ function renderMainQuestions() {
       } else if (qtype === 'fill') {
         html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="fill">';
         html += metaHead;
-        html += '<div class="terminology-term">✍️ ' + q.stem + '</div>';
+        html += '<div class="terminology-term">' + realPrefix + '✍️ <span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
         html += '<div class="terminology-answer"><strong>答案：</strong>' + formatMultilineAnswer(q.answer || '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
@@ -338,7 +340,7 @@ function renderMainQuestions() {
       } else if (qtype === 'essay') {
         html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="essay">';
         html += metaHead;
-        html += '<div class="terminology-term">📝 ' + q.stem + '</div>';
+        html += '<div class="terminology-term">' + realPrefix + '📝 <span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案要点与解析</div>';
         html += '<div class="terminology-answer"><strong>答案要点：</strong><div class="essay-answer-body">' + formatMultilineAnswer(q.answer || '') + '</div>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
@@ -347,7 +349,7 @@ function renderMainQuestions() {
         const _hasChemM = questionHasSvgOptions(q);
         html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="multi">';
         html += metaHead;
-        html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '<span style="font-size:.7rem;color:var(--text-muted);margin-left:6px;">（多选）</span></div>';
+        html += '<div class="question-stem">' + realPrefix + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '<span style="font-size:.7rem;color:var(--text-muted);margin-left:6px;">（多选）</span></div>';
         html += '<div class="question-options multi-opts' + (_hasChemM ? ' chem-options' : '') + '">';
         for (let j = 0; j < (q.options || []).length; j++) {
           html += '<label class="multi-opt' + (optionHasSvg(q, j) ? ' chem-option' : '') + '"><input type="checkbox" value="' + j + '"><span>' + renderOptionContent(q, j, labels) + '</span></label>';

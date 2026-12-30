@@ -261,7 +261,11 @@ function startQuiz(customPool) {
       pool.sort(function (a, b) {
         const ca = catOrder[String(a._chapterId)] ?? 999;
         const cb = catOrder[String(b._chapterId)] ?? 999;
-        return ca !== cb ? ca - cb : QUESTION_TYPE_ORDER.indexOf(a._type) - QUESTION_TYPE_ORDER.indexOf(b._type);
+        if (ca !== cb) return ca - cb;
+        const ra = a._isReal ? 1 : 0;
+        const rb = b._isReal ? 1 : 0;
+        if (ra !== rb) return rb - ra;
+        return QUESTION_TYPE_ORDER.indexOf(a._type) - QUESTION_TYPE_ORDER.indexOf(b._type);
       });
     }
     const take = quizConfig.count === 0 ? pool.length : Math.min(quizConfig.count, pool.length);
@@ -300,7 +304,7 @@ function showQuizQuestion() {
     + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
     + '</div>';
   bodyHtml += '<button type="button" class="concept-card-star qcard-star ' + (qFav ? 'favorited' : '') + '" data-star-question="' + q.id + '" title="' + (qFav ? '取消收藏本题' : '收藏本题') + '">★</button></div>';
-  bodyHtml += '<div class="quiz-question"><div class="quiz-question-stem">' + (idx + 1) + '. ' + (q.stem || q.term) + '</div>';
+  bodyHtml += '<div class="quiz-question"><div class="quiz-question-stem">' + (q._isReal ? '<span class="qstem-real-badge">【真题】</span>' : '') + (idx + 1) + '. ' + (q.stem || q.term) + '</div>';
 
   const prevPick = qs.userPicks[idx];
   if (q._type === 'choice') {

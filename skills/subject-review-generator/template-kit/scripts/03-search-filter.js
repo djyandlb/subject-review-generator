@@ -123,5 +123,14 @@ function getFilteredQuestions(type, chapterId, sourceFilter) {
   }
   if (state.searchQuery) { questions = questions.filter(q => questionMatchesSearch(q, state.searchQuery)); }
   if (state.showFavoritesOnly) { questions = questions.filter(q => isFavorite('q_' + q.id)); }
+  /* 真题在每个章节、每个题型分类中稳定置顶排序（同组保持原序） */
+  questions = questions
+    .map(function (q, idx) { return { q: q, idx: idx }; })
+    .sort(function (a, b) {
+      const ra = a.q && a.q._isReal ? 1 : 0;
+      const rb = b.q && b.q._isReal ? 1 : 0;
+      return ra !== rb ? (rb - ra) : (a.idx - b.idx);
+    })
+    .map(function (x) { return x.q; });
   return questions;
 }

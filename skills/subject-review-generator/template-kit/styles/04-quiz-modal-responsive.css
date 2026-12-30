@@ -333,6 +333,15 @@
   background:linear-gradient(135deg,#fef3c7,#fde68a);color:#92400e;
   border:1px solid rgba(217,119,6,0.34);font-weight:700;
 }
+.qstem-real-badge{
+  display:inline-flex;align-items:center;margin-right:4px;padding:1px 5px;border-radius:6px;
+  font-size:.76em;font-weight:750;line-height:1.35;vertical-align:1px;
+  background:linear-gradient(135deg,#fef3c7,#fde68a);color:#92400e;
+  border:1px solid rgba(217,119,6,0.34);
+}
+html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
+  background:rgba(217,119,6,0.22);color:#fcd34d;border-color:rgba(251,191,36,0.38);
+}
 .qcard-custom-tag{background:rgba(var(--header-rgb),0.07);color:var(--text-light)}
 .qcard-type-tag{background:color-mix(in srgb,var(--color-accent) 12%,var(--bg-card));color:var(--color-accent)}
 .qcard-chap-tag{background:var(--bg-soft);color:var(--text-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
