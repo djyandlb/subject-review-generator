@@ -1,5 +1,5 @@
 .question-item{
-  position:relative;overflow:hidden;
+  position:relative;overflow:hidden;overflow:clip;
   background:var(--bg-card);border-radius:var(--radius-md);padding:14px var(--space-4);margin-bottom:var(--space-3);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
   box-shadow:var(--elev-card);
@@ -37,7 +37,7 @@
 .question-tf-btn.selected-wrong{border-color:transparent;background:var(--color-wrong-bg);color:var(--color-wrong)}
 
 .terminology-item{
-  position:relative;overflow:hidden;
+  position:relative;overflow:hidden;overflow:clip;
   background:var(--bg-card);border-radius:var(--radius-md);padding:14px var(--space-4);margin-bottom:var(--space-3);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));box-shadow:var(--elev-card);cursor:pointer;
   transition:transform var(--transition-fast),box-shadow var(--transition-fast),border-color var(--transition-fast);
@@ -397,7 +397,7 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
 .qcard-type-tag{background:color-mix(in srgb,var(--color-accent) 12%,var(--bg-card));color:var(--color-accent)}
 .qcard-chap-tag{background:var(--bg-soft);color:var(--text-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qcard-done-tag{display:none}
-/* 已做题右下角 45° 饱满半透明银灰缎面角标（无缝贴满圆角零白边 + 双轨高光滚边） */
+/* 已做题右下角 45° 饱满半透明银灰缎面角标（无 backdrop-filter 防外溢白边 + 双轨高光滚边） */
 .terminology-item{min-height:108px}
 .question-item.is-done::after,
 .terminology-item.is-done::after{
@@ -416,30 +416,27 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
   line-height:1.25;
   letter-spacing:.1em;
   color:rgba(51,65,85,0.82);
-  text-shadow:0 1px 0 rgba(255,255,255,0.82);
+  text-shadow:0 1px 0 rgba(255,255,255,0.86);
   background:linear-gradient(
     118deg,
-    rgba(148,163,184,0.18) 0%,
-    rgba(241,245,249,0.56) 24%,
-    rgba(100,116,139,0.24) 48%,
-    rgba(248,250,252,0.58) 72%,
-    rgba(100,116,139,0.24) 100%
+    rgba(148,163,184,0.22) 0%,
+    rgba(241,245,249,0.72) 24%,
+    rgba(148,163,184,0.30) 48%,
+    rgba(248,250,252,0.76) 72%,
+    rgba(100,116,139,0.28) 100%
   );
-  background-size:210% 100%;
-  backdrop-filter:blur(5px) saturate(1.1);
-  -webkit-backdrop-filter:blur(5px) saturate(1.1);
   border-top:1px solid rgba(100,116,139,0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.84),
+    inset 0 1px 0 rgba(255,255,255,0.88),
     inset 0 4px 0 -1px rgba(100,116,139,0.20),
-    inset 0 5px 0 -1px rgba(255,255,255,0.56),
-    0 -3px 12px rgba(15,23,42,0.09);
+    inset 0 5px 0 -1px rgba(255,255,255,0.60),
+    0 -3px 10px rgba(15,23,42,0.08);
   box-sizing:border-box;
   transform:rotate(-45deg);
   pointer-events:none;
   user-select:none;
   z-index:4;
-  animation:q-done-ribbon-in 320ms cubic-bezier(0.22,1,0.36,1) both;
+  animation:q-done-ribbon-in 200ms var(--ease) both;
 }
 html.rv-night .question-item.is-done::after,
 html.rv-night .terminology-item.is-done::after,
@@ -449,21 +446,20 @@ html.rv-night-subject .terminology-item.is-done::after{
   text-shadow:0 1px 2px rgba(0,0,0,0.48);
   background:linear-gradient(
     118deg,
-    rgba(148,163,184,0.16) 0%,
-    rgba(226,232,240,0.30) 26%,
-    rgba(100,116,139,0.22) 50%,
-    rgba(241,245,249,0.32) 74%,
-    rgba(148,163,184,0.18) 100%
+    rgba(148,163,184,0.18) 0%,
+    rgba(226,232,240,0.32) 26%,
+    rgba(100,116,139,0.24) 50%,
+    rgba(241,245,249,0.34) 74%,
+    rgba(148,163,184,0.20) 100%
   );
-  background-size:210% 100%;
   border-top-color:rgba(203,213,225,0.42);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.26),
     inset 0 4px 0 -1px rgba(226,232,240,0.18),
     inset 0 5px 0 -1px rgba(255,255,255,0.12),
-    0 -4px 14px rgba(0,0,0,0.36);
+    0 -4px 12px rgba(0,0,0,0.34);
 }
-@keyframes q-done-ribbon-in{from{opacity:0;background-position:100% 0}to{opacity:1;background-position:0% 0}}
+@keyframes q-done-ribbon-in{from{opacity:0}to{opacity:1}}
 .qcard-star{width:28px;height:28px;min-width:28px;border-radius:8px;font-size:.92rem;flex-shrink:0}
 .sidebar-qtab-real .qtab-label{font-weight:700}
 .sidebar-qtab-real .qtab-icon{filter:drop-shadow(0 0 2px rgba(217,119,6,0.45))}
