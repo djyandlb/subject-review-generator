@@ -397,42 +397,95 @@ html.rv-night .qcard-real-tag,html.rv-night .qstem-real-badge{
 .qcard-type-tag{background:color-mix(in srgb,var(--color-accent) 12%,var(--bg-card));color:var(--color-accent)}
 .qcard-chap-tag{background:var(--bg-soft);color:var(--text-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qcard-done-tag{display:none}
-/* 已做题右下角半透明灰色斜向角标 */
+/* 已做题右下角 45° 华丽半透明银灰绸带角标（折角底衬 + 双压线缎面高光） */
+.terminology-item{min-height:96px}
+.question-item.is-done::before,
+.terminology-item.is-done::before{
+  content:'';
+  position:absolute;
+  right:0;
+  bottom:0;
+  width:66px;
+  height:66px;
+  background:linear-gradient(135deg,transparent 49.5%,rgba(148,163,184,0.08) 50.5%,rgba(100,116,139,0.16) 100%);
+  pointer-events:none;
+  z-index:3;
+  animation:q-done-fade-in 260ms var(--ease) both;
+}
 .question-item.is-done::after,
 .terminology-item.is-done::after{
-  content:'已完成';
+  content:'✓ 已完成';
   position:absolute;
-  right:-31px;
-  bottom:8px;
-  width:112px;
-  height:20px;
-  line-height:18px;
+  right:-35px;
+  bottom:14px;
+  width:120px;
+  height:22px;
+  line-height:20px;
   text-align:center;
-  font-size:.66rem;
-  font-weight:700;
-  letter-spacing:.14em;
-  padding-left:.14em;
-  color:rgba(71,85,105,0.74);
-  background:rgba(148,163,184,0.22);
-  border-top:1px solid rgba(100,116,139,0.26);
-  border-bottom:1px solid rgba(100,116,139,0.20);
+  font-size:.63rem;
+  font-weight:750;
+  letter-spacing:.09em;
+  padding-left:.09em;
+  color:rgba(51,65,85,0.80);
+  text-shadow:0 1px 0 rgba(255,255,255,0.75);
+  background:linear-gradient(
+    115deg,
+    rgba(148,163,184,0.18) 0%,
+    rgba(241,245,249,0.52) 26%,
+    rgba(100,116,139,0.24) 50%,
+    rgba(248,250,252,0.56) 74%,
+    rgba(100,116,139,0.22) 100%
+  );
+  background-size:210% 100%;
+  backdrop-filter:blur(4px) saturate(1.08);
+  -webkit-backdrop-filter:blur(4px) saturate(1.08);
+  border-top:1px solid rgba(100,116,139,0.30);
+  border-bottom:1px solid rgba(100,116,139,0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.72),
+    inset 0 -1px 0 rgba(255,255,255,0.48),
+    inset 0 3px 0 -1px rgba(100,116,139,0.16),
+    inset 0 -3px 0 -1px rgba(100,116,139,0.16),
+    0 2px 8px rgba(15,23,42,0.09);
   box-sizing:border-box;
-  transform:rotate(-35deg);
+  transform:rotate(-45deg);
   pointer-events:none;
   user-select:none;
   z-index:4;
-  animation:q-done-ribbon-in 200ms var(--ease) both;
+  animation:q-done-ribbon-in 320ms cubic-bezier(0.22,1,0.36,1) both;
+}
+html.rv-night .question-item.is-done::before,
+html.rv-night .terminology-item.is-done::before,
+html.rv-night-subject .question-item.is-done::before,
+html.rv-night-subject .terminology-item.is-done::before{
+  background:linear-gradient(135deg,transparent 49.5%,rgba(148,163,184,0.07) 50.5%,rgba(203,213,225,0.16) 100%);
 }
 html.rv-night .question-item.is-done::after,
 html.rv-night .terminology-item.is-done::after,
 html.rv-night-subject .question-item.is-done::after,
 html.rv-night-subject .terminology-item.is-done::after{
-  color:rgba(226,232,240,0.78);
-  background:rgba(148,163,184,0.22);
-  border-top-color:rgba(148,163,184,0.34);
-  border-bottom-color:rgba(148,163,184,0.22);
+  color:rgba(226,232,240,0.88);
+  text-shadow:0 1px 2px rgba(0,0,0,0.45);
+  background:linear-gradient(
+    115deg,
+    rgba(148,163,184,0.14) 0%,
+    rgba(226,232,240,0.28) 28%,
+    rgba(100,116,139,0.20) 52%,
+    rgba(241,245,249,0.30) 76%,
+    rgba(148,163,184,0.16) 100%
+  );
+  background-size:210% 100%;
+  border-top-color:rgba(203,213,225,0.38);
+  border-bottom-color:rgba(148,163,184,0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.24),
+    inset 0 -1px 0 rgba(255,255,255,0.12),
+    inset 0 3px 0 -1px rgba(226,232,240,0.16),
+    inset 0 -3px 0 -1px rgba(226,232,240,0.16),
+    0 3px 10px rgba(0,0,0,0.34);
 }
-@keyframes q-done-ribbon-in{from{opacity:0}to{opacity:1}}
+@keyframes q-done-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes q-done-ribbon-in{from{opacity:0;background-position:100% 0}to{opacity:1;background-position:0% 0}}
 .qcard-star{width:28px;height:28px;min-width:28px;border-radius:8px;font-size:.92rem;flex-shrink:0}
 .sidebar-qtab-real .qtab-label{font-weight:700}
 .sidebar-qtab-real .qtab-icon{filter:drop-shadow(0 0 2px rgba(217,119,6,0.45))}
