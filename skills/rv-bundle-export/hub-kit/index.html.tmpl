@@ -627,23 +627,45 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
   background:rgba(255,255,255,0.68);
   border:1px solid rgba(255,255,255,0.88);
   box-shadow:0 2px 8px rgba(15,39,68,0.07);
-  transition:transform .2s var(--ease-spring), box-shadow .18s var(--ease), background .18s var(--ease);
+  z-index:0;overflow:visible;
+  transition:transform .2s var(--ease-spring), box-shadow .18s var(--ease), background .18s var(--ease), border-color .22s var(--ease);
 }
 .settings-btn svg{width:18px;height:18px;transition:transform .32s var(--ease-spring)}
 .settings-btn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 6px 14px rgba(15,39,68,0.12)}
 .settings-btn:hover svg{transform:rotate(32deg)}
 .settings-btn:active{transform:translateY(0) scale(.96)}
 .settings-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.25)}
-.settings-btn .sync-dot{
-  position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;
-  background:#10b981;box-shadow:0 0 0 2px #fff;display:none;
+/* 云同步已连接：双层细描边绿色绘线水波从设置按钮外缘缓缓荡开（纯 transform + opacity GPU 合成） */
+.settings-btn.is-synced{
+  border-color:rgba(16,185,129,0.42);
 }
-.settings-btn.is-synced .sync-dot{display:block}
+.settings-btn.is-synced::before,
+.settings-btn.is-synced::after{
+  content:'';
+  position:absolute;
+  inset:-1px;
+  border-radius:inherit;
+  border:1.35px solid rgba(16,185,129,0.68);
+  pointer-events:none;
+  z-index:-1;
+  will-change:transform,opacity;
+  animation:rv-sync-ripple 2.8s cubic-bezier(0.22,1,0.36,1) infinite;
+}
+.settings-btn.is-synced::after{
+  animation-delay:1.4s;
+}
+@keyframes rv-sync-ripple{
+  0%{transform:scale(1);opacity:0.78}
+  75%{transform:scale(1.56);opacity:0}
+  100%{transform:scale(1.56);opacity:0}
+}
 html.rv-night .settings-btn{
   background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);color:var(--text-main);box-shadow:none;
 }
 html.rv-night .settings-btn:hover{background:rgba(255,255,255,0.14)}
-html.rv-night .settings-btn .sync-dot{box-shadow:0 0 0 2px #152034}
+html.rv-night .settings-btn.is-synced{border-color:rgba(52,211,153,0.48)}
+html.rv-night .settings-btn.is-synced::before,
+html.rv-night .settings-btn.is-synced::after{border-color:rgba(52,211,153,0.75)}
 
 .rv-sync-card{width:min(92vw,428px);padding:22px 22px 20px}
 .rv-sync-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
@@ -766,7 +788,6 @@ html.rv-night .rv-sync-divider::before,html.rv-night .rv-sync-divider::after{bac
       <span class="date-chip" id="dateChip"></span>
       <button type="button" class="settings-btn" id="btnHubSettings" title="跨设备同步与设置" aria-label="设置">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span class="sync-dot" aria-hidden="true"></span>
       </button>
     </div>
   </header>

@@ -370,7 +370,7 @@ function initTableHorizontalScroll() {
   document.addEventListener('wheel', function (e) {
     if (e.ctrlKey || e.metaKey) return;
     const target = e.target;
-    const scroller = target && target.closest ? target.closest('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap') : null;
+    const scroller = target && target.closest ? target.closest('.cmp-scroll, .enh-cmp-scroll, .rv-table-wrap, .qtype-filter-bar, .qsource-filter-bar') : null;
     if (!scroller) return;
     const maxLeft = (scroller.scrollWidth || 0) - (scroller.clientWidth || 0);
     if (maxLeft <= 2) return;
