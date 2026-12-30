@@ -15,6 +15,7 @@ function _quizFilterPool(cfg) {
   const wbSet = new Set(state.wrongBook || []);
   return all.filter(function (q) {
     if (cfg.chapters && cfg.chapters.size > 0 && !cfg.chapters.has(String(q._chapterId || ''))) return false;
+    if (cfg.source === 'real' && !q._isReal) return false;
     if (cfg.source === 'undone' && isQuestionDone(q.id)) return false;
     if (cfg.source === 'wrong' && !wbSet.has(q.id)) return false;
     if (cfg.source === 'fav' && !isFavorite('q_' + q.id)) return false;
@@ -47,8 +48,8 @@ function openQuizModal(preset) {
     const defTypes = ['choice', 'multi', 'truefalse'].filter(function (t) { return existTypes.has(t); });
     quizConfig.types = new Set(defTypes.length ? defTypes : Array.from(existTypes));
   }
-  if (preset.source === 'wrong') {
-    quizConfig.chapters = new Set(availCats.map(function (c) { return String(c.id); }));
+  if (preset.source === 'wrong' || preset.source === 'real') {
+    if (!preset.chapterId) quizConfig.chapters = new Set(availCats.map(function (c) { return String(c.id); }));
     quizConfig.types = new Set(Array.from(existTypes));
   }
 
@@ -79,15 +80,17 @@ function openQuizModal(preset) {
   html += '</div></div>';
 
   /* 2. 题目筛选策略 */
+  const hasReal = hasAnyRealQuestions();
   html += '<div class="qm-section">';
   html += '<div class="qm-sec-head"><span class="qm-sec-title">题目范围</span></div>';
-  html += '<div class="qm-seg-row" data-qm-group="source">';
   const srcOpts = [
     { id: 'all', label: '全部题库' },
+    ...(hasReal ? [{ id: 'real', label: '⭐ 仅真题' }] : []),
     { id: 'undone', label: '仅未做题' },
     { id: 'wrong', label: '仅错题本' },
     { id: 'fav', label: '仅收藏题' }
   ];
+  html += '<div class="qm-seg-row' + (srcOpts.length === 5 ? ' has-5' : '') + '" data-qm-group="source">';
   for (let i = 0; i < srcOpts.length; i++) {
     const o = srcOpts[i];
     html += '<button type="button" class="qm-seg-btn ' + (quizConfig.source === o.id ? 'is-on' : '') + '" data-qsrc="' + o.id + '">' + o.label + ' <span class="qm-src-cnt" data-src-cnt="' + o.id + '">0</span></button>';
@@ -135,8 +138,8 @@ function openQuizModal(preset) {
   dom.quizModalOverlay.classList.add('show');
 
   function refreshCounts() {
-    /* 更新四个来源范围的实时计数（忽略 source 与 types，只看章节） */
-    ['all', 'undone', 'wrong', 'fav'].forEach(function (src) {
+    /* 更新来源范围的实时计数（忽略 source 与 types，只看章节） */
+    ['all', 'real', 'undone', 'wrong', 'fav'].forEach(function (src) {
       const n = _quizFilterPool({ chapters: quizConfig.chapters, source: src, types: null }).length;
       const el = dom.quizModalBody.querySelector('[data-src-cnt="' + src + '"]');
       if (el) el.textContent = String(n);
@@ -291,16 +294,21 @@ function showQuizQuestion() {
   const labels = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   let bodyHtml = '<div class="quiz-progress"><div class="quiz-progress-bar" style="width:' + progress + '%"></div></div>';
-  bodyHtml += '<div class="qm-q-topbar"><div class="qcard-meta-tags"><span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[q._type] || q._type) + '</span>' + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '') + '</div>';
+  bodyHtml += '<div class="qm-q-topbar"><div class="qcard-meta-tags">'
+    + (q._isReal ? '<span class="qcard-real-tag">⭐ 真题</span>' : '')
+    + '<span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[q._type] || q._type) + '</span>'
+    + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
+    + '</div>';
   bodyHtml += '<button type="button" class="concept-card-star qcard-star ' + (qFav ? 'favorited' : '') + '" data-star-question="' + q.id + '" title="' + (qFav ? '取消收藏本题' : '收藏本题') + '">★</button></div>';
   bodyHtml += '<div class="quiz-question"><div class="quiz-question-stem">' + (idx + 1) + '. ' + (q.stem || q.term) + '</div>';
 
   const prevPick = qs.userPicks[idx];
   if (q._type === 'choice') {
-    bodyHtml += '<div class="question-options">';
+    const _qHasChem = questionHasSvgOptions(q);
+    bodyHtml += '<div class="question-options' + (_qHasChem ? ' chem-options' : '') + '">';
     for (let j = 0; j < (q.options || []).length; j++) {
       const selCls = (isExam && prevPick === j) ? ' is-picked' : '';
-      bodyHtml += '<button type="button" class="question-option quiz-opt' + selCls + '" data-opt="' + j + '" style="text-align:left;width:100%;">' + labels[j] + '. ' + q.options[j] + '</button>';
+      bodyHtml += '<button type="button" class="question-option quiz-opt' + (optionHasSvg(q, j) ? ' chem-option' : '') + selCls + '" data-opt="' + j + '" style="text-align:left;width:100%;">' + renderOptionContent(q, j, labels) + '</button>';
     }
     bodyHtml += '</div>';
   } else if (q._type === 'truefalse') {
@@ -310,9 +318,10 @@ function showQuizQuestion() {
     bodyHtml += '</div>';
   } else if (q._type === 'multi') {
     const pickedArr = Array.isArray(prevPick) ? prevPick : [];
-    bodyHtml += '<div class="question-options multi-opts">';
+    const _qmHasChem = questionHasSvgOptions(q);
+    bodyHtml += '<div class="question-options multi-opts' + (_qmHasChem ? ' chem-options' : '') + '">';
     for (let j = 0; j < (q.options || []).length; j++) {
-      bodyHtml += '<label class="multi-opt"><input type="checkbox" value="' + j + '"' + (pickedArr.indexOf(j) >= 0 ? ' checked' : '') + '><span>' + labels[j] + '. ' + q.options[j] + '</span></label>';
+      bodyHtml += '<label class="multi-opt' + (optionHasSvg(q, j) ? ' chem-option' : '') + '"><input type="checkbox" value="' + j + '"' + (pickedArr.indexOf(j) >= 0 ? ' checked' : '') + '><span>' + renderOptionContent(q, j, labels) + '</span></label>';
     }
     bodyHtml += '</div>';
     if (!isExam) bodyHtml += '<div class="quiz-actions"><button type="button" class="btn-primary btn-quiz-multi">✅ 提交答案</button></div>';

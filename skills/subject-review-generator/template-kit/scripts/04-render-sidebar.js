@@ -43,6 +43,7 @@ function renderQuestionSidebar() {
   const categories = getCategories();
   const allQuestions = getAllQuestionsFlat();
   const wbCount = state.wrongBook.length;
+  const realTotal = allQuestions.filter(function (q) { return !!q._isReal; }).length;
   const TYPE_META = {
     choice: { label: '选择题', icon: '📋' }, multi: { label: '多选题', icon: '🔢' },
     truefalse: { label: '判断题', icon: '✅' }, terminology: { label: '名词解释', icon: '📖' },
@@ -51,30 +52,44 @@ function renderQuestionSidebar() {
 
   /* 预先按章节和题型统计计数，确保与知识点章节 100% 一一对应 */
   const byChap = {};
+  for (let i = 0; i < categories.length; i++) {
+    byChap[String(categories[i].id)] = { total: 0, real: 0, byType: {} };
+  }
   for (let i = 0; i < allQuestions.length; i++) {
     const q = allQuestions[i];
     const cid = String(q._chapterId || '');
-    if (!byChap[cid]) byChap[cid] = { total: 0, byType: {} };
+    if (!byChap[cid]) byChap[cid] = { total: 0, real: 0, byType: {} };
     byChap[cid].total++;
+    if (q._isReal) byChap[cid].real++;
     byChap[cid].byType[q._type] = (byChap[cid].byType[q._type] || 0) + 1;
   }
 
   let html = '<div class="sidebar-heading">习题章节</div>';
 
   /* 全部题目入口 */
-  const isAllActive = state.questionTab !== 'wrongbook' && !state.activeQuestionChapterId;
+  const isAllActive = state.questionTab !== 'wrongbook' && !state.activeQuestionChapterId && state.questionSourceFilter !== 'real';
   html += '<div class="sidebar-qtab ' + (isAllActive ? 'active' : '') + '" data-qt="all" data-qcat-id="">';
   html += '<span class="qtab-icon" aria-hidden="true">📚</span>';
   html += '<span class="qtab-label">全部题目</span>';
   html += '<span class="qtab-count">' + allQuestions.length + '</span>';
   html += '</div>';
 
+  /* 若本学科含历年真题，提供独立醒目的真题总入口（且每道真题同时归属到下方对应章节） */
+  if (realTotal > 0) {
+    const isRealActive = state.questionTab !== 'wrongbook' && !state.activeQuestionChapterId && state.questionSourceFilter === 'real';
+    html += '<div class="sidebar-qtab sidebar-qtab-real ' + (isRealActive ? 'active' : '') + '" data-qt="real" data-qcat-id="">';
+    html += '<span class="qtab-icon" aria-hidden="true">⭐</span>';
+    html += '<span class="qtab-label">历年真题</span>';
+    html += '<span class="qtab-count">' + realTotal + '</span>';
+    html += '</div>';
+  }
+
   /* 按知识点章节生成完全同款手风琴折叠树 */
   const qExpanded = state.expandedQuestionCategories || new Set();
   for (let i = 0; i < categories.length; i++) {
     const cat = categories[i];
     const cid = String(cat.id);
-    const stat = byChap[cid] || { total: 0, byType: {} };
+    const stat = byChap[cid] || { total: 0, real: 0, byType: {} };
     const isActive = state.questionTab !== 'wrongbook' && String(state.activeQuestionChapterId || '') === cid;
     const isExpanded = qExpanded.has(cid);
     html += '<div class="sidebar-category sidebar-qcat ' + (isActive ? 'active' : '') + ' ' + (isExpanded ? 'expanded' : '') + (stat.total === 0 ? ' is-empty-qcat' : '') + '" data-qcat-id="' + cid + '">';
@@ -87,15 +102,20 @@ function renderQuestionSidebar() {
     html += '</div></div>';
     html += '<div class="sidebar-subcategories">';
     if (stat.total > 0) {
-      const subAllActive = isActive && (!state.questionTab || state.questionTab === 'all');
-      html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAllActive ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="all">';
+      const subAllActive = isActive && (!state.questionTab || state.questionTab === 'all') && state.questionSourceFilter !== 'real';
+      html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAllActive ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="all" data-qsub-src="all">';
       html += '<span>全部题型</span><span class="qsub-count">' + stat.total + '</span></div>';
+      if (stat.real > 0) {
+        const subRealAct = isActive && state.questionSourceFilter === 'real';
+        html += '<div class="sidebar-subcategory sidebar-qsub sidebar-qsub-real ' + (subRealAct ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="all" data-qsub-src="real">';
+        html += '<span>⭐ 本章真题</span><span class="qsub-count">' + stat.real + '</span></div>';
+      }
       for (const t of QUESTION_TYPE_ORDER) {
         const cnt = stat.byType[t] || 0;
         if (!cnt) continue;
         const meta = TYPE_META[t] || { label: t, icon: '📋' };
-        const subAct = isActive && state.questionTab === t;
-        html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAct ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="' + t + '">';
+        const subAct = isActive && state.questionTab === t && state.questionSourceFilter !== 'real';
+        html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAct ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="' + t + '" data-qsub-src="all">';
         html += '<span>' + meta.icon + ' ' + meta.label + '</span><span class="qsub-count">' + cnt + '</span></div>';
       }
     } else {

@@ -147,28 +147,42 @@ const normMulti = function (a, opts) {
   }).filter(function (v, i, s) { return s.indexOf(v) === i })
 }
 
+const normQMeta = (q) => {
+  const isReal = !!(q.isReal || q.source === 'real' || q.star === true || (Array.isArray(q.tags) && q.tags.some(t => String(t).includes('真题'))))
+  const source = q.source || (isReal ? 'real' : 'practice')
+  const rawTags = Array.isArray(q.tags) ? q.tags.map(t => String(t).trim()).filter(Boolean) : []
+  const tags = Array.from(new Set(isReal ? ['真题', ...rawTags] : (rawTags.length ? rawTags : ['练习'])))
+  const extra = { source, isReal, tags }
+  if (Array.isArray(q.optionNames) && q.optionNames.length) extra.optionNames = q.optionNames
+  return extra
+}
+
 const toChoice = allQuestions.filter(q => q && q.type === 'single').map(q => ({
   id: q.id, stem: q.stem, options: q.options || [], answer: normChoice(q.answer, q.options),
   chapter: q.chapter || '', explanation: q.explanation || '',
-  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer)
+  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer),
+  ...normQMeta(q)
 }))
 
 const toTruefalse = allQuestions.filter(q => q && q.type === 'tf').map(q => ({
   id: q.id, stem: q.stem, options: [], answer: normTf(q.answer),
   chapter: q.chapter || '', explanation: q.explanation || '',
-  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer)
+  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer),
+  ...normQMeta(q)
 }))
 
 const toMulti = allQuestions.filter(q => q && q.type === 'multi').map(q => ({
   id: q.id, stem: q.stem, options: q.options || [], answer: normMulti(q.answer, q.options),
   chapter: q.chapter || '', explanation: q.explanation || '',
-  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer)
+  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer),
+  ...normQMeta(q)
 }))
 
 const toFill = allQuestions.filter(q => q && q.type === 'fill').map(q => ({
   id: q.id, stem: q.stem, options: [], answer: q.answer || '',
   chapter: q.chapter || '', explanation: q.explanation || '',
-  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer)
+  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer),
+  ...normQMeta(q)
 }))
 
 const toTerminology = allQuestions.filter(q => q && q.type === 'terminology').map(q => ({
@@ -176,13 +190,15 @@ const toTerminology = allQuestions.filter(q => q && q.type === 'terminology').ma
   explanation: q.explanation || '',
   fullAnswer: q.answer || q.explanation || '',
   answer: q.answer || '',
-  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer)
+  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer),
+  ...normQMeta(q)
 }))
 
 const toEssay = allQuestions.filter(q => q && q.type === 'essay').map(q => ({
   id: q.id, stem: q.stem, options: [], answer: q.answer || '',
   chapter: q.chapter || '', explanation: q.explanation || '',
-  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer)
+  cardId: q.cardId || matchCardId(allCategories, q.stem, q.answer),
+  ...normQMeta(q)
 }))
 
 const categories = allCategories.map(c => ({

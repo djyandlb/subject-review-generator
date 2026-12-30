@@ -103,20 +103,23 @@ function getFilteredConcepts() {
   if (state.masteryFilter) { concepts = concepts.filter(c => c.mastery === state.masteryFilter); }
   return concepts;
 }
-function getFilteredQuestions(type, chapterId) {
+function getFilteredQuestions(type, chapterId, sourceFilter) {
   const targetType = type || 'all';
   const targetChap = (chapterId !== undefined) ? chapterId : state.activeQuestionChapterId;
-  let questions;
-  if (targetType === 'all') {
-    questions = getAllQuestionsFlat();
-  } else {
-    const bank = getQuestionBank();
-    questions = (bank[targetType] || []).map(function (q) {
-      return Object.assign({}, q, { _type: targetType, _chapterId: resolveQuestionChapterId(q) });
-    });
+  const targetSrc = (sourceFilter !== undefined) ? sourceFilter : (state.questionSourceFilter || 'all');
+  let questions = getAllQuestionsFlat();
+  if (targetType === 'real') {
+    questions = questions.filter(function (q) { return !!q._isReal; });
+  } else if (targetType !== 'all') {
+    questions = questions.filter(function (q) { return q._type === targetType; });
   }
   if (targetChap) {
     questions = questions.filter(function (q) { return String(q._chapterId || resolveQuestionChapterId(q)) === String(targetChap); });
+  }
+  if (targetSrc === 'real') {
+    questions = questions.filter(function (q) { return !!q._isReal; });
+  } else if (targetSrc === 'practice') {
+    questions = questions.filter(function (q) { return !q._isReal; });
   }
   if (state.searchQuery) { questions = questions.filter(q => questionMatchesSearch(q, state.searchQuery)); }
   if (state.showFavoritesOnly) { questions = questions.filter(q => isFavorite('q_' + q.id)); }

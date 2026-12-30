@@ -68,9 +68,12 @@ node ./scripts/build-hub.js \
 
 ### 4. 可选：部署跨设备云同步后端与 `/admin` 管理台（仅当第 2 步确认需要时）
 源码位于 `./sync-server/`（`main.go`、`auth.go`、`admin_web.go`、`web/admin.html`、`go.mod`、`review-sync.service`）：
-- **数据层**：同步码仅以 SHA-256 哈希分桶落盘为 `.json.gz`（Gzip Level 9）+ `.meta.json`，严禁明文保存同步码；支持 `Content-Encoding: gzip` 透传与 `If-None-Match` 304 零流量比对，内置单 IP 限流与 512 KB 体积上限。
+- **全自动即时同步架构（免手动点上传、免手动刷新）**：
+  - **写路径（前端）**：收藏、错题、做题、进学科写 `rv-last-page`/`rv-last-page-ts`、滚动停顿写 `rvpos:*` 后，经 **600ms Trailing Debounce + 3s maxWait + FNV-1a 脏指纹去重** 自动压缩（`CompressionStream('gzip')`）上推；切换标签/锁屏/退出时由 `visibilitychange` + `pagehide` 通过 `fetch(keepalive)` / `navigator.sendBeacon` 强制刷盘必达。
+  - **读路径（实时推送）**：后端提供轻量 SSE 事件通道 `GET /api/sync/events?code=...`（按同步码 SHA-256 哈希内存订阅），任一设备写入新版本后毫秒级广播 `event: update` 给同码其他在线设备；接收端自动走 `If-None-Match` 304 / Gzip 拉取并智能合并（含 `rv-last-page` 按时间戳取最新，总集页当场无刷新重绘「继续上次复习」胶囊；页面切后台自动暂停 SSE 省电，切回前台秒重连并校准）。
+- **数据层**：同步码仅以 SHA-256 哈希分桶落盘为 `.json.gz`（Gzip Level 9）+ `.meta.json`，严禁明文保存同步码；拉取零解压透传 gzip 并支持 ETag 304，内置单 IP 限流与 512 KB 压缩体积上限。
 - **管理台 `/admin`**：采用 16 字节随机盐 + 10 万次 SHA-256 迭代哈希落盘 `/opt/review-sync/admin_password`（权限 `0600`，`O_CREATE|O_EXCL` 防并发覆盖），首次访问自动弹出「设置管理员密码」卡片，严禁在环境变量/源码/日志中留存任何明文密码；未认证访问 `/admin/api/*` 严格返回 `401`。
-- **Nginx 反代**：将 `location = /admin` 重定向至 `/admin/`，`location ^~ /admin/` 与 `location ^~ /api/sync/` 反代至 `http://127.0.0.1:18095` 并透传 `X-Forwarded-Proto`。
+- **Nginx 反代**：将 `location = /admin` 重定向至 `/admin/`，`location = /api/sync/events` 必须显式配置 `proxy_http_version 1.1`、`proxy_set_header Connection ""`、`proxy_buffering off`、`proxy_read_timeout 3600s`，`location ^~ /admin/` 与 `location ^~ /api/sync/` 反代至 `http://127.0.0.1:18095` 并透传 `X-Forwarded-Proto`。
 
 ### 5. 联动 APK 打包（仅当第 2 步确认需要时）
 将 `<总集输出目录>` 与刚生成的 `hub-meta.json` 直接交由 `<同级skill:rv-apk-packager>` 完成 APK 封装（继承已确认参数，不再重复提问）。

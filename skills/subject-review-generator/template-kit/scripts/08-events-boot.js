@@ -57,6 +57,7 @@ function handleSidebarClick(e) {
       state.expandedQuestionCategories.add(qcid);
     }
     state.activeQuestionChapterId = qcid;
+    state.questionSourceFilter = 'all';
     if (state.questionTab === 'wrongbook') state.questionTab = 'all';
     if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
@@ -72,6 +73,7 @@ function handleSidebarClick(e) {
     syncModeToggleUI();
     state.activeQuestionChapterId = qsub.dataset.qcatId || null;
     state.questionTab = qsub.dataset.qsubType || 'all';
+    state.questionSourceFilter = qsub.dataset.qsubSrc || 'all';
     if (state.activeQuestionChapterId) {
       if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
       state.expandedQuestionCategories.add(state.activeQuestionChapterId);
@@ -127,8 +129,18 @@ function handleSidebarClick(e) {
     state.activeCreativeTab = null;
     if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
     syncModeToggleUI();
-    state.questionTab = qtab.dataset.qt || 'all';
-    if (state.questionTab === 'wrongbook' || state.questionTab === 'all') {
+    const qt = qtab.dataset.qt || 'all';
+    if (qt === 'real') {
+      state.questionTab = 'all';
+      state.questionSourceFilter = 'real';
+      state.activeQuestionChapterId = null;
+    } else if (qt === 'wrongbook') {
+      state.questionTab = 'wrongbook';
+      state.questionSourceFilter = 'all';
+      state.activeQuestionChapterId = null;
+    } else {
+      state.questionTab = qt;
+      state.questionSourceFilter = 'all';
       state.activeQuestionChapterId = null;
     }
     if (window.innerWidth <= 767) closeMobileSidebar();
@@ -141,6 +153,12 @@ function handleMainClick(e) {
   if (starBtn) { e.stopPropagation(); handleFavoriteConcept(starBtn.dataset.starConcept); return; }
   const qStarBtn = e.target.closest('[data-star-question]');
   if (qStarBtn) { e.stopPropagation(); handleFavoriteQuestion(qStarBtn.dataset.starQuestion, qStarBtn); return; }
+  const qSrcBtn = e.target.closest('[data-qsource-filter]');
+  if (qSrcBtn) {
+    state.questionSourceFilter = qSrcBtn.dataset.qsourceFilter || 'all';
+    renderAll();
+    return;
+  }
   const qFilterBtn = e.target.closest('[data-qfilter-type]');
   if (qFilterBtn) {
     state.questionTab = qFilterBtn.dataset.qfilterType || 'all';
@@ -148,18 +166,19 @@ function handleMainClick(e) {
     return;
   }
   const chapQuizBtn = e.target.closest('[data-quiz-chap]');
-  if (chapQuizBtn) { openQuizModal({ chapterId: chapQuizBtn.dataset.quizChap }); return; }
+  if (chapQuizBtn) { openQuizModal({ chapterId: chapQuizBtn.dataset.quizChap, source: chapQuizBtn.dataset.quizSrc || 'all' }); return; }
+  const realQuizBtn = e.target.closest('[data-quiz-real]');
+  if (realQuizBtn) { openQuizModal({ source: 'real' }); return; }
   const wrongQuizBtn = e.target.closest('[data-quiz-wrong]');
   if (wrongQuizBtn) { openQuizModal({ source: 'wrong' }); return; }
   const card = e.target.closest('.concept-card');
-  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); return; }
+  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); saveProgress(); return; }
   const opt = e.target.closest('.question-option');
   if (opt && !opt.classList.contains('quiz-opt')) {
     const qItem = opt.closest('.question-item');
     const qid = qItem.dataset.qid;
     const chosen = parseInt(opt.dataset.opt);
-    const bank = getQuestionBank();
-    const q = (bank.choice || []).find(q => q.id === qid);
+    const q = findQuestionByIdAny(qid);
     if (!q) return;
     const allOpts = qItem.querySelectorAll('.question-option');
     const correct = (typeof q.answer === 'number') ? q.answer : parseInt(q.answer, 10);
@@ -181,8 +200,7 @@ function handleMainClick(e) {
     const qItem = tfBtn.closest('.question-item');
     const qid = qItem.dataset.qid;
     const chosenTrue = parseInt(tfBtn.dataset.opt) === 0;
-    const bank = getQuestionBank();
-    const q = (bank.truefalse || []).find(q => q.id === qid);
+    const q = findQuestionByIdAny(qid);
     if (!q) return;
     const answerTrue = tfAnswerIsTrue(q.answer);
     const allTf = qItem.querySelectorAll('.question-tf-btn');
@@ -202,13 +220,13 @@ function handleMainClick(e) {
   if (termItem) {
     const answer = termItem.querySelector('.terminology-answer');
     if (answer) answer.classList.toggle('show');
+    if (termItem.dataset.qid) markQuestionDone(termItem.dataset.qid);
     return;
   }
   const checkBtn = e.target.closest('.btn-check-multi');
   if (checkBtn) {
     const qItem = checkBtn.closest('.question-item');
-    const bank = getQuestionBank();
-    const q = (bank.multi || []).find(q => q.id === qItem.dataset.qid);
+    const q = findQuestionByIdAny(qItem.dataset.qid);
     if (!q) return;
     const checked = Array.from(qItem.querySelectorAll('.multi-opt input:checked')).map(i => parseInt(i.value, 10)).sort(function (a, b) { return a - b; });
     const correct = (Array.isArray(q.answer) ? q.answer.slice() : []).sort(function (a, b) { return a - b; });

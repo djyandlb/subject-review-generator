@@ -44,6 +44,7 @@ const STORAGE_DONE = 'microbio_done';
 const state = {
   sidebarMode: 'knowledge',
   questionTab: 'all',
+  questionSourceFilter: 'all', // 'all' | 'real' | 'practice'
   activeCategoryId: null,
   activeSubcategoryId: null,
   activeQuestionChapterId: null,

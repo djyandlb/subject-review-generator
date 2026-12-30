@@ -64,6 +64,52 @@ function getQuestionBank() {
   return (typeof QUESTION_BANK !== 'undefined') ? QUESTION_BANK : { choice:[], multi:[], truefalse:[], terminology:[], fill:[], essay:[] };
 }
 
+/** 判定题目是否带「真题」标签（兼容 isReal / source:'real' / star / tags:['真题'] / REAL_EXAM_BANK） */
+function isRealExamQuestion(q) {
+  if (!q) return false;
+  if (q._isReal === true || q.isReal === true || q.source === 'real' || q.star === true) return true;
+  if (Array.isArray(q.tags)) {
+    for (let i = 0; i < q.tags.length; i++) {
+      if (String(q.tags[i] || '').indexOf('真题') >= 0) return true;
+    }
+  }
+  return false;
+}
+function getQuestionTags(q) {
+  const out = [];
+  const seen = new Set();
+  const add = function (t) {
+    const s = String(t || '').trim();
+    if (!s || seen.has(s)) return;
+    seen.add(s);
+    out.push(s);
+  };
+  if (isRealExamQuestion(q)) add('真题');
+  if (q && Array.isArray(q.tags)) q.tags.forEach(add);
+  return out;
+}
+
+/** 化学结构式等内联 SVG 选项辅助函数（兼容药物化学等带结构式选项的题库） */
+function optionHasSvg(q, j) {
+  return /<svg[\s>]/i.test(String(((q && q.options) || [])[j] || ''));
+}
+function questionHasSvgOptions(q) {
+  return ((q && q.options) || []).some(function (_, j) { return optionHasSvg(q, j); });
+}
+function renderOptionContent(q, j, labels) {
+  if (optionHasSvg(q, j)) {
+    return '<span class="chem-opt-tag">' + labels[j] + '</span><span class="chem-opt-svg">' + q.options[j] + '</span>';
+  }
+  return labels[j] + '. ' + (((q && q.options) || [])[j] || '');
+}
+function answerOptionText(q, j, labels) {
+  if (optionHasSvg(q, j)) {
+    var name = (q.optionNames && q.optionNames[j]) ? q.optionNames[j] : '结构式';
+    return labels[j] + '. ' + name;
+  }
+  return labels[j] + '. ' + (((q && q.options) || [])[j] || '');
+}
+
 /** 将任意题目精准归属到知识点章节 ID（与 KNOWLEDGE_CATEGORIES 100% 一一对应） */
 function resolveQuestionChapterId(q) {
   if (!q) return '';
@@ -100,20 +146,56 @@ function getAllQuestionsFlat() {
   const bank = getQuestionBank();
   const out = [];
   const seen = new Set();
-  const pushType = function (t) {
+  const pushItem = function (q, t, forceReal) {
+    if (!q) return;
+    const normT = (t === 'tf' || t === 'truefalse') ? 'truefalse' : (t || 'choice');
+    const key = q.id ? ('id:' + q.id) : (normT + ':' + out.length);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const isReal = forceReal || isRealExamQuestion(q);
+    out.push(Object.assign({}, q, {
+      _type: normT,
+      _isReal: isReal,
+      _chapterId: resolveQuestionChapterId(q)
+    }));
+  };
+  for (const t of QUESTION_TYPE_ORDER) {
+    const list = bank[t] || [];
+    for (let i = 0; i < list.length; i++) pushItem(list[i], t, false);
+  }
+  for (const t of Object.keys(bank)) {
+    if (QUESTION_TYPE_ORDER.indexOf(t) >= 0) continue;
     const list = bank[t] || [];
     for (let i = 0; i < list.length; i++) {
       const q = list[i];
-      if (!q) continue;
-      const key = t + ':' + (q.id || i);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(Object.assign({}, q, { _type: t, _chapterId: resolveQuestionChapterId(q) }));
+      const k = (q && (q._type || q.kind)) || t;
+      pushItem(q, k, t === 'real');
     }
-  };
-  for (const t of QUESTION_TYPE_ORDER) pushType(t);
-  for (const t of Object.keys(bank)) { if (QUESTION_TYPE_ORDER.indexOf(t) < 0) pushType(t); }
+  }
+  if (typeof REAL_EXAM_BANK !== 'undefined' && Array.isArray(REAL_EXAM_BANK)) {
+    for (let i = 0; i < REAL_EXAM_BANK.length; i++) {
+      const q = REAL_EXAM_BANK[i];
+      if (!q) continue;
+      const k = q._type || q.kind || 'choice';
+      pushItem(q, k, true);
+    }
+  }
   return out;
+}
+function findQuestionByIdAny(qid) {
+  if (!qid) return null;
+  const all = getAllQuestionsFlat();
+  for (let i = 0; i < all.length; i++) {
+    if (all[i] && String(all[i].id) === String(qid)) return all[i];
+  }
+  return null;
+}
+function hasAnyRealQuestions() {
+  const all = getAllQuestionsFlat();
+  for (let i = 0; i < all.length; i++) {
+    if (all[i]._isReal) return true;
+  }
+  return false;
 }
 
 /** 判断题答案归一化
@@ -335,37 +417,21 @@ function handleFavoriteConcept(conceptId) {
 const QUESTION_TYPE_ORDER = ['choice', 'multi', 'truefalse', 'terminology', 'fill', 'essay'];
 const QUESTION_TYPE_LABEL = { choice: '选择题', multi: '多选题', truefalse: '判断题', terminology: '名词解释', fill: '填空题', essay: '简答题' };
 
-/** 题库里全部题目 id 集合（用于清洗失效错题） */
+/** 题库里全部题目 id 集合（含真题，用于清洗失效错题） */
 function getQuestionIdSet() {
-  const bank = getQuestionBank();
   const set = new Set();
-  for (const t of QUESTION_TYPE_ORDER) {
-    for (const q of (bank[t] || [])) { if (q && q.id) set.add(q.id); }
-  }
-  for (const t of Object.keys(bank)) {
-    if (QUESTION_TYPE_ORDER.indexOf(t) >= 0) continue;
-    for (const q of (bank[t] || [])) { if (q && q.id) set.add(q.id); }
+  for (const q of getAllQuestionsFlat()) {
+    if (q && q.id) set.add(q.id);
   }
   return set;
 }
 
-/** 错题本 -> 题目对象数组（覆盖全部题型，按 QUESTION_TYPE_ORDER 排序） */
+/** 错题本 -> 题目对象数组（覆盖全部题型与真题） */
 function getWrongBookQuestions() {
-  const bank = getQuestionBank();
   const wb = Array.isArray(state.wrongBook) ? state.wrongBook : [];
-  const seen = new Set();
-  const out = [];
-  const collect = function (t) {
-    for (const q of (bank[t] || [])) {
-      if (!q || !q.id) continue;
-      if (wb.indexOf(q.id) < 0 || seen.has(q.id)) continue;
-      seen.add(q.id);
-      out.push(Object.assign({}, q, { _type: t }));
-    }
-  };
-  for (const t of QUESTION_TYPE_ORDER) collect(t);
-  for (const t of Object.keys(bank)) { if (QUESTION_TYPE_ORDER.indexOf(t) < 0) collect(t); }
-  return out;
+  if (!wb.length) return [];
+  const wbSet = new Set(wb);
+  return getAllQuestionsFlat().filter(function (q) { return q && q.id && wbSet.has(q.id); });
 }
 
 function loadWrongBook() {
@@ -423,15 +489,57 @@ function handleFavoriteQuestion(qid, btnEl) {
   });
 }
 
-/* ================= 学科页静默云端同步钩子（复用总集同步码） ================= */
+/* ================= 学科页全自动即时双向云同步引擎（600ms 防抖 + 3s maxWait + keepalive/beacon 必达 + SSE 毫秒推送） ================= */
 var _rvSyncPushTimer = null;
+var _rvSyncFirstDirtyAt = 0;
+var _rvSyncDirty = false;
+var _rvSyncLastHash = '';
+var _rvSyncES = null;
+var _rvSyncClientId = 'sub_' + Math.random().toString(36).slice(2, 10);
+
 function _rvIsSyncKey(k) {
   if (!k) return false;
-  return /_(favorites|wrongbook|progress|done)$/.test(k) || k === 'rv-last-page' || k.indexOf('rvpos:') === 0 || k.indexOf('rvposd:') === 0;
+  return /_(favorites|wrongbook|progress|done)$/.test(k)
+    || k === 'rv-last-page'
+    || k === 'rv-last-page-ts'
+    || k.indexOf('rvpos:') === 0
+    || k.indexOf('rvposd:') === 0;
 }
 function _rvGetSyncApi() {
   if (typeof window.__RV_SYNC_API__ === 'string') return window.__RV_SYNC_API__;
   return location.protocol === 'file:' ? '' : '/api/sync';
+}
+function _rvGetSyncCode() {
+  try {
+    if (localStorage.getItem('rv_sync_auto') === '0') return '';
+    return (localStorage.getItem('rv_sync_code') || '').trim();
+  } catch (e) { return ''; }
+}
+function _rvFnv1a(str) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16);
+}
+function _rvCollectSyncBundle() {
+  var data = {};
+  try {
+    var keys = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (_rvIsSyncKey(k)) keys.push(k);
+    }
+    keys.sort();
+    for (var j = 0; j < keys.length; j++) {
+      var key = keys[j];
+      var raw = localStorage.getItem(key);
+      if (raw == null || raw === '') continue;
+      try { data[key] = JSON.parse(raw); } catch (e) { data[key] = raw; }
+    }
+  } catch (e) {}
+  return { v: 1, ts: Date.now(), data: data };
 }
 function _rvGzipBytes(str) {
   if (typeof CompressionStream === 'function' && typeof TextEncoder === 'function') {
@@ -445,54 +553,132 @@ function _rvGzipBytes(str) {
   }
   return Promise.resolve({ body: str, gzip: false });
 }
+function _rvFlushCloudSyncNow(useBeacon) {
+  var api = _rvGetSyncApi();
+  var code = _rvGetSyncCode();
+  if (!api || !code) return;
+  clearTimeout(_rvSyncPushTimer);
+  _rvSyncPushTimer = null;
+  _rvSyncFirstDirtyAt = 0;
+
+  var bundle = _rvCollectSyncBundle();
+  var dataFingerprint = _rvFnv1a(JSON.stringify(bundle.data));
+  if (!_rvSyncDirty && dataFingerprint === _rvSyncLastHash) return;
+  _rvSyncDirty = false;
+  var jsonStr = JSON.stringify(bundle);
+
+  if (useBeacon) {
+    /* 离开/隐藏页面兜底：优先 fetch(keepalive) 其次 sendBeacon，保证最后一步操作不丢失 */
+    var url = api + '/push?code=' + encodeURIComponent(code) + '&client=' + encodeURIComponent(_rvSyncClientId);
+    try {
+      if (typeof fetch === 'function' && jsonStr.length < 60000) {
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Sync-Code': code, 'X-Sync-Client': _rvSyncClientId },
+          body: jsonStr,
+          keepalive: true,
+          cache: 'no-store'
+        }).catch(function () {});
+        _rvSyncLastHash = dataFingerprint;
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(url, new Blob([jsonStr], { type: 'application/json' }));
+        _rvSyncLastHash = dataFingerprint;
+      }
+    } catch (e) {}
+    return;
+  }
+
+  if (!window.fetch) return;
+  _rvGzipBytes(jsonStr).then(function (enc) {
+    var h = { 'Content-Type': 'application/json', 'X-Sync-Code': code, 'X-Sync-Client': _rvSyncClientId };
+    if (enc.gzip) h['Content-Encoding'] = 'gzip';
+    return fetch(api + '/push', { method: 'POST', headers: h, body: enc.body, cache: 'no-store', keepalive: true });
+  }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
+    if (d && d.etag) {
+      _rvSyncLastHash = dataFingerprint;
+      try {
+        localStorage.setItem('rv_sync_etag', d.etag);
+        localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
+      } catch (e) {}
+    }
+  }).catch(function () { _rvSyncDirty = true; });
+}
 function scheduleCloudSyncPush() {
   var api = _rvGetSyncApi();
-  if (!api || !window.fetch) return;
-  var code = '';
-  try {
-    if (localStorage.getItem('rv_sync_auto') === '0') return;
-    code = (localStorage.getItem('rv_sync_code') || '').trim();
-  } catch (e) { return; }
-  if (!code) return;
+  var code = _rvGetSyncCode();
+  if (!api || !code) return;
+  _rvSyncDirty = true;
+  var now = Date.now();
+  if (!_rvSyncFirstDirtyAt) _rvSyncFirstDirtyAt = now;
   clearTimeout(_rvSyncPushTimer);
-  _rvSyncPushTimer = setTimeout(function () {
-    var data = {};
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (!_rvIsSyncKey(k)) continue;
-        var raw = localStorage.getItem(k);
-        if (raw == null || raw === '') continue;
-        try { data[k] = JSON.parse(raw); } catch (e) { data[k] = raw; }
-      }
-    } catch (e) { return; }
-    _rvGzipBytes(JSON.stringify({ v: 1, ts: Date.now(), data: data })).then(function (enc) {
-      var h = { 'Content-Type': 'application/json', 'X-Sync-Code': code };
-      if (enc.gzip) h['Content-Encoding'] = 'gzip';
-      return fetch(api + '/push', { method: 'POST', headers: h, body: enc.body, cache: 'no-store', keepalive: true });
-    }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
-      if (d && d.etag) {
-        try {
-          localStorage.setItem('rv_sync_etag', d.etag);
-          localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
-        } catch (e) {}
-      }
-    }).catch(function () {});
-  }, 2400);
+  /* 600ms 防抖 + 3000ms 最大等待：连续操作自动合并，停手 0.6s 立即上传 */
+  var elapsed = now - _rvSyncFirstDirtyAt;
+  var delay = elapsed >= 3000 ? 0 : Math.min(600, 3000 - elapsed);
+  _rvSyncPushTimer = setTimeout(function () { _rvFlushCloudSyncNow(false); }, delay);
 }
-function autoCloudSyncPullOnBoot() {
-  var api = _rvGetSyncApi();
-  if (!api || !window.fetch) return;
-  var code = '', prevEtag = '';
+function _rvApplyCloudBundle(bundle, meta) {
+  if (!bundle || !bundle.data) return;
+  var remote = bundle.data;
+  var remoteLastTs = Number(remote['rv-last-page-ts'] || 0) || (bundle.ts || 0);
+  var localLastTs = 0;
+  try { localLastTs = Number(localStorage.getItem('rv-last-page-ts') || 0) || 0; } catch (e) {}
+
+  Object.keys(remote).forEach(function (k) {
+    if (!_rvIsSyncKey(k)) return;
+    if (k === 'rv-last-page' || k === 'rv-last-page-ts') return;
+    var rv = remote[k];
+    var lraw = null;
+    try { lraw = localStorage.getItem(k); } catch (e) {}
+    var lv = null;
+    if (lraw != null) { try { lv = JSON.parse(lraw); } catch (e) { lv = lraw; } }
+    if (/_(favorites|wrongbook|done)$/.test(k) && Array.isArray(rv)) {
+      var seen = {}, merged = [];
+      (Array.isArray(lv) ? lv : []).concat(rv).forEach(function (x) {
+        var sx = String(x);
+        if (!seen[sx]) { seen[sx] = 1; merged.push(x); }
+      });
+      try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+    } else if (/_progress$/.test(k) && rv && typeof rv === 'object') {
+      var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : 0;
+      var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : 1;
+      if (rt >= lt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
+    } else if ((k.indexOf('rvpos:') === 0 || k.indexOf('rvposd:') === 0) && rv && typeof rv === 'object') {
+      var lpt = (lv && typeof lv === 'object' && typeof lv.t === 'number') ? lv.t : 0;
+      var rpt = (typeof rv.t === 'number') ? rv.t : (bundle.ts || 1);
+      if (lraw == null || rpt >= lpt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
+    }
+  });
+  if (remote['rv-last-page'] && remoteLastTs >= localLastTs) {
+    try {
+      localStorage.setItem('rv-last-page', String(remote['rv-last-page']));
+      if (remoteLastTs > 0) localStorage.setItem('rv-last-page-ts', String(remoteLastTs));
+    } catch (e) {}
+  }
   try {
-    if (localStorage.getItem('rv_sync_auto') === '0') return;
-    code = (localStorage.getItem('rv_sync_code') || '').trim();
-    prevEtag = localStorage.getItem('rv_sync_etag') || '';
-  } catch (e) { return; }
-  if (!code) return;
+    if (meta && meta.etag) localStorage.setItem('rv_sync_etag', meta.etag);
+    if (meta) localStorage.setItem('rv_sync_meta', JSON.stringify(meta));
+  } catch (e) {}
+  _rvSyncLastHash = _rvFnv1a(JSON.stringify(_rvCollectSyncBundle().data));
+  loadFavorites();
+  loadWrongBook();
+  loadDoneQuestions();
+  updateFavCount();
+  if (typeof renderSidebar === 'function') renderSidebar();
+  if (typeof renderMain === 'function') renderMain();
+}
+function pullCloudSyncSilent() {
+  var api = _rvGetSyncApi();
+  var code = _rvGetSyncCode();
+  if (!api || !code || !window.fetch) return Promise.resolve(false);
+  var prevEtag = '';
+  try { prevEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
   var headers = { 'X-Sync-Code': code };
   if (prevEtag) headers['If-None-Match'] = '"' + prevEtag + '"';
-  fetch(api + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function (r) {
+  return fetch(api + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function (r) {
     if (r.status === 304 || !r.ok) return null;
     var etag = (r.headers.get('ETag') || '').replace(/"/g, '');
     var meta = {
@@ -504,39 +690,96 @@ function autoCloudSyncPullOnBoot() {
     };
     return r.json().then(function (bundle) { return { bundle: bundle, meta: meta }; });
   }).then(function (res) {
-    if (!res || !res.bundle || !res.bundle.data) return;
-    var remote = res.bundle.data;
-    Object.keys(remote).forEach(function (k) {
-      if (!_rvIsSyncKey(k)) return;
-      var rv = remote[k];
-      var lraw = null;
-      try { lraw = localStorage.getItem(k); } catch (e) {}
-      var lv = null;
-      if (lraw != null) { try { lv = JSON.parse(lraw); } catch (e) { lv = lraw; } }
-      if (/_(favorites|wrongbook|done)$/.test(k) && Array.isArray(rv)) {
-        var seen = {}, merged = [];
-        (Array.isArray(lv) ? lv : []).concat(rv).forEach(function (x) {
-          var sx = String(x);
-          if (!seen[sx]) { seen[sx] = 1; merged.push(x); }
-        });
-        try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
-      } else if (/_progress$/.test(k) && rv && typeof rv === 'object') {
-        var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : 0;
-        var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : 1;
-        if (rt >= lt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
+    if (!res || !res.bundle) return false;
+    _rvApplyCloudBundle(res.bundle, res.meta);
+    return true;
+  }).catch(function () { return false; });
+}
+function _rvDisconnectSyncEvents() {
+  if (_rvSyncES) {
+    try { _rvSyncES.close(); } catch (e) {}
+    _rvSyncES = null;
+  }
+}
+function _rvConnectSyncEvents() {
+  _rvDisconnectSyncEvents();
+  var api = _rvGetSyncApi();
+  var code = _rvGetSyncCode();
+  if (!api || !code || typeof EventSource !== 'function' || document.visibilityState === 'hidden') return;
+  try {
+    var url = api + '/events?code=' + encodeURIComponent(code) + '&client=' + encodeURIComponent(_rvSyncClientId);
+    _rvSyncES = new EventSource(url);
+    _rvSyncES.addEventListener('ready', function (ev) {
+      try {
+        var info = JSON.parse(ev.data || '{}');
+        var curEtag = '';
+        try { curEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
+        if (info.etag && info.etag !== curEtag) pullCloudSyncSilent();
+      } catch (e) {}
+    });
+    _rvSyncES.addEventListener('update', function (ev) {
+      try {
+        var info = JSON.parse(ev.data || '{}');
+        if (info.clientId && info.clientId === _rvSyncClientId) return;
+        var curEtag = '';
+        try { curEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
+        if (info.etag && info.etag === curEtag) return;
+        pullCloudSyncSilent();
+      } catch (e) {}
+    });
+  } catch (e) {}
+}
+function autoCloudSyncPullOnBoot() {
+  /* 记录当前学科页为「上次复习」并立刻调度上推，跨设备总集无需刷新即可秒同步 */
+  try {
+    var p = location.pathname || '';
+    if (p && p.indexOf('/data/') >= 0) {
+      localStorage.setItem('rv-last-page', p);
+      localStorage.setItem('rv-last-page-ts', String(Date.now()));
+    }
+  } catch (e) {}
+
+  if (!autoCloudSyncPullOnBoot._hooksBound) {
+    autoCloudSyncPullOnBoot._hooksBound = true;
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        _rvFlushCloudSyncNow(true);
+        _rvDisconnectSyncEvents();
+      } else {
+        _rvConnectSyncEvents();
+        pullCloudSyncSilent();
       }
     });
-    try {
-      if (res.meta.etag) localStorage.setItem('rv_sync_etag', res.meta.etag);
-      localStorage.setItem('rv_sync_meta', JSON.stringify(res.meta));
-    } catch (e) {}
-    loadFavorites();
-    loadWrongBook();
-    loadDoneQuestions();
-    updateFavCount();
-    if (typeof renderSidebar === 'function') renderSidebar();
-    if (typeof renderMain === 'function') renderMain();
-  }).catch(function () {});
+    window.addEventListener('pagehide', function () {
+      _rvFlushCloudSyncNow(true);
+      _rvDisconnectSyncEvents();
+    });
+    /* 滚动停顿后同步阅读位置到云端 */
+    var _scrollSyncTimer = null;
+    document.addEventListener('scroll', function () {
+      clearTimeout(_scrollSyncTimer);
+      _scrollSyncTimer = setTimeout(function () {
+        try {
+          var pk = 'rvpos:' + (location.pathname || '');
+          var raw = localStorage.getItem(pk);
+          if (raw) {
+            var obj = JSON.parse(raw);
+            if (obj && typeof obj === 'object') {
+              obj.t = Date.now();
+              localStorage.setItem(pk, JSON.stringify(obj));
+            }
+          }
+        } catch (e) {}
+        scheduleCloudSyncPush();
+      }, 1500);
+    }, { capture: true, passive: true });
+  }
+
+  pullCloudSyncSilent().then(function () {
+    /* 若本次刚打开了学科页，把最新的 rv-last-page 与合并后的记录自动推给云端 */
+    scheduleCloudSyncPush();
+    _rvConnectSyncEvents();
+  });
 }
 function addToWrongBook(qid) {
   if (!qid) return;

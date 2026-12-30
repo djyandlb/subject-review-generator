@@ -197,14 +197,23 @@ function renderMainQuestions() {
   const activeChapId = state.activeQuestionChapterId || null;
   const activeChap = activeChapId ? getCategoryById(activeChapId) : null;
   const activeType = state.questionTab || 'all';
+  const activeSrc = state.questionSourceFilter || 'all';
+  const hasReal = hasAnyRealQuestions();
 
   if (activeType === 'wrongbook') {
     questions = getWrongBookQuestions();
     mainTitle = '错题本';
   } else {
-    questions = getFilteredQuestions(activeType, activeChapId);
-    const typeName = activeType === 'all' ? '全部题型' : (QUESTION_TYPE_LABEL[activeType] || '题目');
-    mainTitle = activeChap ? (activeChap.name + (activeType === 'all' ? '' : ' · ' + typeName)) : (activeType === 'all' ? '全部题目' : typeName);
+    questions = getFilteredQuestions(activeType, activeChapId, activeSrc);
+    const typeName = activeType === 'all' ? '' : (QUESTION_TYPE_LABEL[activeType] || '题目');
+    const srcName = activeSrc === 'real' ? '⭐ 历年真题' : (activeSrc === 'practice' ? '练习题' : '');
+    if (activeChap) {
+      mainTitle = activeChap.name + (srcName ? ' · ' + srcName : '') + (typeName ? ' · ' + typeName : '');
+    } else if (srcName) {
+      mainTitle = srcName + (typeName ? ' · ' + typeName : '');
+    } else {
+      mainTitle = typeName || '全部题目';
+    }
   }
 
   let html = '';
@@ -213,8 +222,12 @@ function renderMainQuestions() {
   html += '<div><div class="main-title">' + mainTitle + '</div>';
   const wbCount = state.wrongBook.length;
   html += '<div class="question-stats">共 <span>' + questions.length + '</span> 题';
-  if (activeChap && activeType !== 'wrongbook' && questions.length > 0) {
-    html += ' <button type="button" class="btn-chap-quiz" data-quiz-chap="' + activeChap.id + '">⚡ 刷本章习题</button>';
+  if (activeType !== 'wrongbook' && questions.length > 0) {
+    if (activeChap) {
+      html += ' <button type="button" class="btn-chap-quiz" data-quiz-chap="' + activeChap.id + '" data-quiz-src="' + activeSrc + '">⚡ 刷本章' + (activeSrc === 'real' ? '真题' : '习题') + '</button>';
+    } else if (activeSrc === 'real') {
+      html += ' <button type="button" class="btn-chap-quiz" data-quiz-real="1">⚡ 刷历年真题</button>';
+    }
   }
   if (activeType === 'wrongbook' && wbCount > 0) {
     html += ' <button type="button" class="btn-chap-quiz" data-quiz-wrong="1">⚡ 重刷错题</button>';
@@ -222,15 +235,25 @@ function renderMainQuestions() {
   }
   html += '</div></div>';
 
-  /* 章节内 / 全部题型快捷筛选胶囊条（复用全站 Soft UI 胶囊视觉） */
+  /* 来源筛选（含真题时出现）+ 题型快捷筛选胶囊条 */
   if (activeType !== 'wrongbook') {
-    const scopeAll = getFilteredQuestions('all', activeChapId);
+    if (hasReal) {
+      const chapAll = getFilteredQuestions('all', activeChapId, 'all');
+      const rCnt = chapAll.filter(function (q) { return !!q._isReal; }).length;
+      const pCnt = chapAll.length - rCnt;
+      html += '<div class="qsource-filter-bar">';
+      html += '<button type="button" class="qsource-pill ' + (activeSrc === 'all' ? 'active' : '') + '" data-qsource-filter="all">全部 <span class="qtype-pill-num">' + chapAll.length + '</span></button>';
+      html += '<button type="button" class="qsource-pill is-real-pill ' + (activeSrc === 'real' ? 'active' : '') + '" data-qsource-filter="real">⭐ 真题 <span class="qtype-pill-num">' + rCnt + '</span></button>';
+      html += '<button type="button" class="qsource-pill ' + (activeSrc === 'practice' ? 'active' : '') + '" data-qsource-filter="practice">练习题 <span class="qtype-pill-num">' + pCnt + '</span></button>';
+      html += '</div>';
+    }
+    const scopeAll = getFilteredQuestions('all', activeChapId, activeSrc);
     const typeCounts = {};
     for (let i = 0; i < scopeAll.length; i++) {
       typeCounts[scopeAll[i]._type] = (typeCounts[scopeAll[i]._type] || 0) + 1;
     }
     html += '<div class="qtype-filter-bar">';
-    html += '<button type="button" class="qtype-pill ' + (activeType === 'all' ? 'active' : '') + '" data-qfilter-type="all">全部 <span class="qtype-pill-num">' + scopeAll.length + '</span></button>';
+    html += '<button type="button" class="qtype-pill ' + (activeType === 'all' ? 'active' : '') + '" data-qfilter-type="all">全部题型 <span class="qtype-pill-num">' + scopeAll.length + '</span></button>';
     for (const t of QUESTION_TYPE_ORDER) {
       const cnt = typeCounts[t] || 0;
       if (!cnt) continue;
@@ -245,7 +268,7 @@ function renderMainQuestions() {
     if (activeType === 'wrongbook' && state.wrongPrunedCount > 0) {
       _wbEmptyTip = '原有 ' + state.wrongPrunedCount + ' 条错题记录对应的题目已不在当前题库（题库重建过），已自动清理';
     }
-    html += '<div class="empty-state"><div class="empty-state-icon">' + (activeType === 'wrongbook' ? '📕' : '📝') + '</div><div class="empty-state-text">' + (activeType === 'wrongbook' ? _wbEmptyTip : '当前章节暂无匹配的题目') + '</div></div>';
+    html += '<div class="empty-state"><div class="empty-state-icon">' + (activeType === 'wrongbook' ? '📕' : '📝') + '</div><div class="empty-state-text">' + (activeType === 'wrongbook' ? _wbEmptyTip : '当前条件下暂无匹配的题目') + '</div></div>';
   } else {
     const labels = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     for (let i = 0; i < questions.length; i++) {
@@ -254,10 +277,14 @@ function renderMainQuestions() {
       const chapName = getQuestionChapterName(q);
       const qFav = isFavorite('q_' + q.id);
       const qDone = isQuestionDone(q.id);
+      const isReal = !!q._isReal;
+      const customTags = getQuestionTags(q).filter(function (tg) { return tg !== '真题' && tg !== '练习'; });
       const metaHead = '<div class="qcard-meta">'
         + '<div class="qcard-meta-tags">'
+        + (isReal ? '<span class="qcard-real-tag">⭐ 真题</span>' : '')
         + '<span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[qtype] || qtype) + '</span>'
         + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
+        + customTags.map(function (tg) { return '<span class="qcard-custom-tag">' + tg + '</span>'; }).join('')
         + (qDone ? '<span class="qcard-done-tag">已做</span>' : '')
         + '</div>'
         + '<button type="button" class="concept-card-star qcard-star ' + (qFav ? 'favorited' : '') + '" data-star-question="' + q.id + '" title="' + (qFav ? '取消收藏本题' : '收藏本题') + '" aria-label="收藏本题" aria-pressed="' + (qFav ? 'true' : 'false') + '">★</button>'
@@ -267,19 +294,20 @@ function renderMainQuestions() {
 
       if (qtype === 'choice') {
         const aIdx = (typeof q.answer === 'number' && q.answer >= 0 && q.answer < (q.options || []).length) ? q.answer : 0;
-        html += '<div class="question-item" data-qid="' + q.id + '" data-qtype="choice">';
+        const _hasChem = questionHasSvgOptions(q);
+        html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="choice">';
         html += metaHead;
         html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
-        html += '<div class="question-options">';
+        html += '<div class="question-options' + (_hasChem ? ' chem-options' : '') + '">';
         for (let j = 0; j < (q.options || []).length; j++) {
-          html += '<span class="question-option" data-opt="' + j + '">' + labels[j] + '. ' + q.options[j] + '</span>';
+          html += '<span class="question-option' + (optionHasSvg(q, j) ? ' chem-option' : '') + '" data-opt="' + j + '">' + renderOptionContent(q, j, labels) + '</span>';
         }
         html += '</div>';
-        html += '<div class="question-answer-reveal"><strong>答案：' + labels[aIdx] + '. ' + (q.options[aIdx] || '') + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
+        html += '<div class="question-answer-reveal"><strong>答案：' + answerOptionText(q, aIdx, labels) + '</strong>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'truefalse') {
-        html += '<div class="question-item" data-qid="' + q.id + '" data-qtype="truefalse">';
+        html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="truefalse">';
         html += metaHead;
         html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="question-tf">';
@@ -292,7 +320,7 @@ function renderMainQuestions() {
       } else if (qtype === 'terminology') {
         var termMain = q.fullAnswer || q.answer || '';
         var termExtraExp = (q.explanation && q.explanation.trim() && q.explanation.trim() !== termMain.trim()) ? formatExplanation(q.explanation) : '';
-        html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="terminology">';
+        html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="terminology">';
         html += metaHead;
         html += '<div class="terminology-term">📖 ' + (q.term || q.stem || '术语') + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
@@ -300,7 +328,7 @@ function renderMainQuestions() {
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'fill') {
-        html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="fill">';
+        html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="fill">';
         html += metaHead;
         html += '<div class="terminology-term">✍️ ' + q.stem + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
@@ -308,7 +336,7 @@ function renderMainQuestions() {
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'essay') {
-        html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="essay">';
+        html += '<div class="terminology-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="essay">';
         html += metaHead;
         html += '<div class="terminology-term">📝 ' + q.stem + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案要点与解析</div>';
@@ -316,16 +344,19 @@ function renderMainQuestions() {
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'multi') {
-        html += '<div class="question-item" data-qid="' + q.id + '" data-qtype="multi">';
+        const _hasChemM = questionHasSvgOptions(q);
+        html += '<div class="question-item' + (isReal ? ' is-real-item' : '') + '" data-qid="' + q.id + '" data-qtype="multi">';
         html += metaHead;
         html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '<span style="font-size:.7rem;color:var(--text-muted);margin-left:6px;">（多选）</span></div>';
-        html += '<div class="question-options multi-opts">';
+        html += '<div class="question-options multi-opts' + (_hasChemM ? ' chem-options' : '') + '">';
         for (let j = 0; j < (q.options || []).length; j++) {
-          html += '<label class="multi-opt"><input type="checkbox" value="' + j + '"><span>' + labels[j] + '. ' + q.options[j] + '</span></label>';
+          html += '<label class="multi-opt' + (optionHasSvg(q, j) ? ' chem-option' : '') + '"><input type="checkbox" value="' + j + '"><span>' + renderOptionContent(q, j, labels) + '</span></label>';
         }
         html += '</div>';
         html += '<div class="quiz-actions"><button class="btn-secondary btn-check-multi" data-qid="' + q.id + '">✅ 提交答案</button><span class="multi-result-tip"></span></div>';
-        html += '<div class="question-answer-reveal"><strong>答案：</strong>' + (Array.isArray(q.answer) ? q.answer.map(a => labels[a] + '. ' + (q.options[a] || '')).join('、') : '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
+        const ansArr = Array.isArray(q.answer) ? q.answer : [];
+        const ansText = ansArr.map(function (a) { return answerOptionText(q, a, labels); }).join('、');
+        html += '<div class="question-answer-reveal"><strong>答案：</strong>' + ansText + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       }

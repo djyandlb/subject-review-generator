@@ -1,4 +1,188 @@
 // ============================================================
+// ENHANCEMENTS (原生内置对比表 / 表格 / 分类树 / 流程 / 速记卡 / 结构卡 / 分期原位渲染)
+// ============================================================
+function stripEnhanceMarkers(content) {
+  if (!content) return '';
+  return String(content).replace(/(?:<p><b>[^<]*<\/b><\/p>\s*)?【(?:对比表|表格|树|流程|速记|结构卡|分期)[^】]*】[^\n]*[\s\S]*?(?=(?:<p>|<ul>|【(?:对比表|表格|树|流程|速记|结构卡|分期)|\n\s*\n|$))/g, '');
+}
+function parseContentEnhancements(content) {
+  function escHtml(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var text = String(content || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+  var html = '';
+  var m;
+  var cmpRe = /【对比表\s*[:：]\s*([^】]+)】\s*\n?([\s\S]*?)(?=(?:【对比表|【表格|【树|【流程|【速记|【结构卡|【分期|\n\s*\n|$))/g;
+  while ((m = cmpRe.exec(text))) {
+    var cmpTitle = (m[1] || '').trim();
+    var splitSides = function (str) {
+      return String(str || '').split(/\s*(?:vs\.?|VS|与)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+    };
+    var headName = cmpTitle;
+    var sides = [];
+    var paren = cmpTitle.match(/[（(]([^）)]*)[)）]/);
+    if (paren) {
+      var innerSides = splitSides(paren[1]);
+      if (innerSides.length > 1) { headName = cmpTitle.replace(paren[0], '').trim() || cmpTitle; sides = innerSides; }
+    }
+    if (!sides.length) sides = splitSides(cmpTitle);
+    var grid = [];
+    var maxCols = 0;
+    (m[2] || '').split('\n').forEach(function (line) {
+      line = line.trim().replace(/^-\s*/, '').replace(/^\*\s*/, '');
+      if (!line || line.indexOf('【') === 0) return;
+      var p = line.split('|').map(function (s) { return s.trim(); });
+      if (p.length >= 2) { grid.push(p); if (p.length > maxCols) maxCols = p.length; }
+    });
+    if (!grid.length) continue;
+    var colNames = [];
+    for (var j = 1; j < maxCols; j++) colNames.push(sides.length > 1 ? (sides[j - 1] || ('对象' + j)) : ('对象' + j));
+    var ths = '<th class="cmp-key">对比项</th>';
+    colNames.forEach(function (n) { ths += '<th>' + escHtml(n) + '</th>'; });
+    var rows = grid.map(function (p) {
+      var tds = '<td class="cmp-key">' + escHtml(p[0] || '') + '</td>';
+      for (var i = 1; i < maxCols; i++) {
+        tds += '<td class="cmp-cell" data-col="' + escHtml(colNames[i - 1] || '') + '">' + escHtml(p[i] || '') + '</td>';
+      }
+      return '<tr>' + tds + '</tr>';
+    });
+    var cmpScrollTip = maxCols >= 4 ? '<span class="cmp-scroll-hint">↔ 可横向滑动</span>' : '';
+    html += '<div class="cmp-wrap"><div class="cmp-head"><span>⚖️ ' + escHtml(headName) + '</span>' + cmpScrollTip + '</div><div class="cmp-scroll"><table class="cmp-table cmp-cols-' + maxCols + '"><thead><tr class="cmp-header">' + ths + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div></div>';
+  }
+  var tblRe = /【表格\s*[:：]\s*([^】]+)】\s*\n?([\s\S]*?)(?=(?:【对比表|【表格|【树|【流程|【速记|【结构卡|【分期|\n\s*\n|$))/g;
+  while ((m = tblRe.exec(text))) {
+    var tblTitle = (m[1] || '').trim() || '数据表';
+    var tblRows = [];
+    var tblMaxCols = 0;
+    (m[2] || '').split('\n').forEach(function (line) {
+      line = line.trim().replace(/^[-*]\s*/, '');
+      if (!line || line.indexOf('【') === 0) return;
+      var cols = line.split('|').map(function (s) { return s.trim(); });
+      if (cols.length >= 2) { tblRows.push(cols); if (cols.length > tblMaxCols) tblMaxCols = cols.length; }
+    });
+    if (tblRows.length < 2) continue;
+    if (tblMaxCols >= 5 && tblRows.length <= 4) {
+      var trans = [];
+      for (var c = 0; c < tblMaxCols; c++) {
+        var nr = [];
+        for (var rIdx = 0; rIdx < tblRows.length; rIdx++) nr.push(tblRows[rIdx][c] || '');
+        trans.push(nr);
+      }
+      tblRows = trans;
+      tblMaxCols = tblRows[0].length;
+    }
+    var hdr = tblRows[0];
+    var thHtml = '';
+    for (var hi = 0; hi < tblMaxCols; hi++) {
+      thHtml += '<th' + (hi === 0 ? ' class="cmp-key"' : '') + '>' + escHtml(hdr[hi] || ('列' + (hi + 1))) + '</th>';
+    }
+    var bodyHtml = tblRows.slice(1).map(function (r) {
+      var tds = '<td class="cmp-key">' + escHtml(r[0] || '') + '</td>';
+      for (var ci = 1; ci < tblMaxCols; ci++) {
+        tds += '<td class="cmp-cell" data-col="' + escHtml(hdr[ci] || '') + '">' + escHtml(r[ci] || '') + '</td>';
+      }
+      return '<tr>' + tds + '</tr>';
+    }).join('');
+    var scrollTip = tblMaxCols >= 4 ? '<span class="cmp-scroll-hint">↔ 可横向滑动</span>' : '';
+    html += '<div class="cmp-wrap"><div class="cmp-head"><span>📊 ' + escHtml(tblTitle) + '</span>' + scrollTip + '</div><div class="cmp-scroll"><table class="cmp-table cmp-cols-' + tblMaxCols + '"><thead><tr class="cmp-header">' + thHtml + '</tr></thead><tbody>' + bodyHtml + '</tbody></table></div></div>';
+  }
+  var treeRe = /【树\s*[:：]\s*([^\n]+)】\s*\n([\s\S]*?)(?=(?:【树|【流程|【速记|【对比表|【表格|【结构卡|【分期|\n\s*\n|$))/g;
+  var tm;
+  while ((tm = treeRe.exec(text))) {
+    var treeLines = tm[2].split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    var treeHtml = '<div class="enh-tree"><div class="enh-tree-title">🌳 ' + escHtml(tm[1].trim()) + '</div>';
+    treeLines.forEach(function (line) {
+      var mm = /^(-+)\s*(.+)$/.exec(line);
+      if (!mm) return;
+      var depth = mm[1].length;
+      treeHtml += '<div class="enh-tree-row lvl-' + Math.min(depth, 3) + '" style="padding-left:' + (depth * 16) + 'px"><span class="enh-tree-mark">' + (depth > 1 ? '└' : '▸') + '</span>' + escHtml(mm[2].trim()) + '</div>';
+    });
+    treeHtml += '</div>';
+    html += treeHtml;
+  }
+  var flowRe = /【流程\s*[:：]\s*([^\n]+)】\s*\n([\s\S]*?)(?=(?:【树|【流程|【速记|【对比表|【表格|【结构卡|【分期|\n\s*\n|$))/g;
+  var fm;
+  while ((fm = flowRe.exec(text))) {
+    var body = fm[2].trim();
+    var steps = body.indexOf('→') >= 0 ? body.split('→').map(function (s) { return s.trim(); }).filter(Boolean)
+      : body.split('\n').map(function (s) { return s.trim().replace(/^[①②③④⑤⑥⑦⑧⑨⑩]+\s*/, ''); }).filter(Boolean);
+    if (steps.length) {
+      html += '<div class="enh-flow"><div class="enh-flow-title">🔀 ' + escHtml(fm[1].trim()) + '</div><div class="enh-flow-steps">' + steps.map(function (s) { return '<span class="enh-flow-step">' + escHtml(s) + '</span>'; }).join('<span class="enh-flow-arrow">→</span>') + '</div></div>';
+    }
+  }
+  var fcRe = /【速记\s*[:：]\s*([^\n]+)】\s*\n([\s\S]*?)(?=(?:【速记|【树|【流程|【对比表|【表格|【结构卡|【分期|\n\s*\n|$))/g;
+  var fm2;
+  while ((fm2 = fcRe.exec(text))) {
+    var cards = fm2[2].split('\n').map(function (line) {
+      line = line.trim().replace(/^[-*]\s*/, '');
+      if (!line) return null;
+      var p = line.split(/→|：|->/).map(function (s) { return s.trim(); });
+      if (p.length >= 2) return { q: p[0], a: p.slice(1).join('：').trim() };
+      return null;
+    }).filter(Boolean);
+    if (cards.length) {
+      html += '<div class="enh-fc"><div class="enh-fc-title">🎴 ' + escHtml(fm2[1].trim()) + '</div>' +
+        cards.map(function (c, i) { return '<div class="fc-card" data-fc="' + i + '"><div class="fc-q">' + escHtml(c.q) + '</div><div class="fc-a" style="display:none">' + escHtml(c.a) + '</div></div>'; }).join('') + '</div>';
+    }
+  }
+  var scRe = /【结构卡\s*[:：]\s*([^】]+)】\s*\n?([\s\S]*?)(?=(?:【结构卡|【分期|【对比表|【表格|【树|【流程|【速记|\n\s*\n|$))/g;
+  while ((m = scRe.exec(text))) {
+    var panels = [];
+    (m[2] || '').split('\n').forEach(function (line) {
+      line = line.trim().replace(/^[-*]\s*/, '');
+      if (!line) return;
+      var pp = line.split('|').map(function (s) { return s.trim(); });
+      if (pp.length >= 2) panels.push({ label: pp[0], body: pp.slice(1).join('|').trim() });
+    });
+    if (panels.length) {
+      html += '<div style="margin-top:14px;border:1px solid var(--color-border);border-radius:var(--radius-md);overflow:hidden;"><div style="background:var(--bg-soft);padding:8px 12px;font-family:var(--font-heading);font-weight:600;font-size:0.9rem;">🗂️ ' + escHtml((m[1] || '').trim() || '结构卡') + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;">' +
+        panels.map(function (p) { return '<div style="border:1px solid var(--color-border-soft);border-radius:var(--radius-sm);border-top:3px solid var(--color-accent);padding:8px 10px;background:var(--bg-card);"><div style="font-family:var(--font-heading);font-weight:700;font-size:0.82rem;color:var(--color-accent);margin-bottom:4px;">' + escHtml(p.label) + '</div><div style="font-size:0.85rem;line-height:1.6;">' + escHtml(p.body) + '</div></div>'; }).join('') + '</div></div>';
+    }
+  }
+  var stRe = /【分期\s*[:：]\s*([^】]+)】\s*\n?([\s\S]*?)(?=(?:【分期|【结构卡|【对比表|【表格|【树|【流程|【速记|\n\s*\n|$))/g;
+  while ((m = stRe.exec(text))) {
+    var stages = [];
+    (m[2] || '').split('\n').forEach(function (line) {
+      line = line.trim().replace(/^[-*]\s*/, '').replace(/^\d+[\.、．]\s*/, '');
+      if (!line) return;
+      var sp = line.split('|').map(function (s) { return s.trim(); });
+      if (sp.length >= 2) stages.push({ name: sp[0], desc: sp.slice(1).join('|').trim() });
+      else if (sp[0]) stages.push({ name: sp[0], desc: '' });
+    });
+    if (stages.length) {
+      html += '<div style="margin-top:14px;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:10px 12px;"><div style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem;margin-bottom:8px;">⏳ ' + escHtml((m[1] || '').trim() || '分期') + '</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;">' +
+        stages.map(function (s, i) { return '<span style="background:' + (i === 0 ? 'var(--bg-soft)' : 'var(--bg-card)') + ';border:1px solid var(--color-border);padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600;">' + escHtml(s.name) + '</span>'; }).join('<span style="color:var(--text-muted);">→</span>') + '</div><div style="font-size:0.85rem;line-height:1.65;color:var(--text-main);">' +
+        stages.map(function (s) { return '<div style="margin-bottom:6px;"><b style="color:var(--color-accent);">' + escHtml(s.name) + '</b> ' + escHtml(s.desc) + '</div>'; }).join('') + '</div></div>';
+    }
+  }
+  return html || null;
+}
+function bindEnhancements() {
+  var cards = document.querySelectorAll('.fc-card');
+  cards.forEach(function (card) {
+    if (card._fcBound) return;
+    card._fcBound = true;
+    card.addEventListener('click', function () {
+      var a = this.querySelector('.fc-a');
+      if (a) a.style.display = a.style.display === 'none' ? 'block' : 'none';
+    });
+  });
+  if (typeof syncAllTableScrolls === 'function') syncAllTableScrolls();
+}
+function renderContentWithEnhancements(content) {
+  if (!content) return '';
+  var s = String(content);
+  var blockRe = /(?:<p[^>]*>\s*(?:<(?:b|strong)>[^<]*<\/(?:b|strong)>\s*)?)?(?:【(?:对比表|表格|树|流程|速记|结构卡|分期)[^】]*】[^\n]*[\s\S]*?)(?=(?:<\/p>\s*(?=<(?:h[1-6]|p|ul|ol|div|blockquote|table)\b|\s*$)|<(?:h[1-6]|p|ul|ol|div|blockquote|table)\b|【(?:对比表|表格|树|流程|速记|结构卡|分期)|\n\s*\n|$))(?:<\/p>)?/gi;
+  return s.replace(blockRe, function (matched) {
+    var inner = matched.replace(/^<p[^>]*>\s*/i, '').replace(/\s*<\/p>$/i, '');
+    var rendered = parseContentEnhancements(inner);
+    return rendered ? rendered : matched;
+  });
+}
+
+// ============================================================
 // RENDER: DETAIL PANEL
 // ============================================================
 function renderDetailPanel() {
@@ -38,7 +222,7 @@ function renderDetailPanel() {
       dom.detailBadge.style.display = concept.mastery ? 'inline-flex' : 'none';
     }
     let html = '';
-    html += '<div style="margin-top:12px;">' + concept.content + '</div>';
+    html += '<div style="margin-top:12px;">' + renderContentWithEnhancements(concept.content) + '</div>';
     html += '<div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;">' + (concept.tags || []).map(t => '<span class="concept-card-tag">' + t + '</span>').join('') + '</div>';
     html += '<div style="margin-top:8px;font-size:0.8rem;color:var(--text-muted);">' + concept.chapterName + ' / ' + (concept.subcategoryName || concept.subcategory || '') + '</div>';
     // Related questions
@@ -60,6 +244,7 @@ function renderDetailPanel() {
       html += '</div>';
     }
     dom.detailBody.innerHTML = html;
+    if (typeof bindEnhancements === 'function') bindEnhancements();
     /* 自动美化正文原生 <table> 与首段核心界定：套用 Soft UI 样式 */
     if (typeof dom.detailBody.querySelectorAll === 'function') {
       var _firstP = dom.detailBody.querySelector('p');
@@ -82,11 +267,9 @@ function renderDetailPanel() {
     }
     if (window.RV_KIT && typeof window.RV_KIT._mountDetailWidgets === 'function') { window.RV_KIT._mountDetailWidgets(concept, dom.detailBody); }
   } else if (type === 'question') {
-    const bank = getQuestionBank();
-    const qtype = state.selectedDetail.qtype || 'choice';
-    const questions = bank[qtype] || [];
-    const q = questions.find(q => q.id === id);
+    const q = findQuestionByIdAny(id);
     if (!q) { closeDetail(); return; }
+    const qtype = q._type || state.selectedDetail.qtype || 'choice';
     if (dom.detailBadge) { dom.detailBadge.style.display = 'none'; }
     if (dom.detailStar) { dom.detailStar.style.display = 'none'; }
     dom.detailTitle.textContent = q.stem || q.term || '题目详情';
@@ -138,6 +321,7 @@ function renderDetailPanel() {
       html += '<div style="margin-top:20px;padding-top:12px;border-top:1px solid var(--color-border);"><button class="detail-back-btn">← 返回知识点</button></div>';
     }
     dom.detailBody.innerHTML = html;
+    if (typeof bindEnhancements === 'function') bindEnhancements();
   }
   if (window.innerWidth <= 1024) {
     dom.appDetail.classList.add('show');

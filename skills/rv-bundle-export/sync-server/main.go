@@ -24,7 +24,7 @@ const (
 	maxRawPayloadBytes  = 1024 * 1024 // 1 MB uncompressed cap
 	maxWirePayloadBytes = 512 * 1024  // 512 KB compressed cap
 	codeAlphabet        = "23456789ABCDEFGHJKMNPQRSTUVWXYZ" // 31 unambiguous chars (~59.4 bits entropy for 12 chars)
-	rateLimitPerMin     = 45
+	rateLimitPerMin     = 120
 )
 
 var syncCodeRe = regexp.MustCompile(`^RV-[23456789A-HJ-NP-Z]{4}-[23456789A-HJ-NP-Z]{4}-[23456789A-HJ-NP-Z]{4}$`)
@@ -42,12 +42,21 @@ type rateBucket struct {
 	resetAt time.Time
 }
 
+type sseNotice struct {
+	Rev       int64  `json:"rev"`
+	ETag      string `json:"etag"`
+	UpdatedAt int64  `json:"updatedAt"`
+	ClientID  string `json:"clientId,omitempty"`
+}
+
 type SyncServer struct {
 	dataDir string
 	auth    *AdminAuth
 	mu      sync.Mutex // guards metadata & per-code atomic updates
 	rateMu  sync.Mutex
 	rates   map[string]rateBucket
+	subMu   sync.Mutex
+	subs    map[string]map[chan sseNotice]struct{}
 }
 
 func envOr(key, fb string) string {
@@ -69,6 +78,7 @@ func main() {
 		dataDir: dataDir,
 		auth:    NewAdminAuth(passwordFile),
 		rates:   make(map[string]rateBucket),
+		subs:    make(map[string]map[chan sseNotice]struct{}),
 	}
 
 	srv := &http.Server{
@@ -95,7 +105,7 @@ func (s *SyncServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Encoding, X-Sync-Code, If-None-Match")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Encoding, X-Sync-Code, X-Sync-Client, If-None-Match")
 		w.Header().Set("Access-Control-Expose-Headers", "ETag, X-Sync-Rev, X-Sync-Updated, X-Sync-Gzip-Bytes, X-Sync-Raw-Bytes")
 	}
 	if r.Method == http.MethodOptions {
@@ -133,6 +143,8 @@ func (s *SyncServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handlePull(w, r)
 	case "/meta":
 		s.handleMeta(w, r)
+	case "/events":
+		s.handleEvents(w, r)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
 	}
@@ -266,10 +278,10 @@ func readAndCompressPayload(r *http.Request) (gzBytes []byte, rawLen int, etag s
 	return out.Bytes(), len(trimmed), etag, nil
 }
 
-func (s *SyncServer) writeBundleLocked(h string, gzBytes []byte, rawLen int, etag string) (SyncMeta, error) {
+func (s *SyncServer) writeBundleLocked(h string, gzBytes []byte, rawLen int, etag string) (SyncMeta, bool, error) {
 	gzPath, metaPath := s.pathsForHash(h)
 	if err := os.MkdirAll(filepath.Dir(gzPath), 0700); err != nil {
-		return SyncMeta{}, err
+		return SyncMeta{}, false, err
 	}
 
 	var prev SyncMeta
@@ -280,7 +292,7 @@ func (s *SyncServer) writeBundleLocked(h string, gzBytes []byte, rawLen int, eta
 	// Skip redundant disk write when content is byte-identical
 	if prev.Rev > 0 && prev.ETag == etag {
 		if _, err := os.Stat(gzPath); err == nil {
-			return prev, nil
+			return prev, false, nil
 		}
 	}
 
@@ -294,23 +306,23 @@ func (s *SyncServer) writeBundleLocked(h string, gzBytes []byte, rawLen int, eta
 
 	tmpGz := gzPath + ".tmp"
 	if err := os.WriteFile(tmpGz, gzBytes, 0600); err != nil {
-		return SyncMeta{}, err
+		return SyncMeta{}, false, err
 	}
 	if err := os.Rename(tmpGz, gzPath); err != nil {
 		_ = os.Remove(tmpGz)
-		return SyncMeta{}, err
+		return SyncMeta{}, false, err
 	}
 
 	metaRaw, _ := json.Marshal(meta)
 	tmpMeta := metaPath + ".tmp"
 	if err := os.WriteFile(tmpMeta, metaRaw, 0600); err != nil {
-		return SyncMeta{}, err
+		return SyncMeta{}, false, err
 	}
 	if err := os.Rename(tmpMeta, metaPath); err != nil {
 		_ = os.Remove(tmpMeta)
-		return SyncMeta{}, err
+		return SyncMeta{}, false, err
 	}
-	return meta, nil
+	return meta, true, nil
 }
 
 func (s *SyncServer) handleCreate(w http.ResponseWriter, r *http.Request) {
@@ -346,7 +358,7 @@ func (s *SyncServer) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	meta, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
+	meta, _, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "写入云端存储失败"})
 		return
@@ -397,10 +409,22 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	meta, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
+	meta, changed, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存云端数据失败"})
 		return
+	}
+	clientID := strings.TrimSpace(r.Header.Get("X-Sync-Client"))
+	if clientID == "" {
+		clientID = strings.TrimSpace(r.URL.Query().Get("client"))
+	}
+	if changed {
+		s.broadcastUpdate(h, sseNotice{
+			Rev:       meta.Rev,
+			ETag:      meta.ETag,
+			UpdatedAt: meta.UpdatedAt,
+			ClientID:  clientID,
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":        true,
@@ -410,6 +434,111 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 		"rawBytes":  meta.RawBytes,
 		"gzipBytes": meta.GzipBytes,
 	})
+}
+
+func (s *SyncServer) subscribe(h string) (chan sseNotice, func()) {
+	ch := make(chan sseNotice, 8)
+	s.subMu.Lock()
+	if s.subs[h] == nil {
+		s.subs[h] = make(map[chan sseNotice]struct{})
+	}
+	s.subs[h][ch] = struct{}{}
+	s.subMu.Unlock()
+	return ch, func() {
+		s.subMu.Lock()
+		if m := s.subs[h]; m != nil {
+			delete(m, ch)
+			if len(m) == 0 {
+				delete(s.subs, h)
+			}
+		}
+		s.subMu.Unlock()
+	}
+}
+
+func (s *SyncServer) broadcastUpdate(h string, notice sseNotice) {
+	s.subMu.Lock()
+	m := s.subs[h]
+	targets := make([]chan sseNotice, 0, len(m))
+	for ch := range m {
+		targets = append(targets, ch)
+	}
+	s.subMu.Unlock()
+	for _, ch := range targets {
+		select {
+		case ch <- notice:
+		default:
+			// Slow subscriber: drop oldest or skip; next push/heartbeat will catch up
+		}
+	}
+}
+
+func (s *SyncServer) handleEvents(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
+		return
+	}
+	code := extractCodeFromRequest(r)
+	if !syncCodeRe.MatchString(code) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "同步码格式无效"})
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "streaming unsupported"})
+		return
+	}
+	h := codeHash(code)
+	_, metaPath := s.pathsForHash(h)
+	rawMeta, err := os.ReadFile(metaPath)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "同步码不存在"})
+		return
+	}
+	var initMeta SyncMeta
+	_ = json.Unmarshal(rawMeta, &initMeta)
+
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Time{})
+
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	initPayload, _ := json.Marshal(sseNotice{
+		Rev:       initMeta.Rev,
+		ETag:      initMeta.ETag,
+		UpdatedAt: initMeta.UpdatedAt,
+	})
+	_, _ = w.Write([]byte("retry: 3000\nevent: ready\ndata: " + string(initPayload) + "\n\n"))
+	flusher.Flush()
+
+	ch, unsub := s.subscribe(h)
+	defer unsub()
+
+	ticker := time.NewTicker(25 * time.Second)
+	defer ticker.Stop()
+
+	ctx := r.Context()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case notice := <-ch:
+			b, _ := json.Marshal(notice)
+			if _, err := w.Write([]byte("event: update\ndata: " + string(b) + "\n\n")); err != nil {
+				return
+			}
+			flusher.Flush()
+		case <-ticker.C:
+			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
+				return
+			}
+			flusher.Flush()
+		}
+	}
 }
 
 func (s *SyncServer) handleMeta(w http.ResponseWriter, r *http.Request) {

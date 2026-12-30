@@ -135,9 +135,13 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 
 **全量查漏（必跑辅助）**：建模完毕跑一次 `node ./scripts/scan-formulas.js xxx/data/processed/data.json --out xxx/data/temporary/formula-candidates.json`（新版会先剥除已标 `[[math:id]]` 再逐表达式查漏，哪怕该卡已标了 1 条公式也不会放过剩下的裸等式/分式！）。逐条核对强候选，确保零漏网。
 
-### 第 6 步 · 习题字段规格 + 检索分类（🔴 必做）
-**命令**：`id / chapter(挂分类id) / type(single|multi|tf|fill|terminology|essay) / stem / options / answer / explanation`；按检索特征分型｜**产物**：questions[]｜**依赖**：第5.5步
+### 第 6 步 · 习题字段规格 + 检索分类 + 统一打标签（🔴 必做）
+**命令**：`id / chapter(严格等于 categories[].id) / type(single|multi|tf|fill|terminology|essay) / source("real"|"practice") / isReal(boolean) / tags([]) / stem / options / answer / explanation`；按检索特征分型｜**产物**：questions[]｜**依赖**：第5.5步
 - **检索分类（AI 手动分类，勿混类）**：挖空题（题干含 `____`）→ `fill`（填空）；术语定义（「名词解释：X」）→ `terminology`（名词解释）；四选一 → `single`；多选 → `multi`；对错判断 → `tf`；简答/论述（试述/简述/谈谈/分析）→ `essay`（简答）。**六类独立题型、各自独立入口**——禁止把填空并进名词解释、把简答并进填空
+- **历年真题与练习题统一遍历打标签 + 精准归章细分（🔴 铁律）**：
+  - 凡源资料自带历年真题、原卷、期中/期末考题，**严禁另起不归章的孤立散堆或覆盖丢弃**——必须**全部遍历归入对应知识点章节 `chapter`（与 `categories[].id` 1:1 匹配）**，并打上 `source: "real"`、`isReal: true`、`tags: ["真题"]`（有年份/卷别时可追加如 `"2024真题"`）；
+  - 教材课后题/自建练习题统一打上 `source: "practice"`、`isReal: false`、`tags: ["练习"]`；
+  - 前端将据此自动在「习题」侧边栏同时提供「⭐ 历年真题」总入口与每章内的「⭐ 本章真题」细分入口，主区与刷题模式均支持按真题标签组合筛选。
 - `answer` 取值按题型：`single`/`multi` = 正确选项索引(number)或索引数组；`fill` = 填空原词文本；`terminology` = 定义要点文本（stem 为术语名）；`essay` = 要点文本；`tf` = `对|错`
 
 ### 第 7 步 · 习题去重（🔴 必做）
