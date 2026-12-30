@@ -1020,23 +1020,34 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       (f.hasPage ? '</a>' : '</div>');
   }
 
+  var lastRenderedResumeName = '';
   function renderResumeBar(){
     var bar = $('#resumeBar');
     if (!bar) return;
     var last = '';
     try { last = localStorage.getItem('rv-last-page') || ''; } catch (e) {}
-    if (!last || last.indexOf('/data/') !== 0) { bar.hidden = true; return; }
+    if (!last || last.indexOf('/data/') !== 0) {
+      if (!bar.hidden) bar.hidden = true;
+      lastRenderedResumeName = '';
+      return;
+    }
     var decoded = last;
     try { decoded = decodeURIComponent(last); } catch (e) {}
     var matched = null, idx = 0;
     for (var i = 0; i < state.folders.length; i++) {
       var f = state.folders[i];
       if (!f.hasPage) continue;
-      if (decoded.indexOf('/data/' + f.name + '/') === 0) {
+      if (decoded === '/data/' + f.name || decoded.indexOf('/data/' + f.name + '/') === 0) {
         matched = f; idx = i; break;
       }
     }
-    if (!matched) { bar.hidden = true; return; }
+    if (!matched) {
+      if (!bar.hidden) bar.hidden = true;
+      lastRenderedResumeName = '';
+      return;
+    }
+    if (lastRenderedResumeName === matched.name && !bar.hidden) return;
+    lastRenderedResumeName = matched.name;
     var cols = subjectColors(matched, idx);
     bar.style.setProperty('--resume-header', cols.header);
     bar.style.setProperty('--resume-accent', cols.accent);

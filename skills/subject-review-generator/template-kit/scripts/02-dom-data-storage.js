@@ -689,12 +689,55 @@ function _rvApplyCloudBundle(bundle, meta) {
     if (meta) localStorage.setItem('rv_sync_meta', JSON.stringify(meta));
   } catch (e) {}
   _rvSyncLastHash = _rvFnv1a(JSON.stringify(_rvCollectSyncBundle().data));
+  var prevWrongJson = JSON.stringify(state.wrongBook || []);
+  var prevFavJson = JSON.stringify(state.favorites || []);
+  var prevDoneJson = JSON.stringify(state.doneQuestions || []);
   loadFavorites();
   loadWrongBook();
   loadDoneQuestions();
+  var wrongChanged = JSON.stringify(state.wrongBook || []) !== prevWrongJson;
+  var favChanged = JSON.stringify(state.favorites || []) !== prevFavJson;
+  var doneChanged = JSON.stringify(state.doneQuestions || []) !== prevDoneJson;
   updateFavCount();
-  if (typeof renderSidebar === 'function') renderSidebar();
-  if (typeof renderMain === 'function') renderMain();
+  /* 仅原地更新有变化的最小控件状态，绝不重建侧栏/重播任何动画 */
+  if (wrongChanged) updateWrongBookBadgeInPlace();
+  if (wrongChanged && state.sidebarMode === 'question' && state.questionTab === 'wrongbook') {
+    if (typeof renderMain === 'function') renderMain();
+  } else if (favChanged && state.showFavoritesOnly) {
+    if (typeof renderMain === 'function') renderMain();
+  } else if (favChanged || doneChanged) {
+    try {
+      if (favChanged) {
+        document.querySelectorAll('[data-star-question]').forEach(function (btn) {
+          var on = isFavorite('q_' + btn.getAttribute('data-star-question'));
+          btn.classList.toggle('favorited', on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-star-concept]').forEach(function (btn) {
+          var on = isFavorite('concept_' + btn.getAttribute('data-star-concept'));
+          btn.classList.toggle('favorited', on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      if (doneChanged) {
+        document.querySelectorAll('[data-qid]').forEach(function (card) {
+          var qid = card.getAttribute('data-qid');
+          var tagsWrap = card.querySelector('.qcard-meta-tags');
+          if (!tagsWrap) return;
+          var doneEl = tagsWrap.querySelector('.qcard-done-tag');
+          var isDone = isQuestionDone(qid);
+          if (isDone && !doneEl) {
+            var sp = document.createElement('span');
+            sp.className = 'qcard-done-tag';
+            sp.textContent = '已做';
+            tagsWrap.appendChild(sp);
+          } else if (!isDone && doneEl) {
+            doneEl.remove();
+          }
+        });
+      }
+    } catch (e) {}
+  }
   if (state.selectedDetail && state.selectedDetail.type === 'concept' && typeof syncFavoriteStars === 'function') {
     syncFavoriteStars(state.selectedDetail.id, false);
   }
@@ -812,21 +855,33 @@ function autoCloudSyncPullOnBoot() {
     _rvConnectSyncEvents();
   });
 }
+function updateWrongBookBadgeInPlace() {
+  try {
+    var cnt = (state.wrongBook || []).length;
+    var el = document.querySelector('.sidebar-wrongbook .qtab-count');
+    if (el) {
+      el.textContent = String(cnt);
+      el.classList.toggle('has-wrong', cnt > 0);
+    }
+  } catch (e) {}
+}
 function addToWrongBook(qid) {
   if (!qid) return;
   if (!state.wrongBook.includes(qid)) {
     state.wrongBook.push(qid);
     saveWrongBook();
-    /* 立刻刷新侧栏徽章，避免答题后数字不动 */
-    if (typeof renderSidebar === 'function') { try { renderSidebar(); } catch (e) {} }
+    /* 仅原地更新侧栏错题数字，绝不重建整个侧栏或触发任何重播动画 */
+    updateWrongBookBadgeInPlace();
   }
 }
 function removeFromWrongBook(qid) {
   state.wrongBook = state.wrongBook.filter(id => id !== qid);
   saveWrongBook();
+  updateWrongBookBadgeInPlace();
 }
 function clearWrongBook() {
   state.wrongBook = [];
   saveWrongBook();
-  renderAll();
+  updateWrongBookBadgeInPlace();
+  if (typeof renderMain === 'function') renderMain();
 }
