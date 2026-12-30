@@ -300,9 +300,18 @@ function formatMultilineAnswer(raw) {
 function loadFavorites() {
   try { const raw = localStorage.getItem(STORAGE_FAV); state.favorites = raw ? JSON.parse(raw) : []; } catch (e) { state.favorites = []; }
 }
+function _rvTouchKeyTs(k, ts) {
+  if (!k) return;
+  try {
+    var map = JSON.parse(localStorage.getItem('rv_key_ts') || '{}') || {};
+    map[k] = ts || Date.now();
+    localStorage.setItem('rv_key_ts', JSON.stringify(map));
+  } catch (e) {}
+}
 function saveFavorites() {
   try { localStorage.setItem(STORAGE_FAV, JSON.stringify(state.favorites)); } catch (e) {}
-  scheduleCloudSyncPush();
+  _rvTouchKeyTs(STORAGE_FAV);
+  scheduleCloudSyncPush(true);
 }
 function isFavorite(id) { return state.favorites.includes(id); }
 function toggleFavorite(id) {
@@ -369,7 +378,8 @@ function saveProgress() {
       updatedAt: Date.now()
     }));
   } catch (e) {}
-  scheduleCloudSyncPush();
+  _rvTouchKeyTs(STORAGE_PROGRESS);
+  scheduleCloudSyncPush(false);
 }
 function syncModeToggleUI() {
   document.querySelectorAll('.sidebar-mode-btn').forEach(function (b) {
@@ -450,7 +460,8 @@ function loadWrongBook() {
 }
 function saveWrongBook() {
   try { localStorage.setItem(STORAGE_WRONG, JSON.stringify(state.wrongBook)); } catch (e) {}
-  scheduleCloudSyncPush();
+  _rvTouchKeyTs(STORAGE_WRONG);
+  scheduleCloudSyncPush(true);
 }
 function getDoneStorageKey() {
   if (typeof STORAGE_DONE === 'string' && STORAGE_DONE) return STORAGE_DONE;
@@ -464,8 +475,10 @@ function loadDoneQuestions() {
   } catch (e) { state.doneQuestions = []; }
 }
 function saveDoneQuestions() {
-  try { localStorage.setItem(getDoneStorageKey(), JSON.stringify(state.doneQuestions)); } catch (e) {}
-  scheduleCloudSyncPush();
+  var dk = getDoneStorageKey();
+  try { localStorage.setItem(dk, JSON.stringify(state.doneQuestions)); } catch (e) {}
+  _rvTouchKeyTs(dk);
+  scheduleCloudSyncPush(true);
 }
 function markQuestionDone(qid) {
   if (!qid) return;
@@ -500,6 +513,7 @@ var _rvSyncClientId = 'sub_' + Math.random().toString(36).slice(2, 10);
 function _rvIsSyncKey(k) {
   if (!k) return false;
   return /_(favorites|wrongbook|progress|done)$/.test(k)
+    || k === 'rv_key_ts'
     || k === 'rv-last-page'
     || k === 'rv-last-page-ts'
     || k.indexOf('rvpos:') === 0
@@ -539,7 +553,7 @@ function _rvCollectSyncBundle() {
       try { data[key] = JSON.parse(raw); } catch (e) { data[key] = raw; }
     }
   } catch (e) {}
-  return { v: 1, ts: Date.now(), data: data };
+  return { v: 1, data: data };
 }
 function _rvGzipBytes(str) {
   if (typeof CompressionStream === 'function' && typeof TextEncoder === 'function') {
@@ -607,7 +621,7 @@ function _rvFlushCloudSyncNow(useBeacon) {
     }
   }).catch(function () { _rvSyncDirty = true; });
 }
-function scheduleCloudSyncPush() {
+function scheduleCloudSyncPush(urgent) {
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code) return;
@@ -615,40 +629,50 @@ function scheduleCloudSyncPush() {
   var now = Date.now();
   if (!_rvSyncFirstDirtyAt) _rvSyncFirstDirtyAt = now;
   clearTimeout(_rvSyncPushTimer);
-  /* 600ms 防抖 + 3000ms 最大等待：连续操作自动合并，停手 0.6s 立即上传 */
+  /* 显式操作（增删错题/收藏/做题）180ms 极速上云；普通进度/滚动 600ms 防抖 + 3000ms 最大等待 */
+  var baseDelay = urgent ? 180 : 600;
   var elapsed = now - _rvSyncFirstDirtyAt;
-  var delay = elapsed >= 3000 ? 0 : Math.min(600, 3000 - elapsed);
+  var delay = elapsed >= 3000 ? 0 : Math.min(baseDelay, 3000 - elapsed);
   _rvSyncPushTimer = setTimeout(function () { _rvFlushCloudSyncNow(false); }, delay);
 }
 function _rvApplyCloudBundle(bundle, meta) {
   if (!bundle || !bundle.data) return;
   var remote = bundle.data;
-  var remoteLastTs = Number(remote['rv-last-page-ts'] || 0) || (bundle.ts || 0);
-  var localLastTs = 0;
-  try { localLastTs = Number(localStorage.getItem('rv-last-page-ts') || 0) || 0; } catch (e) {}
+  var remoteKeyTs = (remote.rv_key_ts && typeof remote.rv_key_ts === 'object') ? remote.rv_key_ts : {};
+  var localKeyTs = {};
+  try { localKeyTs = JSON.parse(localStorage.getItem('rv_key_ts') || '{}') || {}; } catch (e) {}
+  var mergedKeyTs = Object.assign({}, localKeyTs);
+  var bundleTs = (meta && typeof meta.updatedAt === 'number' && meta.updatedAt > 0) ? meta.updatedAt : (bundle.ts || Date.now());
+  var remoteLastTs = Number(remote['rv-last-page-ts'] || remoteKeyTs['rv-last-page'] || 0) || bundleTs;
+  var localLastTs = Number(localStorage.getItem('rv-last-page-ts') || localKeyTs['rv-last-page'] || 0) || 0;
 
   Object.keys(remote).forEach(function (k) {
     if (!_rvIsSyncKey(k)) return;
-    if (k === 'rv-last-page' || k === 'rv-last-page-ts') return;
+    if (k === 'rv-last-page' || k === 'rv-last-page-ts' || k === 'rv_key_ts') return;
     var rv = remote[k];
     var lraw = null;
     try { lraw = localStorage.getItem(k); } catch (e) {}
     var lv = null;
     if (lraw != null) { try { lv = JSON.parse(lraw); } catch (e) { lv = lraw; } }
+
     if (/_(favorites|wrongbook|done)$/.test(k) && Array.isArray(rv)) {
-      var seen = {}, merged = [];
-      (Array.isArray(lv) ? lv : []).concat(rv).forEach(function (x) {
-        var sx = String(x);
-        if (!seen[sx]) { seen[sx] = 1; merged.push(x); }
-      });
-      try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+      /* 键级 LWW：云端该键更新时间 >= 本地更新时间时精确镜像（支持新增、移除单题、清空错题本与取消收藏！） */
+      var rkt = Number(remoteKeyTs[k] || 0) || bundleTs;
+      var lkt = Number(localKeyTs[k] || 0) || 0;
+      if (lraw == null || rkt >= lkt) {
+        try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {}
+        mergedKeyTs[k] = Math.max(rkt, lkt);
+      }
     } else if (/_progress$/.test(k) && rv && typeof rv === 'object') {
-      var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : 0;
-      var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : 1;
-      if (rt >= lt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
+      var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : (Number(localKeyTs[k] || 0) || 0);
+      var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : (Number(remoteKeyTs[k] || 0) || bundleTs);
+      if (rt >= lt) {
+        try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {}
+        mergedKeyTs[k] = Math.max(rt, lt);
+      }
     } else if ((k.indexOf('rvpos:') === 0 || k.indexOf('rvposd:') === 0) && rv && typeof rv === 'object') {
       var lpt = (lv && typeof lv === 'object' && typeof lv.t === 'number') ? lv.t : 0;
-      var rpt = (typeof rv.t === 'number') ? rv.t : (bundle.ts || 1);
+      var rpt = (typeof rv.t === 'number') ? rv.t : bundleTs;
       if (lraw == null || rpt >= lpt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
     }
   });
@@ -656,9 +680,11 @@ function _rvApplyCloudBundle(bundle, meta) {
     try {
       localStorage.setItem('rv-last-page', String(remote['rv-last-page']));
       if (remoteLastTs > 0) localStorage.setItem('rv-last-page-ts', String(remoteLastTs));
+      mergedKeyTs['rv-last-page'] = remoteLastTs;
     } catch (e) {}
   }
   try {
+    localStorage.setItem('rv_key_ts', JSON.stringify(mergedKeyTs));
     if (meta && meta.etag) localStorage.setItem('rv_sync_etag', meta.etag);
     if (meta) localStorage.setItem('rv_sync_meta', JSON.stringify(meta));
   } catch (e) {}
@@ -669,6 +695,9 @@ function _rvApplyCloudBundle(bundle, meta) {
   updateFavCount();
   if (typeof renderSidebar === 'function') renderSidebar();
   if (typeof renderMain === 'function') renderMain();
+  if (state.selectedDetail && state.selectedDetail.type === 'concept' && typeof syncFavoriteStars === 'function') {
+    syncFavoriteStars(state.selectedDetail.id, false);
+  }
 }
 function pullCloudSyncSilent() {
   var api = _rvGetSyncApi();
@@ -730,12 +759,14 @@ function _rvConnectSyncEvents() {
   } catch (e) {}
 }
 function autoCloudSyncPullOnBoot() {
-  /* 记录当前学科页为「上次复习」并立刻调度上推，跨设备总集无需刷新即可秒同步 */
+  /* 记录当前学科页为「上次复习」并同步时间戳 */
   try {
     var p = location.pathname || '';
     if (p && p.indexOf('/data/') >= 0) {
+      var nowTs = Date.now();
       localStorage.setItem('rv-last-page', p);
-      localStorage.setItem('rv-last-page-ts', String(Date.now()));
+      localStorage.setItem('rv-last-page-ts', String(nowTs));
+      _rvTouchKeyTs('rv-last-page', nowTs);
     }
   } catch (e) {}
 

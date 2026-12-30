@@ -1230,6 +1230,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
   function isReviewStorageKey(k){
     if (!k) return false;
     return /_(favorites|wrongbook|progress|done)$/.test(k) ||
+           k === 'rv_key_ts' ||
            k === 'rv-last-page' ||
            k === 'rv-last-page-ts' ||
            k.indexOf('rvpos:') === 0 ||
@@ -1239,15 +1240,20 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
   function collectLocalSyncData(){
     var data = {};
     try {
+      var keys = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (!isReviewStorageKey(k)) continue;
-        var raw = localStorage.getItem(k);
+        if (isReviewStorageKey(k)) keys.push(k);
+      }
+      keys.sort();
+      for (var j = 0; j < keys.length; j++) {
+        var key = keys[j];
+        var raw = localStorage.getItem(key);
         if (raw == null || raw === '') continue;
-        try { data[k] = JSON.parse(raw); } catch (e) { data[k] = raw; }
+        try { data[key] = JSON.parse(raw); } catch (e) { data[key] = raw; }
       }
     } catch (e) {}
-    return { v: 1, ts: Date.now(), data: data };
+    return { v: 1, data: data };
   }
 
   function computeLocalStats(){
@@ -1270,7 +1276,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     return { fav: fav, wrong: wrong, subjs: Object.keys(subjs).length };
   }
 
-  function applyRemoteSyncData(bundle, mode){
+  function applyRemoteSyncData(bundle, mode, meta){
     if (!bundle || typeof bundle !== 'object' || !bundle.data || typeof bundle.data !== 'object') return;
     var remote = bundle.data;
     if (mode === 'overwrite') {
@@ -1289,16 +1295,22 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       });
       return;
     }
-    // Smart merge: union arrays for favorites/wrongbook/done; newest updatedAt for progress; newest timestamp for rv-last-page & scroll positions
-    var remoteLastTs = Number(remote['rv-last-page-ts'] || 0) || (bundle.ts || 0);
+    /* mode === 'live'（实时自动同步）：键级 LWW 精确同步增/删/清空；mode === 'merge'（首次手动绑定合并）：数组做并集 */
+    var isLive = mode === 'live';
+    var remoteKeyTs = (remote.rv_key_ts && typeof remote.rv_key_ts === 'object') ? remote.rv_key_ts : {};
+    var localKeyTs = {};
+    try { localKeyTs = JSON.parse(localStorage.getItem('rv_key_ts') || '{}') || {}; } catch (e) {}
+    var mergedKeyTs = Object.assign({}, localKeyTs);
+    var bundleTs = (meta && typeof meta.updatedAt === 'number' && meta.updatedAt > 0) ? meta.updatedAt : (bundle.ts || Date.now());
+    var remoteLastTs = Number(remote['rv-last-page-ts'] || remoteKeyTs['rv-last-page'] || 0) || bundleTs;
     var localLastTs = 0;
-    try { localLastTs = Number(localStorage.getItem('rv-last-page-ts') || 0) || 0; } catch (e) {}
+    try { localLastTs = Number(localStorage.getItem('rv-last-page-ts') || localKeyTs['rv-last-page'] || 0) || 0; } catch (e) {}
     var localLastPage = '';
     try { localLastPage = localStorage.getItem('rv-last-page') || ''; } catch (e) {}
 
     Object.keys(remote).forEach(function(k){
       if (!isReviewStorageKey(k)) return;
-      if (k === 'rv-last-page' || k === 'rv-last-page-ts') return;
+      if (k === 'rv-last-page' || k === 'rv-last-page-ts' || k === 'rv_key_ts') return;
       var rv = remote[k];
       var lraw = null;
       try { lraw = localStorage.getItem(k); } catch (e) {}
@@ -1306,22 +1318,33 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       if (lraw != null) { try { lv = JSON.parse(lraw); } catch (e) { lv = lraw; } }
 
       if (/_(favorites|wrongbook|done)$/.test(k) && Array.isArray(rv)) {
-        var set = {};
-        var merged = [];
-        (Array.isArray(lv) ? lv : []).concat(rv).forEach(function(item){
-          var s = String(item);
-          if (!set[s]) { set[s] = 1; merged.push(item); }
-        });
-        try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+        var rkt = Number(remoteKeyTs[k] || 0) || bundleTs;
+        var lkt = Number(localKeyTs[k] || 0) || 0;
+        if (isLive) {
+          if (lraw == null || rkt >= lkt) {
+            try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {}
+            mergedKeyTs[k] = Math.max(rkt, lkt);
+          }
+        } else {
+          var set = {};
+          var merged = [];
+          (Array.isArray(lv) ? lv : []).concat(rv).forEach(function(item){
+            var s = String(item);
+            if (!set[s]) { set[s] = 1; merged.push(item); }
+          });
+          try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+          mergedKeyTs[k] = Math.max(rkt, lkt, Date.now());
+        }
       } else if (/_progress$/.test(k) && rv && typeof rv === 'object') {
-        var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : 0;
-        var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : 1;
+        var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : (Number(localKeyTs[k] || 0) || 0);
+        var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : (Number(remoteKeyTs[k] || 0) || bundleTs);
         if (rt >= lt) {
           try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {}
+          mergedKeyTs[k] = Math.max(rt, lt);
         }
       } else if ((k.indexOf('rvpos:') === 0 || k.indexOf('rvposd:') === 0) && rv && typeof rv === 'object') {
         var lpt = (lv && typeof lv === 'object' && typeof lv.t === 'number') ? lv.t : 0;
-        var rpt = (typeof rv.t === 'number') ? rv.t : (bundle.ts || 1);
+        var rpt = (typeof rv.t === 'number') ? rv.t : bundleTs;
         if (lraw == null || rpt >= lpt) {
           try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {}
         }
@@ -1334,8 +1357,10 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       try {
         localStorage.setItem('rv-last-page', String(remote['rv-last-page']));
         if (remoteLastTs > 0) localStorage.setItem('rv-last-page-ts', String(remoteLastTs));
+        mergedKeyTs['rv-last-page'] = remoteLastTs;
       } catch (e) {}
     }
+    try { localStorage.setItem('rv_key_ts', JSON.stringify(mergedKeyTs)); } catch (e) {}
   }
 
   function gzipEncodeBytes(str){
@@ -1469,7 +1494,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
           var curEtag = '';
           try { curEtag = localStorage.getItem(K_SYNC_ETAG) || ''; } catch (e) {}
           if (info.etag && info.etag !== curEtag) {
-            pullFromCloud(code, 'merge', true).catch(function(){});
+            pullFromCloud(code, 'live', true).catch(function(){});
           }
         } catch (e) {}
       });
@@ -1480,7 +1505,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
           var curEtag = '';
           try { curEtag = localStorage.getItem(K_SYNC_ETAG) || ''; } catch (e) {}
           if (info.etag && info.etag === curEtag) return;
-          pullFromCloud(code, 'merge', true).catch(function(){});
+          pullFromCloud(code, 'live', true).catch(function(){});
         } catch (e) {}
       });
       syncES.onerror = function(){
@@ -1518,7 +1543,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     }).then(function(res){
       if (res.unchanged) return false;
       try { localStorage.setItem(K_SYNC_CODE, code); } catch (e) {}
-      applyRemoteSyncData(res.bundle, mode || 'merge');
+      applyRemoteSyncData(res.bundle, mode || 'live', res.meta);
       saveSyncMeta(res.meta);
       renderResumeBar();
       syncSettingsUI();
@@ -1638,7 +1663,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       try { localStorage.setItem(K_SYNC_AUTO, next ? '1' : '0'); } catch (e) {}
       if (next) {
         connectSyncEvents();
-        pullFromCloud(getSyncCode(), 'merge', true).catch(function(){});
+        pullFromCloud(getSyncCode(), 'live', true).catch(function(){});
       } else {
         disconnectSyncEvents();
       }
@@ -1664,14 +1689,14 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
         disconnectSyncEvents();
       } else if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
         connectSyncEvents();
-        pullFromCloud(getSyncCode(), 'merge', true).catch(function(){});
+        pullFromCloud(getSyncCode(), 'live', true).catch(function(){});
       }
     });
     window.addEventListener('pageshow', function(){
       renderResumeBar();
       if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
         connectSyncEvents();
-        pullFromCloud(getSyncCode(), 'merge', true).catch(function(){});
+        pullFromCloud(getSyncCode(), 'live', true).catch(function(){});
       }
     });
     // 同浏览器多标签页变更时立刻同步「继续上次复习」
@@ -1684,7 +1709,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     syncSettingsUI();
     if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
       connectSyncEvents();
-      pullFromCloud(getSyncCode(), 'merge', true).catch(function(){});
+      pullFromCloud(getSyncCode(), 'live', true).catch(function(){});
     }
   }
 
