@@ -39,9 +39,15 @@ function handleFavoritesToggle() {
   if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active', state.showFavoritesOnly);
   renderAll();
 }
+let _arrowSaveTimer = null;
+function scheduleAccordionProgressSave() {
+  clearTimeout(_arrowSaveTimer);
+  _arrowSaveTimer = setTimeout(saveProgress, 260);
+}
 function handleSidebarClick(e) {
   const target = e.target;
-  /* 左侧手风琴箭头：仅负责展开/折叠该章节子项，绝不跳转章节、不刷新主区、不关手机侧栏 */
+  /* 左侧手风琴箭头：仅负责展开/折叠该章节子项，绝不跳转章节、不刷新主区、不关手机侧栏；
+     saveProgress 延后至动画完成后落盘，确保点击第 1 帧主线程零阻塞 */
   const arrow = target.closest('.sidebar-arrow');
   if (arrow) {
     e.stopPropagation();
@@ -53,7 +59,7 @@ function handleSidebarClick(e) {
       if (next) state.expandedQuestionCategories.add(qcid);
       else state.expandedQuestionCategories.delete(qcid);
       qcatDiv.classList.toggle('expanded', next);
-      saveProgress();
+      scheduleAccordionProgressSave();
       return;
     }
     const catDiv = arrow.closest('.sidebar-category');
@@ -63,7 +69,7 @@ function handleSidebarClick(e) {
       if (next) state.expandedCategories.add(catId);
       else state.expandedCategories.delete(catId);
       catDiv.classList.toggle('expanded', next);
-      saveProgress();
+      scheduleAccordionProgressSave();
       return;
     }
   }
