@@ -630,86 +630,92 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
   z-index:0;overflow:visible;
   transition:transform .2s var(--ease-spring), box-shadow .18s var(--ease), background .18s var(--ease), border-color .22s var(--ease);
 }
-.settings-btn svg{width:18px;height:18px;transition:transform .32s var(--ease-spring)}
+.settings-btn .settings-gear{width:18px;height:18px;position:relative;z-index:2;transition:transform .32s var(--ease-spring)}
 .settings-btn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 6px 14px rgba(15,39,68,0.12)}
-.settings-btn:hover svg{transform:rotate(32deg)}
+.settings-btn:hover .settings-gear{transform:rotate(32deg)}
 .settings-btn:active{transform:translateY(0) scale(.96)}
 .settings-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.25)}
-/* 云同步已连接：双层细描边绿色绘线水波从设置按钮外缘缓缓荡开（纯 transform + opacity GPU 合成） */
-.settings-btn.is-synced{
-  border-color:rgba(16,185,129,0.42);
+/* 设置按钮三态有机流动网状水波光环（SVG 极坐标谐波 + 动态编织网格）
+   - .is-attention（未设同步码且未点击过设置）：珊瑚红/暖橙水波网提醒点击
+   - .is-synced（已绑定同步码）：翠绿/黄绿水波网表示实时同步在线
+   - 默认（已点击过设置但未同步）：无动效 */
+.settings-btn{isolation:isolate}
+.settings-btn.is-synced{border-color:rgba(16,185,129,0.52);background:rgba(255,255,255,0.92)}
+.settings-btn.is-attention{border-color:rgba(239,68,68,0.52);background:rgba(255,255,255,0.92)}
+.settings-btn .sync-wave-mesh{
+  position:absolute;top:50%;left:50%;width:72px;height:72px;
+  transform:translate(-50%,-50%);overflow:visible;pointer-events:none;z-index:-1;
+  opacity:0;transition:opacity .32s var(--ease);
 }
-.settings-btn.is-synced::before,
-.settings-btn.is-synced::after{
-  content:'';
-  position:absolute;
-  inset:-1px;
-  border-radius:inherit;
-  border:1.35px solid rgba(16,185,129,0.68);
-  pointer-events:none;
-  z-index:-1;
-  will-change:transform,opacity;
-  animation:rv-sync-ripple 2.8s cubic-bezier(0.22,1,0.36,1) infinite;
-}
-.settings-btn.is-synced::after{
-  animation-delay:1.4s;
-}
-@keyframes rv-sync-ripple{
-  0%{transform:scale(1);opacity:0.78}
-  75%{transform:scale(1.56);opacity:0}
-  100%{transform:scale(1.56);opacity:0}
-}
+.settings-btn.is-synced .sync-wave-mesh,
+.settings-btn.is-attention .sync-wave-mesh{opacity:1}
+/* 绿色同步态配色 */
+.settings-btn.is-synced #syncWaveOuter{stroke:url(#rvWaveGradA)}
+.settings-btn.is-synced #syncWaveMid{stroke:url(#rvWaveGradB)}
+.settings-btn.is-synced #syncWaveInner{stroke:#10b981}
+.settings-btn.is-synced #syncMeshGrid{stroke:rgba(16,185,129,0.62)}
+.settings-btn.is-synced #syncMeshGrid2{stroke:rgba(132,204,22,0.58)}
+/* 红色首次引导态配色 */
+.settings-btn.is-attention #syncWaveOuter{stroke:url(#rvWaveRedA)}
+.settings-btn.is-attention #syncWaveMid{stroke:url(#rvWaveRedB)}
+.settings-btn.is-attention #syncWaveInner{stroke:#ef4444}
+.settings-btn.is-attention #syncMeshGrid{stroke:rgba(239,68,68,0.62)}
+.settings-btn.is-attention #syncMeshGrid2{stroke:rgba(251,146,60,0.58)}
 html.rv-night .settings-btn{
-  background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);color:var(--text-main);box-shadow:none;
+  background:rgba(17,28,48,0.92);border-color:rgba(255,255,255,0.16);color:var(--text-main);box-shadow:none;
 }
-html.rv-night .settings-btn:hover{background:rgba(255,255,255,0.14)}
-html.rv-night .settings-btn.is-synced{border-color:rgba(52,211,153,0.48)}
-html.rv-night .settings-btn.is-synced::before,
-html.rv-night .settings-btn.is-synced::after{border-color:rgba(52,211,153,0.75)}
+html.rv-night .settings-btn:hover{background:rgba(24,40,68,0.96)}
+html.rv-night .settings-btn.is-synced{border-color:rgba(52,211,153,0.56)}
+html.rv-night .settings-btn.is-attention{border-color:rgba(248,113,113,0.58)}
 
-.rv-sync-card{width:min(92vw,428px);padding:22px 22px 20px}
-.rv-sync-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.rv-sync-card{width:min(92vw,408px);padding:22px 22px 20px;max-height:min(88vh,88dvh);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.rv-sync-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .rv-sync-close{
-  width:30px;height:30px;border-radius:999px;display:grid;place-items:center;
+  width:32px;height:32px;border-radius:999px;display:grid;place-items:center;flex:none;
   color:var(--text-muted);font-size:15px;transition:background .16s var(--ease), color .16s var(--ease);
 }
 .rv-sync-close:hover{background:rgba(15,39,68,0.07);color:var(--text-main)}
-.rv-sync-sub{font-size:12.5px;line-height:1.6;color:var(--text-muted);margin-bottom:14px}
+.rv-sync-sub{font-size:13px;line-height:1.62;color:var(--text-muted);margin-bottom:16px}
 .rv-sync-stats{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;
 }
 .rv-sync-stat{
-  padding:9px 8px;border-radius:12px;text-align:center;
+  padding:10px 6px;border-radius:13px;text-align:center;
   background:rgba(241,245,251,0.9);border:1px solid rgba(15,39,68,0.06);
 }
-.rv-sync-stat strong{display:block;font-family:var(--font-heading);font-size:16px;color:var(--color-header);font-variant-numeric:tabular-nums}
-.rv-sync-stat span{font-size:11px;color:var(--text-muted)}
+.rv-sync-stat strong{display:block;font-family:var(--font-heading);font-size:17px;line-height:1.25;color:var(--color-header);font-variant-numeric:tabular-nums}
+.rv-sync-stat span{display:block;margin-top:3px;font-size:11.5px;color:var(--text-muted);white-space:nowrap}
 .rv-sync-codebox{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:11px 13px;border-radius:13px;margin-bottom:10px;
-  background:rgba(241,245,251,0.95);border:1px solid rgba(37,99,235,0.22);
-  box-shadow:inset 1px 1px 4px rgba(15,39,68,0.06);
+  display:flex;flex-direction:column;gap:10px;
+  padding:14px 14px 12px;border-radius:14px;margin-bottom:12px;
+  background:rgba(241,245,251,0.95);border:1px solid rgba(37,99,235,0.20);
+  box-shadow:inset 1px 1px 4px rgba(15,39,68,0.05);
 }
 .rv-sync-code{
-  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15.5px;font-weight:700;
-  letter-spacing:0.06em;color:var(--color-header);user-select:all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  display:block;width:100%;text-align:center;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:clamp(15px,4.4vw,18px);font-weight:700;
+  letter-spacing:0.06em;line-height:1.35;
+  color:var(--color-header);user-select:all;white-space:nowrap;
 }
+.rv-sync-code-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rv-sync-mini{
-  height:30px;padding:0 11px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap;flex:none;
+  height:36px;padding:0 12px;border-radius:10px;font-size:12.5px;font-weight:600;white-space:nowrap;
   color:var(--color-primary);background:#fff;border:1px solid rgba(15,39,68,0.10);
   box-shadow:0 2px 6px rgba(15,39,68,0.06);transition:transform .14s var(--ease), background .14s var(--ease);
 }
-.rv-sync-mini:active{transform:scale(.96)}
-.rv-sync-meta{font-size:11.5px;color:var(--text-muted);margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums}
+.rv-sync-mini:hover{background:#f8fbff}
+.rv-sync-mini:active{transform:scale(.97)}
+.rv-sync-meta{font-size:12px;color:var(--text-muted);margin-bottom:12px;text-align:center;line-height:1.5;font-variant-numeric:tabular-nums}
 .rv-sync-divider{
   display:flex;align-items:center;gap:10px;margin:14px 0 12px;
   font-size:11.5px;color:var(--text-muted);
 }
 .rv-sync-divider::before,.rv-sync-divider::after{content:'';flex:1;height:1px;background:rgba(15,39,68,0.09)}
 .rv-sync-input{
-  width:100%;height:42px;padding:0 13px;border-radius:12px;margin-bottom:10px;
+  width:100%;height:44px;padding:0 14px;border-radius:12px;margin-bottom:10px;
   border:1px solid rgba(15,39,68,0.12);background:rgba(241,245,251,0.92);
-  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px;letter-spacing:0.05em;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14.5px;letter-spacing:0.05em;
   color:var(--text-main);outline:none;text-transform:uppercase;
   box-shadow:inset 2px 2px 4px rgba(15,39,68,0.06);
   transition:border-color .18s var(--ease), box-shadow .18s var(--ease), background .18s var(--ease);
@@ -720,34 +726,42 @@ html.rv-night .settings-btn.is-synced::after{border-color:rgba(52,211,153,0.75)}
   background:rgba(15,39,68,0.06);
 }
 .rv-sync-seg button{
-  height:30px;border-radius:8px;font-size:12px;font-weight:600;color:var(--text-muted);
+  height:32px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--text-muted);
   transition:background .16s var(--ease), color .16s var(--ease), box-shadow .16s var(--ease);
 }
 .rv-sync-seg button.is-active{
   background:#fff;color:var(--color-header);box-shadow:0 2px 6px rgba(15,39,68,0.10);
 }
-.rv-sync-row{display:flex;gap:8px;margin-top:8px}
-.rv-sync-row .rv-upd-btn{height:38px;font-size:13px;border-radius:11px}
 .rv-sync-toggle{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin-top:12px;padding:10px 12px;border-radius:12px;
-  background:rgba(241,245,251,0.85);border:1px solid rgba(15,39,68,0.06);font-size:12.5px;color:var(--text-light);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:0;margin-bottom:12px;padding:12px 14px;border-radius:13px;
+  background:rgba(241,245,251,0.85);border:1px solid rgba(15,39,68,0.06);font-size:13.5px;font-weight:500;color:var(--text-main);
 }
 .rv-sync-sw{
-  position:relative;width:38px;height:22px;border-radius:999px;background:rgba(15,39,68,0.18);flex:none;
+  position:relative;width:42px;height:24px;border-radius:999px;background:rgba(15,39,68,0.18);flex:none;
   transition:background .18s var(--ease);
 }
 .rv-sync-sw::after{
-  content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
   background:#fff;box-shadow:0 1px 4px rgba(15,39,68,0.25);transition:transform .2s var(--ease-spring);
 }
 .rv-sync-sw.is-on{background:#10b981}
-.rv-sync-sw.is-on::after{transform:translateX(16px)}
+.rv-sync-sw.is-on::after{transform:translateX(18px)}
 .rv-sync-danger{
-  margin-top:10px;width:100%;height:34px;border-radius:10px;font-size:12px;font-weight:600;
-  color:#dc2626;background:rgba(220,38,38,0.06);transition:background .15s var(--ease);
+  margin-top:0;width:100%;height:40px;border-radius:12px;font-size:13px;font-weight:600;
+  color:#dc2626;background:rgba(220,38,38,0.07);transition:background .15s var(--ease);
 }
-.rv-sync-danger:hover{background:rgba(220,38,38,0.12)}
+.rv-sync-danger:hover{background:rgba(220,38,38,0.13)}
+@media (max-width:480px){
+  .rv-sync-card{width:min(94vw,408px);padding:18px 16px 16px;border-radius:20px}
+  .rv-sync-sub{font-size:12.5px;margin-bottom:14px}
+  .rv-sync-stats{gap:8px;margin-bottom:14px}
+  .rv-sync-stat{padding:9px 4px;border-radius:11px}
+  .rv-sync-stat strong{font-size:16px}
+  .rv-sync-stat span{font-size:11px}
+  .rv-sync-codebox{padding:12px 12px 10px;gap:9px}
+  .rv-sync-toggle{padding:11px 12px;font-size:13px}
+}
 html.rv-night .rv-sync-stat,html.rv-night .rv-sync-codebox,html.rv-night .rv-sync-toggle{
   background:rgba(255,255,255,0.055);border-color:rgba(255,255,255,0.10);
 }
@@ -787,7 +801,36 @@ html.rv-night .rv-sync-divider::before,html.rv-night .rv-sync-divider::after{bac
       </a>
       <span class="date-chip" id="dateChip"></span>
       <button type="button" class="settings-btn" id="btnHubSettings" title="跨设备同步与设置" aria-label="设置">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg class="sync-wave-mesh" id="syncWaveMesh" viewBox="-42 -42 84 84" aria-hidden="true">
+          <defs>
+            <linearGradient id="rvWaveGradA" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="52%" stop-color="#22c55e"/>
+              <stop offset="100%" stop-color="#84cc16"/>
+            </linearGradient>
+            <linearGradient id="rvWaveGradB" x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#a3e635"/>
+              <stop offset="52%" stop-color="#34d399"/>
+              <stop offset="100%" stop-color="#059669"/>
+            </linearGradient>
+            <linearGradient id="rvWaveRedA" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ef4444"/>
+              <stop offset="52%" stop-color="#f43f5e"/>
+              <stop offset="100%" stop-color="#fb7185"/>
+            </linearGradient>
+            <linearGradient id="rvWaveRedB" x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fb923c"/>
+              <stop offset="52%" stop-color="#f43f5e"/>
+              <stop offset="100%" stop-color="#dc2626"/>
+            </linearGradient>
+          </defs>
+          <path id="syncMeshGrid" fill="none" stroke-width="0.85" stroke-linecap="round"/>
+          <path id="syncMeshGrid2" fill="none" stroke-width="0.76" stroke-linecap="round"/>
+          <path id="syncWaveOuter" fill="none" stroke-width="1.45" opacity="0.94"/>
+          <path id="syncWaveMid" fill="none" stroke-width="1.22" opacity="0.86"/>
+          <path id="syncWaveInner" fill="none" stroke-width="0.88" opacity="0.62"/>
+        </svg>
+        <svg class="settings-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
   </header>
@@ -848,7 +891,7 @@ html.rv-night .rv-sync-divider::before,html.rv-night .rv-sync-divider::after{bac
       <h3 class="rv-upd-title" id="rvSyncTitle" style="margin:0">跨设备同步码</h3>
       <button type="button" class="rv-sync-close" id="rvSyncClose" aria-label="关闭">✕</button>
     </div>
-    <p class="rv-sync-sub">一次绑定即可全自动即时同步全部学科的收藏、错题、刷题进度、上次复习与阅读位置（操作防抖自动上传 + 实时推送免刷新，仅几 KB）。</p>
+    <p class="rv-sync-sub">一次绑定，手机与电脑自动同步全部学科的收藏、错题、刷题进度与上次阅读位置，换设备打开即继续。</p>
 
     <div class="rv-sync-stats">
       <div class="rv-sync-stat"><strong id="syncStatFav">0</strong><span>本机收藏</span></div>
@@ -872,22 +915,17 @@ html.rv-night .rv-sync-divider::before,html.rv-night .rv-sync-divider::after{bac
     <div id="syncBoundPane" hidden>
       <div class="rv-sync-codebox">
         <span class="rv-sync-code" id="syncCodeDisplay">RV-••••-••••-••••</span>
-        <div style="display:flex;gap:6px;flex:none">
-          <button type="button" class="rv-sync-mini" id="btnSyncEye">显示</button>
-          <button type="button" class="rv-sync-mini" id="btnSyncCopy">复制</button>
+        <div class="rv-sync-code-actions">
+          <button type="button" class="rv-sync-mini" id="btnSyncEye">显示同步码</button>
+          <button type="button" class="rv-sync-mini" id="btnSyncCopy">复制同步码</button>
         </div>
       </div>
-      <div class="rv-sync-meta" id="syncMetaLine">正在连接实时同步…</div>
-      <div class="rv-sync-toggle" style="margin-top:0;margin-bottom:10px">
-        <span>全自动即时同步（免手动上传/免刷新）</span>
+      <div class="rv-sync-meta" id="syncMetaLine">正在连接同步服务…</div>
+      <div class="rv-sync-toggle">
+        <span>自动同步学习记录</span>
         <button type="button" class="rv-sync-sw is-on" id="swSyncAuto" aria-pressed="true"></button>
       </div>
-      <div class="rv-sync-row">
-        <button type="button" class="rv-upd-btn ghost" id="btnSyncPushNow">立即校准上传</button>
-        <button type="button" class="rv-upd-btn ghost" id="btnSyncPullMerge">拉取合并</button>
-        <button type="button" class="rv-upd-btn ghost" id="btnSyncPullOver">云端覆盖</button>
-      </div>
-      <button type="button" class="rv-sync-danger" id="btnSyncUnbind">断开此设备同步码（不删本地数据）</button>
+      <button type="button" class="rv-sync-danger" id="btnSyncUnbind">断开同步码（保留本地记录）</button>
     </div>
   </div>
 </div>
@@ -1253,6 +1291,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
   var K_SYNC_ETAG = 'rv_sync_etag';
   var K_SYNC_META = 'rv_sync_meta';
   var K_SYNC_AUTO = 'rv_sync_auto';
+  var K_SETTINGS_SEEN = 'rv_hub_settings_seen';
   var SYNC_CLIENT_ID = 'hub_' + Math.random().toString(36).slice(2, 10);
   var syncPullMode = 'merge';
   var syncCodeVisible = false;
@@ -1429,6 +1468,11 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
   }
   function getSyncCode(){ try { return (localStorage.getItem(K_SYNC_CODE) || '').trim(); } catch (e) { return ''; } }
   function isSyncAuto(){ try { return localStorage.getItem(K_SYNC_AUTO) !== '0'; } catch (e) { return true; } }
+  function hasSeenSettings(){ try { return localStorage.getItem(K_SETTINGS_SEEN) === '1'; } catch (e) { return false; } }
+  function isSyncWaveActive(){
+    var code = getSyncCode();
+    return !!code || !hasSeenSettings();
+  }
 
   function saveSyncMeta(meta){
     try {
@@ -1440,10 +1484,115 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     try { return JSON.parse(localStorage.getItem(K_SYNC_META) || '{}') || {}; } catch (e) { return {}; }
   }
 
+  var syncWaveRaf = 0;
+  var syncWaveTime = 0;
+  var syncWaveLastFrame = 0;
+  var syncWaveHover = false;
+
+  function _polarPts(baseR, n, t, h1, h2, amp1, amp2, phaseShift){
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var th = (i / n) * Math.PI * 2;
+      var w = Math.sin(th * h1 + t + phaseShift) * amp1 + Math.cos(th * h2 - t * 0.72 + phaseShift * 0.6) * amp2;
+      var r = baseR + w;
+      pts.push([r * Math.cos(th), r * Math.sin(th), r]);
+    }
+    return pts;
+  }
+  function _smoothClosedPath(pts){
+    var n = pts.length;
+    if (!n) return '';
+    var d = '';
+    for (var i = 0; i < n; i++) {
+      var p0 = pts[i], p1 = pts[(i + 1) % n];
+      var mx = ((p0[0] + p1[0]) * 0.5).toFixed(2);
+      var my = ((p0[1] + p1[1]) * 0.5).toFixed(2);
+      if (i === 0) {
+        var prev = pts[n - 1];
+        d = 'M' + ((prev[0] + p0[0]) * 0.5).toFixed(2) + ',' + ((prev[1] + p0[1]) * 0.5).toFixed(2);
+      }
+      d += 'Q' + p0[0].toFixed(2) + ',' + p0[1].toFixed(2) + ' ' + mx + ',' + my;
+    }
+    return d + 'Z';
+  }
+  function renderSyncWaveFrame(ts){
+    var btn = $('#btnHubSettings');
+    var active = btn && (btn.classList.contains('is-synced') || btn.classList.contains('is-attention'));
+    if (!active || document.visibilityState === 'hidden') {
+      syncWaveRaf = 0;
+      return;
+    }
+    if (ts && syncWaveLastFrame && (ts - syncWaveLastFrame) < 32) {
+      syncWaveRaf = requestAnimationFrame(renderSyncWaveFrame);
+      return;
+    }
+    syncWaveLastFrame = ts || 0;
+    syncWaveTime += syncWaveHover ? 0.056 : 0.028;
+    var boost = syncWaveHover ? 1.22 : 1.0;
+    var N = 36;
+    /* 按钮外沿在 viewBox(-42..42) 下半径约 22.2，波瓣外扩至 27..35 并编织交叉网格线 */
+    var pOut = _polarPts(27.0, N, syncWaveTime, 2, 3, 4.6 * boost, 2.7 * boost, 0);
+    var pMid = _polarPts(25.2, N, -syncWaveTime * 0.86, 3, 2, 4.1 * boost, 2.3 * boost, 1.55);
+    var pIn  = _polarPts(21.8, N, syncWaveTime * 0.62, 2, 4, 1.3 * boost, 0.9 * boost, 2.5);
+
+    var elOut = $('#syncWaveOuter'), elMid = $('#syncWaveMid'), elIn = $('#syncWaveInner');
+    var elGrid = $('#syncMeshGrid'), elGrid2 = $('#syncMeshGrid2');
+    if (elOut) elOut.setAttribute('d', _smoothClosedPath(pOut));
+    if (elMid) elMid.setAttribute('d', _smoothClosedPath(pMid));
+    if (elIn)  elIn.setAttribute('d', _smoothClosedPath(pIn));
+
+    /* 在波瓣外凸区域编织交错网状线性结构 */
+    if (elGrid && elGrid2) {
+      var g1 = '', g2 = '';
+      for (var i = 0; i < N; i++) {
+        var a = pOut[i], b = pIn[(i + 3) % N], bRev = pIn[(i + N - 3) % N];
+        var c = pMid[i], d2 = pIn[(i + N - 2) % N];
+        if (a[2] > 23.6) {
+          g1 += 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + 'L' + b[0].toFixed(1) + ',' + b[1].toFixed(1);
+          if (i % 2 === 0) {
+            g1 += 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + 'L' + bRev[0].toFixed(1) + ',' + bRev[1].toFixed(1);
+          }
+        }
+        if (c[2] > 23.0) {
+          g2 += 'M' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + 'L' + d2[0].toFixed(1) + ',' + d2[1].toFixed(1);
+          if (i % 2 === 1) {
+            var cNext = pMid[(i + 2) % N];
+            g2 += 'M' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + 'L' + cNext[0].toFixed(1) + ',' + cNext[1].toFixed(1);
+          }
+        }
+      }
+      elGrid.setAttribute('d', g1);
+      elGrid2.setAttribute('d', g2);
+    }
+
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced) {
+      syncWaveRaf = requestAnimationFrame(renderSyncWaveFrame);
+    } else {
+      syncWaveRaf = 0;
+    }
+  }
+  function syncWaveStartStop(active){
+    if (active && document.visibilityState !== 'hidden') {
+      if (!syncWaveRaf) syncWaveRaf = requestAnimationFrame(renderSyncWaveFrame);
+    } else if (syncWaveRaf) {
+      cancelAnimationFrame(syncWaveRaf);
+      syncWaveRaf = 0;
+    }
+  }
+
   function syncSettingsUI(){
     var code = getSyncCode();
+    var attention = !code && !hasSeenSettings();
     var btn = $('#btnHubSettings');
-    if (btn) btn.classList.toggle('is-synced', !!code);
+    if (btn) {
+      btn.classList.toggle('is-synced', !!code);
+      btn.classList.toggle('is-attention', attention);
+      btn.title = code
+        ? '跨设备同步已开启（点击管理同步码）'
+        : (attention ? '点击设置跨设备同步码' : '跨设备同步与设置');
+    }
+    syncWaveStartStop(!!code || attention);
     var st = computeLocalStats();
     if ($('#syncStatFav')) $('#syncStatFav').textContent = String(st.fav);
     if ($('#syncStatWrong')) $('#syncStatWrong').textContent = String(st.wrong);
@@ -1454,13 +1603,12 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     if (bound) bound.hidden = !code;
     if (code) {
       $('#syncCodeDisplay').textContent = syncCodeVisible ? code : maskSyncCode(code);
-      $('#btnSyncEye').textContent = syncCodeVisible ? '隐藏' : '显示';
+      $('#btnSyncEye').textContent = syncCodeVisible ? '隐藏同步码' : '显示同步码';
       var meta = readSyncMeta();
       var parts = [];
-      if (isSyncAuto()) parts.push(syncLiveConnected ? '● 实时同步在线' : '○ 自动同步就绪');
-      if (meta.rev) parts.push('版本 #' + meta.rev);
-      if (meta.gzipBytes) parts.push(formatSyncSize(meta.gzipBytes));
-      if (meta.updatedAt) parts.push('同步于 ' + formatSyncTime(meta.updatedAt));
+      if (isSyncAuto()) parts.push(syncLiveConnected ? '● 已开启自动同步' : '○ 自动同步就绪');
+      else parts.push('○ 已暂停自动同步');
+      if (meta.updatedAt) parts.push('最近同步于 ' + formatSyncTime(meta.updatedAt));
       $('#syncMetaLine').textContent = parts.length ? parts.join(' · ') : '已绑定同步码';
       var sw = $('#swSyncAuto');
       if (sw) {
@@ -1591,6 +1739,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
   function openSyncModal(){
     var mask = $('#rvSyncMask');
     if (!mask) return;
+    try { localStorage.setItem(K_SETTINGS_SEEN, '1'); } catch (e) {}
     syncSettingsUI();
     mask.hidden = false;
     void mask.offsetWidth;
@@ -1605,7 +1754,11 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
 
   function bindSyncUI(){
     var btnOpen = $('#btnHubSettings'), btnClose = $('#rvSyncClose'), mask = $('#rvSyncMask');
-    if (btnOpen) btnOpen.addEventListener('click', openSyncModal);
+    if (btnOpen) {
+      btnOpen.addEventListener('click', openSyncModal);
+      btnOpen.addEventListener('mouseenter', function(){ syncWaveHover = true; });
+      btnOpen.addEventListener('mouseleave', function(){ syncWaveHover = false; });
+    }
     if (btnClose) btnClose.addEventListener('click', closeSyncModal);
     if (mask) mask.addEventListener('click', function(e){ if (e.target === mask) closeSyncModal(); });
     document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && mask && !mask.hidden) closeSyncModal(); });
@@ -1620,9 +1773,9 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     var btnCreate = $('#btnSyncCreate');
     if (btnCreate) btnCreate.addEventListener('click', function(){
       btnCreate.disabled = true;
-      btnCreate.textContent = '正在压缩上传…';
-      pushToCloud(true).then(function(d){
-        toast('同步码已创建并上传（' + formatSyncSize(d.gzipBytes) + '）');
+      btnCreate.textContent = '正在创建同步码…';
+      pushToCloud(true).then(function(){
+        toast('同步码已创建，换设备粘贴即可同步');
       }).catch(function(e){
         toast(e.message || '创建失败');
       }).finally(function(){
@@ -1668,27 +1821,6 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
       }
     });
 
-    var btnPush = $('#btnSyncPushNow');
-    if (btnPush) btnPush.addEventListener('click', function(){
-      btnPush.disabled = true;
-      pushToCloud(false).then(function(d){ toast('已上传至云端（' + formatSyncSize(d.gzipBytes) + '）'); })
-        .catch(function(e){ toast(e.message || '上传失败'); })
-        .finally(function(){ btnPush.disabled = false; });
-    });
-    var btnMerge = $('#btnSyncPullMerge');
-    if (btnMerge) btnMerge.addEventListener('click', function(){
-      btnMerge.disabled = true;
-      pullFromCloud(getSyncCode(), 'merge', false).then(function(){ toast('已从云端拉取并智能合并'); })
-        .catch(function(e){ toast(e.message || '拉取失败'); })
-        .finally(function(){ btnMerge.disabled = false; });
-    });
-    var btnOver = $('#btnSyncPullOver');
-    if (btnOver) btnOver.addEventListener('click', function(){
-      btnOver.disabled = true;
-      pullFromCloud(getSyncCode(), 'overwrite', false).then(function(){ toast('已用云端备份覆盖本机数据'); })
-        .catch(function(e){ toast(e.message || '拉取失败'); })
-        .finally(function(){ btnOver.disabled = false; });
-    });
     var swAuto = $('#swSyncAuto');
     if (swAuto) swAuto.addEventListener('click', function(){
       var next = !isSyncAuto();
@@ -1700,7 +1832,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
         disconnectSyncEvents();
       }
       syncSettingsUI();
-      toast(next ? '已开启全自动实时同步' : '已切换为手动同步');
+      toast(next ? '已开启自动同步' : '已暂停自动同步');
     });
     var btnUnbind = $('#btnSyncUnbind');
     if (btnUnbind) btnUnbind.addEventListener('click', function(){
@@ -1719,13 +1851,18 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     document.addEventListener('visibilitychange', function(){
       if (document.visibilityState === 'hidden') {
         disconnectSyncEvents();
-      } else if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
-        connectSyncEvents();
-        pullFromCloud(getSyncCode(), 'live', true).catch(function(){});
+        syncWaveStartStop(false);
+      } else {
+        if (isSyncWaveActive()) syncWaveStartStop(true);
+        if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
+          connectSyncEvents();
+          pullFromCloud(getSyncCode(), 'live', true).catch(function(){});
+        }
       }
     });
     window.addEventListener('pageshow', function(){
       renderResumeBar();
+      if (isSyncWaveActive()) syncWaveStartStop(true);
       if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
         connectSyncEvents();
         pullFromCloud(getSyncCode(), 'live', true).catch(function(){});

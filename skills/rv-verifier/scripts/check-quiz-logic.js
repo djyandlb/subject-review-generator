@@ -104,7 +104,7 @@ if (isV3Template) {
     '题库重建后旧 id 残留会让徽章数字虚高');
 
   check('答错后即时刷新侧栏徽章',
-    /function\s+addToWrongBook[\s\S]{0,500}?renderSidebar\(\)/.test(src));
+    /function\s+addToWrongBook[\s\S]{0,500}?(?:renderSidebar\(\)|updateWrongBookBadgeInPlace\(\))/.test(src));
 
   const mainChoiceWb = /chosen\s*!==\s*correct\s*\)\s*addToWrongBook\(q\.id\)/.test(src);
   check('主区选择题答错写入错题本', mainChoiceWb,

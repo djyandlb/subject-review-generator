@@ -53,8 +53,8 @@ node ./scripts/check-theme.js xxx/<学科名>/index.html
 | **AC2** | **单文件完全离线**：零外链 `<script src="http">` / `<link href="http">` / CDN 字体，双击即开 | 源码扫描 |
 | **AC3** | **无占位残留**：源码与渲染结果无 `{{`、`[[math:`、`[[chem:`、`/*__KIT_` 残留 | `check-quiz-logic.js` + 扫描 |
 | **AC4** | **公式与化学结构式渲染正确**：公式为 MathML（隐藏 `<annotation>`，不竖折）；化学式为内联 SVG（图注不裁切） | `check-quiz-logic.js` + 抽查 |
-| **AC5** | **章节手风琴习题、六类题型与新版刷题模式**：习题侧边栏章节手风琴与知识点章节 1:1 对齐（零孤儿题），点击章节可展开各题型子项；六类题型判分、解析与选项均衡正确；新版 Soft UI 刷题模式支持多选章节、来源筛选（全部/未做/错题/收藏）、题型筛选与「即时解析/模拟测验」双模式 | `check-quiz-logic.js` + 冒烟 PASS |
-| **AC6** | **错题本、已做记录、进度持久化与静默同步钩子**：所有判错入口同步进错题本并即时刷新徽章；`localStorage` 键含学科标识（`STORAGE_FAV`/`STORAGE_WRONG`/`STORAGE_PROGRESS`/`STORAGE_DONE`）防串味；若已绑定跨设备同步码可静默触发云端同步且离线/无后端时不报错 | `check-quiz-logic.js` PASS |
+| **AC5** | **章节手风琴习题、真题标签置顶、六类题型与新版刷题模式**：习题侧边栏章节手风琴与知识点章节 1:1 对齐（零孤儿题），点击左侧三角箭头仅控展开/折叠不跳转；全部题目含统一 `source`/`isReal`/`tags` 标记，真题归章并在每章每题型内稳定置顶且仅在题号前单处标注 `【真题】`；筛选条单行横向滚轮/手势可滑；列表 25 题按需懒加载；六类题型判分与新版 Soft UI 刷题模式正常 | `check-quiz-logic.js` + 冒烟 PASS |
+| **AC6** | **错题本、已做记录、进度持久化与零重绘即时同步钩子**：所有判错入口同步进错题本并原地刷新徽章（不重播动画）；`localStorage` 键含学科标识（`STORAGE_FAV`/`STORAGE_WRONG`/`STORAGE_PROGRESS`/`STORAGE_DONE`）防串味；若已绑定跨设备同步码可静默走防抖+SSE+键级 LWW 即时同步且离线/无后端时不报错 | `check-quiz-logic.js` PASS |
 | **AC7** | **v3 Soft UI 骨架与交互完整**：三栏 Grid、掌握度三档竖线、筛选轨滑块、卡片错峰淡入、正文原位增强块渲染均完好（顶栏简洁，无多余「速览」按钮） | `render-compare.js` PASS |
 | **AC8** | **主题与 RGB 变量完整同步**：无未覆盖浅色/冷色硬编码、无直角光圈、`--accent-rgb`/`--header-rgb` 与主色一致、WCAG AA ≥ 4.5:1 | `check-theme.js` PASS |
 | **AC9** | **增强块原位穿插渲染与无原文残留**：若正文中按需穿插了 `【对比表/表格/树/流程/速记】`，须按正文自然顺序原位渲染为 Soft UI 组件且不残留原始标记文本 | `test-boot.js` + 抽查详情页 |

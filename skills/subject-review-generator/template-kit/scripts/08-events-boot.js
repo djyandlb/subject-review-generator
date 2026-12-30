@@ -41,6 +41,32 @@ function handleFavoritesToggle() {
 }
 function handleSidebarClick(e) {
   const target = e.target;
+  /* 左侧手风琴箭头：仅负责展开/折叠该章节子项，绝不跳转章节、不刷新主区、不关手机侧栏 */
+  const arrow = target.closest('.sidebar-arrow');
+  if (arrow) {
+    e.stopPropagation();
+    const qcatDiv = arrow.closest('.sidebar-qcat');
+    if (qcatDiv) {
+      const qcid = qcatDiv.dataset.qcatId;
+      if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
+      const next = !state.expandedQuestionCategories.has(qcid);
+      if (next) state.expandedQuestionCategories.add(qcid);
+      else state.expandedQuestionCategories.delete(qcid);
+      qcatDiv.classList.toggle('expanded', next);
+      saveProgress();
+      return;
+    }
+    const catDiv = arrow.closest('.sidebar-category');
+    if (catDiv) {
+      const catId = catDiv.dataset.catId;
+      const next = !state.expandedCategories.has(catId);
+      if (next) state.expandedCategories.add(catId);
+      else state.expandedCategories.delete(catId);
+      catDiv.classList.toggle('expanded', next);
+      saveProgress();
+      return;
+    }
+  }
   const qcatHeader = target.closest('.sidebar-qcat-header');
   if (qcatHeader) {
     state.sidebarMode = 'question';
@@ -49,13 +75,6 @@ function handleSidebarClick(e) {
     syncModeToggleUI();
     const qcatDiv = qcatHeader.closest('.sidebar-qcat');
     const qcid = qcatDiv ? qcatDiv.dataset.qcatId : '';
-    if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
-    if (String(state.activeQuestionChapterId || '') === String(qcid) && state.questionTab !== 'wrongbook') {
-      if (state.expandedQuestionCategories.has(qcid)) state.expandedQuestionCategories.delete(qcid);
-      else state.expandedQuestionCategories.add(qcid);
-    } else {
-      state.expandedQuestionCategories.add(qcid);
-    }
     state.activeQuestionChapterId = qcid;
     state.questionSourceFilter = 'all';
     if (state.questionTab === 'wrongbook') state.questionTab = 'all';
@@ -84,21 +103,12 @@ function handleSidebarClick(e) {
   }
   const header = target.closest('.sidebar-category-header');
   if (header) {
-    const wasOtherMode = state.sidebarMode !== 'knowledge';
     state.sidebarMode = 'knowledge';
     state.activeCreativeTab = null;
     if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
     syncModeToggleUI();
     const catDiv = header.closest('.sidebar-category');
     const catId = catDiv.dataset.catId;
-    if (wasOtherMode) {
-      /* 从实验室/速览切回章节时保持该章展开，不误折叠 */
-      state.expandedCategories.add(catId);
-    } else if (state.expandedCategories.has(catId)) {
-      state.expandedCategories.delete(catId);
-    } else {
-      state.expandedCategories.add(catId);
-    }
     state.activeCategoryId = catId;
     state.activeSubcategoryId = null;
     state.showFavoritesOnly = false;

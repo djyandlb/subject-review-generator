@@ -85,10 +85,10 @@ function patchDynamicTabs() {
   const oldStart = 'function renderQuestionSidebar() {'
   const idx = out.indexOf(oldStart)
   if (idx < 0) { console.log('  ⚠ [2] 未找到 renderQuestionSidebar，跳过'); return }
-  /* 兼容新版 v3 模板：Object.keys(bank).filter(...) 已原生支持六类动态题型入口 */
+  /* 兼容新版 v3/v4 模板：章节手风琴（sidebar-qcat）或 Object.keys(bank).filter(...) 已原生支持六类动态题型入口 */
   const nextFnIdx = out.indexOf('\nfunction ', idx + oldStart.length)
   const fnSlice = nextFnIdx > idx ? out.slice(idx, nextFnIdx) : out.slice(idx)
-  if (fnSlice.includes('Object.keys(bank).filter(') || (fnSlice.includes('typeDefs') && fnSlice.includes('.filter(t => (bank[t.id] || []).length > 0)'))) {
+  if (fnSlice.includes('sidebar-qcat') || fnSlice.includes('Object.keys(bank).filter(') || (fnSlice.includes('typeDefs') && fnSlice.includes('.filter(t => (bank[t.id] || []).length > 0)'))) {
     if (writeGuard('tabs')) console.log('  ✅ [2] 动态题型入口（模板已原生支持）')
     return
   }
@@ -134,6 +134,10 @@ function patchDynamicTabs() {
 /* ============ 3. 增强解析（对比/树/流程/速记卡） ============ */
 function patchEnhance() {
   if (has('enh')) return
+  if (out.includes('function renderContentWithEnhancements(')) {
+    if (writeGuard('enh')) console.log('  ✅ [3] 正文原位穿插增强解析（模板已原生内置）')
+    return
+  }
   const marker = '// INITIALIZATION'
   const idx = out.indexOf(marker)
   if (idx < 0) { console.log('  ⚠ [3] 未找到 INITIALIZATION，跳过'); return }

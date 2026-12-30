@@ -2,7 +2,7 @@
 name: rv-bundle-export
 description: 多学科复习总集整合、跨设备云同步后端与打印导出。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/，含右上角设置 → 跨设备同步码弹窗），并内置零外部依赖 Go 轻量云同步后端（sync-server/，Gzip 压缩 + ETag 304 + /admin 首次设密无明文管理台，需在头脑风暴阶段询问用户是否创建）；同时支持错题本/知识点清单打印导出，并可无缝衔接 rv-apk-packager。
 ---
-> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#84`，重点守 `#80` 与 `#84`）。
+> **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#86`，重点守 `#80`、`#84`、`#85`）。
 
 # 多学科复习总集整合与导出（rv-bundle-export）
 
@@ -69,8 +69,9 @@ node ./scripts/build-hub.js \
 ### 4. 可选：部署跨设备云同步后端与 `/admin` 管理台（仅当第 2 步确认需要时）
 源码位于 `./sync-server/`（`main.go`、`auth.go`、`admin_web.go`、`web/admin.html`、`go.mod`、`review-sync.service`）：
 - **全自动即时同步架构（免手动点上传、免手动刷新）**：
-  - **写路径（前端）**：收藏、错题、做题、进学科写 `rv-last-page`/`rv-last-page-ts`、滚动停顿写 `rvpos:*` 后，经 **600ms Trailing Debounce + 3s maxWait + FNV-1a 脏指纹去重** 自动压缩（`CompressionStream('gzip')`）上推；切换标签/锁屏/退出时由 `visibilitychange` + `pagehide` 通过 `fetch(keepalive)` / `navigator.sendBeacon` 强制刷盘必达。
-  - **读路径（实时推送）**：后端提供轻量 SSE 事件通道 `GET /api/sync/events?code=...`（按同步码 SHA-256 哈希内存订阅），任一设备写入新版本后毫秒级广播 `event: update` 给同码其他在线设备；接收端自动走 `If-None-Match` 304 / Gzip 拉取并智能合并（含 `rv-last-page` 按时间戳取最新，总集页当场无刷新重绘「继续上次复习」胶囊；页面切后台自动暂停 SSE 省电，切回前台秒重连并校准）。
+  - **写路径（前端）**：收藏、错题、做题、进学科写 `rv-last-page`/`rv-last-page-ts`、滚动停顿写 `rvpos:*` 后，经显式操作 **180ms** / 常规 **600ms Trailing Debounce + 3s maxWait + FNV-1a 脏指纹去重** 自动压缩（`CompressionStream('gzip')`）上推；切换标签/锁屏/退出时由 `visibilitychange` + `pagehide` 通过 `fetch(keepalive)` / `navigator.sendBeacon` 强制刷盘必达。
+  - **读路径（实时推送）**：后端提供轻量 SSE 事件通道 `GET /api/sync/events?code=...`（按同步码 SHA-256 哈希内存订阅），任一设备写入新版本后毫秒级广播 `event: update` 给同码其他在线设备；接收端自动走 `If-None-Match` 304 / Gzip 拉取并按键级时间戳 `rv_key_ts` 执行 LWW 同步（增/删/清空精确镜像，含 `rv-last-page` 按时间戳取最新，总集与学科页均仅原地更新变更控件、绝不重播动画；页面切后台自动暂停 SSE 省电，切回前台秒重连并校准）。
+  - **设置按钮三态光环**：未绑定同步码且未点击过设置显示**红色有机水波网状光环**引导点击；点击设置后若绑定同步码即转为**翠绿/黄绿水波网状光环**，若未绑定则动效消失；已绑定弹窗简洁直观，无冗余手动同步按钮。
 - **数据层**：同步码仅以 SHA-256 哈希分桶落盘为 `.json.gz`（Gzip Level 9）+ `.meta.json`，严禁明文保存同步码；拉取零解压透传 gzip 并支持 ETag 304，内置单 IP 限流与 512 KB 压缩体积上限。
 - **管理台 `/admin`**：采用 16 字节随机盐 + 10 万次 SHA-256 迭代哈希落盘 `/opt/review-sync/admin_password`（权限 `0600`，`O_CREATE|O_EXCL` 防并发覆盖），首次访问自动弹出「设置管理员密码」卡片，严禁在环境变量/源码/日志中留存任何明文密码；未认证访问 `/admin/api/*` 严格返回 `401`。
 - **Nginx 反代**：将 `location = /admin` 重定向至 `/admin/`，`location = /api/sync/events` 必须显式配置 `proxy_http_version 1.1`、`proxy_set_header Connection ""`、`proxy_buffering off`、`proxy_read_timeout 3600s`，`location ^~ /admin/` 与 `location ^~ /api/sync/` 反代至 `http://127.0.0.1:18095` 并透传 `X-Forwarded-Proto`。

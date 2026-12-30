@@ -284,6 +284,12 @@
 .quiz-score-label{font-size:1rem;color:var(--text-light);margin-top:var(--space-2)}
 
 /* ---------- v4 习题章节手风琴 / 题目章节标签 / 新版 Soft UI 刷题弹窗 ---------- */
+.sidebar-arrow{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;margin:-4px 0 -4px -5px;border-radius:6px;flex:none;
+  cursor:pointer;transition:transform var(--transition-fast),background var(--transition-fast),color var(--transition-fast);
+}
+.sidebar-arrow:hover{background:rgba(var(--accent-rgb),0.12);color:var(--color-accent)}
 .sidebar-qcat.is-empty-qcat .sidebar-category-header{opacity:.62}
 .sidebar-qsub{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sidebar-qsub .qsub-count{

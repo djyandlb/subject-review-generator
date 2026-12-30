@@ -521,7 +521,7 @@ function _rvIsSyncKey(k) {
 }
 function _rvGetSyncApi() {
   if (typeof window.__RV_SYNC_API__ === 'string') return window.__RV_SYNC_API__;
-  return location.protocol === 'file:' ? '' : '/api/sync';
+  return (typeof location === 'undefined' || location.protocol === 'file:') ? '' : '/api/sync';
 }
 function _rvGetSyncCode() {
   try {
@@ -804,7 +804,7 @@ function _rvConnectSyncEvents() {
 function autoCloudSyncPullOnBoot() {
   /* 记录当前学科页为「上次复习」并同步时间戳 */
   try {
-    var p = location.pathname || '';
+    var p = (typeof location !== 'undefined' && location.pathname) ? location.pathname : '';
     if (p && p.indexOf('/data/') >= 0) {
       var nowTs = Date.now();
       localStorage.setItem('rv-last-page', p);

@@ -1200,6 +1200,12 @@ img,svg{display:block}
 .quiz-score-label{font-size:1rem;color:var(--text-light);margin-top:var(--space-2)}
 
 /* ---------- v4 习题章节手风琴 / 题目章节标签 / 新版 Soft UI 刷题弹窗 ---------- */
+.sidebar-arrow{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;margin:-4px 0 -4px -5px;border-radius:6px;flex:none;
+  cursor:pointer;transition:transform var(--transition-fast),background var(--transition-fast),color var(--transition-fast);
+}
+.sidebar-arrow:hover{background:rgba(var(--accent-rgb),0.12);color:var(--color-accent)}
 .sidebar-qcat.is-empty-qcat .sidebar-category-header{opacity:.62}
 .sidebar-qsub{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sidebar-qsub .qsub-count{
@@ -2950,7 +2956,7 @@ function _rvIsSyncKey(k) {
 }
 function _rvGetSyncApi() {
   if (typeof window.__RV_SYNC_API__ === 'string') return window.__RV_SYNC_API__;
-  return location.protocol === 'file:' ? '' : '/api/sync';
+  return (typeof location === 'undefined' || location.protocol === 'file:') ? '' : '/api/sync';
 }
 function _rvGetSyncCode() {
   try {
@@ -3233,7 +3239,7 @@ function _rvConnectSyncEvents() {
 function autoCloudSyncPullOnBoot() {
   /* 记录当前学科页为「上次复习」并同步时间戳 */
   try {
-    var p = location.pathname || '';
+    var p = (typeof location !== 'undefined' && location.pathname) ? location.pathname : '';
     if (p && p.indexOf('/data/') >= 0) {
       var nowTs = Date.now();
       localStorage.setItem('rv-last-page', p);
@@ -4966,6 +4972,32 @@ function handleFavoritesToggle() {
 }
 function handleSidebarClick(e) {
   const target = e.target;
+  /* 左侧手风琴箭头：仅负责展开/折叠该章节子项，绝不跳转章节、不刷新主区、不关手机侧栏 */
+  const arrow = target.closest('.sidebar-arrow');
+  if (arrow) {
+    e.stopPropagation();
+    const qcatDiv = arrow.closest('.sidebar-qcat');
+    if (qcatDiv) {
+      const qcid = qcatDiv.dataset.qcatId;
+      if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
+      const next = !state.expandedQuestionCategories.has(qcid);
+      if (next) state.expandedQuestionCategories.add(qcid);
+      else state.expandedQuestionCategories.delete(qcid);
+      qcatDiv.classList.toggle('expanded', next);
+      saveProgress();
+      return;
+    }
+    const catDiv = arrow.closest('.sidebar-category');
+    if (catDiv) {
+      const catId = catDiv.dataset.catId;
+      const next = !state.expandedCategories.has(catId);
+      if (next) state.expandedCategories.add(catId);
+      else state.expandedCategories.delete(catId);
+      catDiv.classList.toggle('expanded', next);
+      saveProgress();
+      return;
+    }
+  }
   const qcatHeader = target.closest('.sidebar-qcat-header');
   if (qcatHeader) {
     state.sidebarMode = 'question';
@@ -4974,13 +5006,6 @@ function handleSidebarClick(e) {
     syncModeToggleUI();
     const qcatDiv = qcatHeader.closest('.sidebar-qcat');
     const qcid = qcatDiv ? qcatDiv.dataset.qcatId : '';
-    if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
-    if (String(state.activeQuestionChapterId || '') === String(qcid) && state.questionTab !== 'wrongbook') {
-      if (state.expandedQuestionCategories.has(qcid)) state.expandedQuestionCategories.delete(qcid);
-      else state.expandedQuestionCategories.add(qcid);
-    } else {
-      state.expandedQuestionCategories.add(qcid);
-    }
     state.activeQuestionChapterId = qcid;
     state.questionSourceFilter = 'all';
     if (state.questionTab === 'wrongbook') state.questionTab = 'all';
@@ -5009,21 +5034,12 @@ function handleSidebarClick(e) {
   }
   const header = target.closest('.sidebar-category-header');
   if (header) {
-    const wasOtherMode = state.sidebarMode !== 'knowledge';
     state.sidebarMode = 'knowledge';
     state.activeCreativeTab = null;
     if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
     syncModeToggleUI();
     const catDiv = header.closest('.sidebar-category');
     const catId = catDiv.dataset.catId;
-    if (wasOtherMode) {
-      /* 从实验室/速览切回章节时保持该章展开，不误折叠 */
-      state.expandedCategories.add(catId);
-    } else if (state.expandedCategories.has(catId)) {
-      state.expandedCategories.delete(catId);
-    } else {
-      state.expandedCategories.add(catId);
-    }
     state.activeCategoryId = catId;
     state.activeSubcategoryId = null;
     state.showFavoritesOnly = false;

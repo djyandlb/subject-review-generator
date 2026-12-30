@@ -58,8 +58,8 @@ function renderAndCollect(file) {
     querySelectorAll() { return [] },
     addEventListener(t, f) { if (t === 'DOMContentLoaded') f() }
   }
-  const localStorageMock = { _s:{}, getItem(k){return this._s[k]??null}, setItem(k,v){this._s[k]=String(v)} }
-  const sandbox = { document: documentMock, localStorage: localStorageMock, console, addEventListener(){}, removeEventListener(){}, innerWidth:1024, innerHeight:768 }
+  const localStorageMock = { _s:{}, getItem(k){return this._s[k]??null}, setItem(k,v){this._s[k]=String(v)}, removeItem(k){delete this._s[k]}, get length(){return Object.keys(this._s).length}, key(i){return Object.keys(this._s)[i]||null} }
+  const sandbox = { document: documentMock, localStorage: localStorageMock, location: { protocol: 'file:', pathname: '/index.html', href: 'file:///index.html' }, console, addEventListener(){}, removeEventListener(){}, innerWidth:1024, innerHeight:768 }
   sandbox.requestAnimationFrame = function (fn) { try { fn(0) } catch (e) {} return 0 }
   sandbox.cancelAnimationFrame = function () {}
   sandbox.setTimeout = setTimeout
