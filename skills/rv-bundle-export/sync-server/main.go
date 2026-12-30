@@ -25,6 +25,7 @@ const (
 	maxWirePayloadBytes = 512 * 1024  // 512 KB compressed cap
 	codeAlphabet        = "23456789ABCDEFGHJKMNPQRSTUVWXYZ" // 31 unambiguous chars (~59.4 bits entropy for 12 chars)
 	rateLimitPerMin     = 120
+	maxSSEPerSlot       = 32
 )
 
 var syncCodeRe = regexp.MustCompile(`^RV-[23456789A-HJ-NP-Z]{4}-[23456789A-HJ-NP-Z]{4}-[23456789A-HJ-NP-Z]{4}$`)
@@ -47,16 +48,26 @@ type sseNotice struct {
 	ETag      string `json:"etag"`
 	UpdatedAt int64  `json:"updatedAt"`
 	ClientID  string `json:"clientId,omitempty"`
+	Kicked    bool   `json:"-"`
+}
+
+type sseClient struct {
+	ch       chan sseNotice
+	clientID string
+	ip       string
+	joinedAt time.Time
 }
 
 type SyncServer struct {
 	dataDir string
 	auth    *AdminAuth
+	cache   *SlotCache
+	metrics *SyncMetrics
 	mu      sync.Mutex // guards metadata & per-code atomic updates
 	rateMu  sync.Mutex
 	rates   map[string]rateBucket
 	subMu   sync.Mutex
-	subs    map[string]map[chan sseNotice]struct{}
+	subs    map[string]map[*sseClient]struct{}
 }
 
 func envOr(key, fb string) string {
@@ -77,9 +88,13 @@ func main() {
 	ss := &SyncServer{
 		dataDir: dataDir,
 		auth:    NewAdminAuth(passwordFile),
+		cache:   NewSlotCache(),
+		metrics: NewSyncMetrics(),
 		rates:   make(map[string]rateBucket),
-		subs:    make(map[string]map[chan sseNotice]struct{}),
+		subs:    make(map[string]map[*sseClient]struct{}),
 	}
+	ss.cleanupOrphanTmpFiles()
+	go ss.backgroundJanitor()
 
 	srv := &http.Server{
 		Addr:              listenAddr,
@@ -90,9 +105,43 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	log.Printf("review-sync listening on %s (dataDir=%s)", listenAddr, dataDir)
+	log.Printf("review-sync v2 listening on %s (dataDir=%s)", listenAddr, dataDir)
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("server stopped: %v", err)
+	}
+}
+
+func (s *SyncServer) cleanupOrphanTmpFiles() {
+	removed := 0
+	_ = filepath.Walk(s.dataDir, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		if strings.HasSuffix(info.Name(), ".tmp") {
+			if os.Remove(p) == nil {
+				removed++
+			}
+		}
+		return nil
+	})
+	if removed > 0 {
+		log.Printf("cleaned %d orphan .tmp files on boot", removed)
+	}
+}
+
+func (s *SyncServer) backgroundJanitor() {
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for range ticker.C {
+		now := time.Now()
+		s.rateMu.Lock()
+		for k, v := range s.rates {
+			if now.After(v.resetAt) {
+				delete(s.rates, k)
+			}
+		}
+		s.rateMu.Unlock()
+		s.auth.CleanupExpired()
 	}
 }
 
@@ -101,7 +150,6 @@ func (s *SyncServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 
-	// Support optional CORS for local file/dev testing if Origin is present
 	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
@@ -118,18 +166,25 @@ func (s *SyncServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	path := r.URL.Path
-	path = strings.TrimPrefix(path, "/api/sync")
+	path := strings.TrimPrefix(r.URL.Path, "/api/sync")
 	if path == "" {
 		path = "/"
 	}
 
 	if path == "/healthz" {
-		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+		online, onlineSlots := s.onlineSSEStats()
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":      "ok",
+			"onlineSSE":   online,
+			"onlineSlots": onlineSlots,
+			"uptimeSec":   int64(time.Since(bootTime).Seconds()),
+		})
 		return
 	}
 
-	if !s.allowRate(clientIP(r)) {
+	ip := clientIP(r)
+	if !s.allowRate(ip) {
+		s.metrics.RecordEvent("RATE_LIMIT", "", http.StatusTooManyRequests, 0, 0, 0, ip, path)
 		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "请求过于频繁，请稍后再试"})
 		return
 	}
@@ -222,7 +277,29 @@ func (s *SyncServer) pathsForHash(h string) (gzPath, metaPath string) {
 	return filepath.Join(sub, h+".json.gz"), filepath.Join(sub, h+".meta.json")
 }
 
-// readAndCompressPayload reads either gzip-encoded or plain JSON body, validates JSON, and returns canonical gzip bytes + raw length + etag.
+func (s *SyncServer) loadSlot(h string) (SyncMeta, []byte, error) {
+	if meta, gz, ok := s.cache.Get(h); ok {
+		s.metrics.RecordCacheHit(true)
+		return meta, gz, nil
+	}
+	s.metrics.RecordCacheHit(false)
+	gzPath, metaPath := s.pathsForHash(h)
+	rawMeta, err := os.ReadFile(metaPath)
+	if err != nil {
+		return SyncMeta{}, nil, err
+	}
+	var meta SyncMeta
+	if err := json.Unmarshal(rawMeta, &meta); err != nil {
+		return SyncMeta{}, nil, err
+	}
+	gzData, err := os.ReadFile(gzPath)
+	if err != nil {
+		return SyncMeta{}, nil, err
+	}
+	s.cache.Put(h, meta, gzData)
+	return meta, gzData, nil
+}
+
 func readAndCompressPayload(r *http.Request) (gzBytes []byte, rawLen int, etag string, err error) {
 	isGzip := strings.Contains(strings.ToLower(r.Header.Get("Content-Encoding")), "gzip")
 	limit := int64(maxRawPayloadBytes)
@@ -263,7 +340,6 @@ func readAndCompressPayload(r *http.Request) (gzBytes []byte, rawLen int, etag s
 		return nil, 0, "", errors.New("同步数据必须是合法 JSON")
 	}
 
-	// Re-compress with gzip best-compression for minimal disk & bandwidth footprint
 	var out bytes.Buffer
 	gw, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
 	if _, err := gw.Write(trimmed); err != nil {
@@ -285,11 +361,12 @@ func (s *SyncServer) writeBundleLocked(h string, gzBytes []byte, rawLen int, eta
 	}
 
 	var prev SyncMeta
-	if rawMeta, err := os.ReadFile(metaPath); err == nil {
+	if cm, _, ok := s.cache.Get(h); ok {
+		prev = cm
+	} else if rawMeta, err := os.ReadFile(metaPath); err == nil {
 		_ = json.Unmarshal(rawMeta, &prev)
 	}
 
-	// Skip redundant disk write when content is byte-identical
 	if prev.Rev > 0 && prev.ETag == etag {
 		if _, err := os.Stat(gzPath); err == nil {
 			return prev, false, nil
@@ -322,10 +399,12 @@ func (s *SyncServer) writeBundleLocked(h string, gzBytes []byte, rawLen int, eta
 		_ = os.Remove(tmpMeta)
 		return SyncMeta{}, false, err
 	}
+	s.cache.Put(h, meta, gzBytes)
 	return meta, true, nil
 }
 
 func (s *SyncServer) handleCreate(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 		return
@@ -337,12 +416,11 @@ func (s *SyncServer) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	var code, h string
 	for tries := 0; tries < 8; tries++ {
 		c, gerr := generateSyncCode()
 		if gerr != nil {
+			s.mu.Unlock()
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "无法生成同步码"})
 			return
 		}
@@ -354,15 +432,19 @@ func (s *SyncServer) handleCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if code == "" {
+		s.mu.Unlock()
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "同步码分配冲突，请重试"})
 		return
 	}
 
 	meta, _, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
+	s.mu.Unlock()
 	if err != nil {
+		s.metrics.RecordEvent("CREATE", h, http.StatusInternalServerError, time.Since(start), 0, 0, clientIP(r), "write failed")
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "写入云端存储失败"})
 		return
 	}
+	s.metrics.RecordEvent("CREATE", h, http.StatusOK, time.Since(start), meta.RawBytes, meta.GzipBytes, clientIP(r), "rev #1")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":        true,
 		"code":      code,
@@ -385,6 +467,7 @@ func extractCodeFromRequest(r *http.Request) string {
 }
 
 func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	if r.Method != http.MethodPost && r.Method != http.MethodPut {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 		return
@@ -402,15 +485,16 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 
 	h := codeHash(code)
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	_, metaPath := s.pathsForHash(h)
 	if _, err := os.Stat(metaPath); errors.Is(err, os.ErrNotExist) {
+		s.mu.Unlock()
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "该同步码不存在，请检查是否输入有误或先创建新同步码"})
 		return
 	}
-
 	meta, changed, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
+	s.mu.Unlock()
 	if err != nil {
+		s.metrics.RecordEvent("PUSH", h, http.StatusInternalServerError, time.Since(start), 0, 0, clientIP(r), "write failed")
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存云端数据失败"})
 		return
 	}
@@ -425,6 +509,9 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 			UpdatedAt: meta.UpdatedAt,
 			ClientID:  clientID,
 		})
+		s.metrics.RecordEvent("PUSH", h, http.StatusOK, time.Since(start), meta.RawBytes, meta.GzipBytes, clientIP(r), "rev #"+itoa64(meta.Rev))
+	} else {
+		s.metrics.RecordEvent("PUSH_SKIP", h, http.StatusOK, time.Since(start), 0, 0, clientIP(r), "unchanged #"+itoa64(meta.Rev))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":        true,
@@ -436,18 +523,81 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *SyncServer) subscribe(h string) (chan sseNotice, func()) {
-	ch := make(chan sseNotice, 8)
+func (s *SyncServer) onlineSSEStats() (totalClients int, activeSlots int) {
+	s.subMu.Lock()
+	defer s.subMu.Unlock()
+	for _, m := range s.subs {
+		if len(m) > 0 {
+			activeSlots++
+			totalClients += len(m)
+		}
+	}
+	return
+}
+
+func (s *SyncServer) slotOnlineCount(h string) int {
+	s.subMu.Lock()
+	defer s.subMu.Unlock()
+	return len(s.subs[h])
+}
+
+func (s *SyncServer) kickSlotSSE(h string) int {
+	s.subMu.Lock()
+	m := s.subs[h]
+	targets := make([]*sseClient, 0, len(m))
+	for c := range m {
+		targets = append(targets, c)
+	}
+	delete(s.subs, h)
+	s.subMu.Unlock()
+	for _, c := range targets {
+		select {
+		case c.ch <- sseNotice{Kicked: true}:
+		default:
+		}
+	}
+	return len(targets)
+}
+
+func (s *SyncServer) subscribe(h, clientID, ip string) (*sseClient, func()) {
+	c := &sseClient{
+		ch:       make(chan sseNotice, 8),
+		clientID: clientID,
+		ip:       ip,
+		joinedAt: time.Now(),
+	}
 	s.subMu.Lock()
 	if s.subs[h] == nil {
-		s.subs[h] = make(map[chan sseNotice]struct{})
+		s.subs[h] = make(map[*sseClient]struct{})
 	}
-	s.subs[h][ch] = struct{}{}
+	// Evict oldest subscriber if a single slot exceeds cap
+	if len(s.subs[h]) >= maxSSEPerSlot {
+		var oldest *sseClient
+		for cur := range s.subs[h] {
+			if oldest == nil || cur.joinedAt.Before(oldest.joinedAt) {
+				oldest = cur
+			}
+		}
+		if oldest != nil {
+			delete(s.subs[h], oldest)
+			select {
+			case oldest.ch <- sseNotice{Kicked: true}:
+			default:
+			}
+		}
+	}
+	s.subs[h][c] = struct{}{}
+	total := 0
+	for _, m := range s.subs {
+		total += len(m)
+	}
 	s.subMu.Unlock()
-	return ch, func() {
+	s.metrics.RecordSSEOnline(total)
+
+	return c, func() {
 		s.subMu.Lock()
 		if m := s.subs[h]; m != nil {
-			delete(m, ch)
+			delete(m, c)
 			if len(m) == 0 {
 				delete(s.subs, h)
 			}
@@ -459,16 +609,18 @@ func (s *SyncServer) subscribe(h string) (chan sseNotice, func()) {
 func (s *SyncServer) broadcastUpdate(h string, notice sseNotice) {
 	s.subMu.Lock()
 	m := s.subs[h]
-	targets := make([]chan sseNotice, 0, len(m))
-	for ch := range m {
-		targets = append(targets, ch)
+	targets := make([]*sseClient, 0, len(m))
+	for c := range m {
+		targets = append(targets, c)
 	}
 	s.subMu.Unlock()
-	for _, ch := range targets {
+	if len(targets) > 0 {
+		s.metrics.RecordBroadcast()
+	}
+	for _, c := range targets {
 		select {
-		case ch <- notice:
+		case c.ch <- notice:
 		default:
-			// Slow subscriber: drop oldest or skip; next push/heartbeat will catch up
 		}
 	}
 }
@@ -489,14 +641,11 @@ func (s *SyncServer) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := codeHash(code)
-	_, metaPath := s.pathsForHash(h)
-	rawMeta, err := os.ReadFile(metaPath)
+	initMeta, _, err := s.loadSlot(h)
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "同步码不存在"})
 		return
 	}
-	var initMeta SyncMeta
-	_ = json.Unmarshal(rawMeta, &initMeta)
 
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{})
@@ -515,8 +664,14 @@ func (s *SyncServer) handleEvents(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("retry: 3000\nevent: ready\ndata: " + string(initPayload) + "\n\n"))
 	flusher.Flush()
 
-	ch, unsub := s.subscribe(h)
-	defer unsub()
+	ip := clientIP(r)
+	cid := strings.TrimSpace(r.URL.Query().Get("client"))
+	c, unsub := s.subscribe(h, cid, ip)
+	s.metrics.RecordEvent("SSE_ON", h, http.StatusOK, 0, 0, 0, ip, cid)
+	defer func() {
+		unsub()
+		s.metrics.RecordEvent("SSE_OFF", h, http.StatusOK, 0, 0, 0, ip, cid)
+	}()
 
 	ticker := time.NewTicker(25 * time.Second)
 	defer ticker.Stop()
@@ -526,7 +681,12 @@ func (s *SyncServer) handleEvents(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-ctx.Done():
 			return
-		case notice := <-ch:
+		case notice := <-c.ch:
+			if notice.Kicked {
+				_, _ = w.Write([]byte("event: kicked\ndata: {}\n\n"))
+				flusher.Flush()
+				return
+			}
 			b, _ := json.Marshal(notice)
 			if _, err := w.Write([]byte("event: update\ndata: " + string(b) + "\n\n")); err != nil {
 				return
@@ -552,15 +712,9 @@ func (s *SyncServer) handleMeta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := codeHash(code)
-	_, metaPath := s.pathsForHash(h)
-	rawMeta, err := os.ReadFile(metaPath)
+	meta, _, err := s.loadSlot(h)
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "同步码不存在"})
-		return
-	}
-	var meta SyncMeta
-	if json.Unmarshal(rawMeta, &meta) != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "元数据损坏"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -574,6 +728,7 @@ func (s *SyncServer) handleMeta(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *SyncServer) handlePull(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	if r.Method != http.MethodGet {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 		return
@@ -585,15 +740,9 @@ func (s *SyncServer) handlePull(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h := codeHash(code)
-	gzPath, metaPath := s.pathsForHash(h)
-	rawMeta, err := os.ReadFile(metaPath)
+	meta, gzData, err := s.loadSlot(h)
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "未找到该同步码对应的云端数据"})
-		return
-	}
-	var meta SyncMeta
-	if json.Unmarshal(rawMeta, &meta) != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "云端元数据异常"})
 		return
 	}
 
@@ -607,22 +756,17 @@ func (s *SyncServer) handlePull(w http.ResponseWriter, r *http.Request) {
 	inm := strings.TrimSpace(r.Header.Get("If-None-Match"))
 	if inm == quotedETag || inm == meta.ETag {
 		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-
-	gzData, err := os.ReadFile(gzPath)
-	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "云端数据文件缺失"})
+		s.metrics.RecordEvent("PULL_304", h, http.StatusNotModified, time.Since(start), meta.RawBytes, 0, clientIP(r), "304 hit #"+itoa64(meta.Rev))
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if strings.Contains(strings.ToLower(r.Header.Get("Accept-Encoding")), "gzip") {
-		// Zero-decompress fast path: stream pre-compressed gzip bytes straight from disk!
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set("Vary", "Accept-Encoding")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(gzData)
+		s.metrics.RecordEvent("PULL", h, http.StatusOK, time.Since(start), meta.RawBytes, len(gzData), clientIP(r), "gzip #"+itoa64(meta.Rev))
 		return
 	}
 
@@ -633,7 +777,8 @@ func (s *SyncServer) handlePull(w http.ResponseWriter, r *http.Request) {
 	}
 	defer gr.Close()
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, gr)
+	n, _ := io.Copy(w, gr)
+	s.metrics.RecordEvent("PULL", h, http.StatusOK, time.Since(start), meta.RawBytes, int(n), clientIP(r), "plain #"+itoa64(meta.Rev))
 }
 
 func itoa64(n int64) string {

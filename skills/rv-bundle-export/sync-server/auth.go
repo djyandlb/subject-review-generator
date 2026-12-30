@@ -226,6 +226,35 @@ func (a *AdminAuth) DeleteSession(sid string) {
 	a.mu.Unlock()
 }
 
+func (a *AdminAuth) CleanupExpired() {
+	now := time.Now()
+	a.mu.Lock()
+	for k, exp := range a.sessions {
+		if now.After(exp) {
+			delete(a.sessions, k)
+		}
+	}
+	for k, v := range a.rate {
+		if now.After(v.resetAt) {
+			delete(a.rate, k)
+		}
+	}
+	a.mu.Unlock()
+}
+
+func (a *AdminAuth) ActiveSessionCount() int {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for _, exp := range a.sessions {
+		if now.Before(exp) {
+			n++
+		}
+	}
+	return n
+}
+
 func (a *AdminAuth) readHashLocked() ([]byte, []byte, bool) {
 	raw, err := os.ReadFile(a.passwordFile)
 	if err != nil {

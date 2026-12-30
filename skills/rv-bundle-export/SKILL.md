@@ -67,14 +67,14 @@ node ./scripts/build-hub.js \
 （若学科分散在不同盘符/目录，改用 `--sources "<目录1>,<目录2>,..."`；若随后要打包在线链接壳 APK，去掉 `--no-apk-btn` 并可传 `--apk-file "<名>.apk" --apk-ver "1.0.0"`；若未启用跨设备同步后端，传 `--no-sync`。）
 
 ### 4. 可选：部署跨设备云同步后端与 `/admin` 管理台（仅当第 2 步确认需要时）
-源码位于 `./sync-server/`（`main.go`、`auth.go`、`admin_web.go`、`web/admin.html`、`go.mod`、`review-sync.service`）：
+源码位于 `./sync-server/`（`main.go`、`auth.go`、`metrics.go`、`admin_web.go`、`web/admin.html`、`go.mod`、`review-sync.service`）：
 - **全自动即时同步架构（免手动点上传、免手动刷新）**：
   - **写路径（前端）**：收藏、错题、做题、进学科写 `rv-last-page`/`rv-last-page-ts`、滚动停顿写 `rvpos:*` 后，经显式操作 **180ms** / 常规 **600ms Trailing Debounce + 3s maxWait + FNV-1a 脏指纹去重** 自动压缩（`CompressionStream('gzip')`）上推；切换标签/锁屏/退出时由 `visibilitychange` + `pagehide` 通过 `fetch(keepalive)` / `navigator.sendBeacon` 强制刷盘必达。
-  - **读路径（实时推送）**：后端提供轻量 SSE 事件通道 `GET /api/sync/events?code=...`（按同步码 SHA-256 哈希内存订阅），任一设备写入新版本后毫秒级广播 `event: update` 给同码其他在线设备；接收端自动走 `If-None-Match` 304 / Gzip 拉取并按键级时间戳 `rv_key_ts` 执行 LWW 同步（增/删/清空精确镜像，含 `rv-last-page` 按时间戳取最新，总集与学科页均仅原地更新变更控件、绝不重播动画；页面切后台自动暂停 SSE 省电，切回前台秒重连并校准）。
-  - **设置按钮三态光环**：未绑定同步码且未点击过设置显示**红色有机水波网状光环**引导点击；点击设置后若绑定同步码即转为**翠绿/黄绿水波网状光环**，若未绑定则动效消失；已绑定弹窗简洁直观，无冗余手动同步按钮。
-- **数据层**：同步码仅以 SHA-256 哈希分桶落盘为 `.json.gz`（Gzip Level 9）+ `.meta.json`，严禁明文保存同步码；拉取零解压透传 gzip 并支持 ETag 304，内置单 IP 限流与 512 KB 压缩体积上限。
-- **管理台 `/admin`**：采用 16 字节随机盐 + 10 万次 SHA-256 迭代哈希落盘 `/opt/review-sync/admin_password`（权限 `0600`，`O_CREATE|O_EXCL` 防并发覆盖），首次访问自动弹出「设置管理员密码」卡片，严禁在环境变量/源码/日志中留存任何明文密码；未认证访问 `/admin/api/*` 严格返回 `401`。
-- **Nginx 反代**：将 `location = /admin` 重定向至 `/admin/`，`location = /api/sync/events` 必须显式配置 `proxy_http_version 1.1`、`proxy_set_header Connection ""`、`proxy_buffering off`、`proxy_read_timeout 3600s`，`location ^~ /admin/` 与 `location ^~ /api/sync/` 反代至 `http://127.0.0.1:18095` 并透传 `X-Forwarded-Proto`。
+  - **读路径（实时推送 + 热点缓存）**：后端内置 256 槽位 `SlotCache` 内存热缓存（`pull`/`meta`/`events` 零磁盘 IO 毫秒直出预压缩 gzip）与轻量 SSE 事件通道 `GET /api/sync/events?code=...`（单槽 32 连接上限 + 25s 心跳），任一设备写入新版本后毫秒级广播 `event: update` 给同码其他在线设备；接收端自动走 `If-None-Match` 304 / Gzip 拉取并按键级时间戳 `rv_key_ts` 执行 LWW 同步（增/删/清空精确镜像，含 `rv-last-page` 按时间戳取最新，总集与学科页均仅原地更新变更控件、绝不重播动画；页面切后台自动暂停 SSE 省电，切回前台秒重连并校准）。
+  - **设置按钮三态光环**：未绑定同步码且未点击过设置显示**红色虹彩丝绸水波网光环**引导点击；点击设置后若绑定同步码即转为**翡翠极光虹彩丝绸水波网光环**，若未绑定则动效消失；已绑定弹窗简洁直观，无冗余手动同步按钮。
+- **数据层与自洁**：同步码仅以 SHA-256 哈希分桶落盘为 `.json.gz`（Gzip Level 9）+ `.meta.json`，严禁明文保存同步码；启动自动清理 `.tmp` 孤儿文件，后台定时清理过期限流桶与过期 Session；内置单 IP 限流与 512 KB 压缩体积上限。
+- **指挥控制台 `/admin`**：采用 16 字节随机盐 + 10 万次 SHA-256 迭代哈希落盘 `/opt/review-sync/admin_password`（权限 `0600`，`O_CREATE|O_EXCL` 防并发覆盖），首次访问自动弹出「设置管理员密码」卡片，严禁留存任何明文密码；未认证访问 `/admin/api/*` 严格返回 `401`。内置 6 格实时 KPI、近 24 小时同步趋势 SVG 图表、全站学科复习热度分布、支持搜索排序/分学科透视/一键踢线/删除的槽位管理表、SSE 实时活动流水，以及运行时指标与一键安全运维工具箱（流式 `.tar.gz` 离线备份导出、清理空槽位、内存 GC）。
+- **Nginx 反代**：将 `location = /admin` 重定向至 `/admin/`，`location = /api/sync/events` 与 `location = /admin/api/events` 必须显式配置 `proxy_http_version 1.1`、`proxy_set_header Connection ""`、`proxy_buffering off`、`proxy_read_timeout 3600s`，`location ^~ /admin/` 与 `location ^~ /api/sync/` 反代至 `http://127.0.0.1:18095` 并透传 `X-Forwarded-Proto`。
 
 ### 5. 联动 APK 打包（仅当第 2 步确认需要时）
 将 `<总集输出目录>` 与刚生成的 `hub-meta.json` 直接交由 `<同级skill:rv-apk-packager>` 完成 APK 封装（继承已确认参数，不再重复提问）。
