@@ -1,0 +1,19 @@
+[Unit]
+Description=Subject Review Hub Cross-Device Sync Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/review-sync
+Environment=LISTEN_ADDR=127.0.0.1:18095
+Environment=DATA_DIR=/opt/review-sync/data
+Environment=PASSWORD_FILE=/opt/review-sync/admin_password
+ExecStart=/opt/review-sync/review-sync
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

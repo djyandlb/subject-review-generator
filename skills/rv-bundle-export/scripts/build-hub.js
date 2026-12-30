@@ -8,6 +8,7 @@
  *
  * 可选参数：
  *   --no-apk-btn        隐藏顶栏「安卓下载」按钮（纯网页总集时推荐）
+ *   --no-sync           隐藏右上角「跨设备同步码」设置按钮（未部署同步后端时使用）
  *   --apk-file <名>     指定 APK 文件名（默认 复习总集.apk）
  *   --apk-ver <版本>    指定按钮悬浮提示版本号（如 1.0）
  *
@@ -30,6 +31,8 @@ function parseArgs(argv) {
     const k = argv[i];
     if (k === '--no-apk-btn') {
       args.noApkBtn = true;
+    } else if (k === '--no-sync') {
+      args.noSync = true;
     } else if (k.startsWith('--') && i + 1 < argv.length) {
       args[k.slice(2)] = argv[++i];
     }
@@ -46,6 +49,7 @@ const SUBJECT_KEEP_FILES = new Set([
 ]);
 
 function copySubjectFilesSync(src, dst) {
+  if (path.resolve(src) === path.resolve(dst)) return;
   fs.mkdirSync(dst, { recursive: true });
   for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
     if (!ent.isFile()) continue;
@@ -230,6 +234,13 @@ function main() {
       .replace(/href="%E5%A4%8D%E4%B9%A0%E6%80%BB%E9%9B%86\.apk"/, `href="${encodedApk}"`)
       .replace(/download="复习总集\.apk"/, `download="${apkFile}"`)
       .replace(/title="下载安卓客户端[^"]*"/, `title="${tipTitle}"`);
+  }
+
+  if (args.noSync) {
+    hubHtml = hubHtml.replace(
+      /<button class="settings-btn" id="btnHubSettings"[\s\S]*?<\/button>/,
+      '<!-- sync settings button omitted (no backend mode) -->'
+    );
   }
 
   fs.writeFileSync(path.join(outDir, 'index.html'), hubHtml, 'utf8');

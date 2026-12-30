@@ -285,6 +285,7 @@ function injectDataIntoHtml(tpl, rawData) {
   html = html.replace(/const STORAGE_FAV = '[^']*'/, () => "const STORAGE_FAV = '" + slug + "_favorites'")
   html = html.replace(/const STORAGE_WRONG = '[^']*'/, () => "const STORAGE_WRONG = '" + slug + "_wrongbook'")
   html = html.replace(/const STORAGE_PROGRESS = '[^']*'/, () => "const STORAGE_PROGRESS = '" + slug + "_progress'")
+  html = html.replace(/const STORAGE_DONE = '[^']*'/, () => "const STORAGE_DONE = '" + slug + "_done'")
 
   return {
     html,

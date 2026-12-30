@@ -11,7 +11,7 @@
  *   questions[type=terminology] → QUESTION_BANK.terminology （term=题干, fullAnswer=答案）
  *   questions[type=essay]       → QUESTION_BANK.essay       （answer=简答要点）
  *
- * 占位替换：{{学科名}} / {{副标题}} / {{学科图标}} / STORAGE_FAV、STORAGE_WRONG、STORAGE_PROGRESS 前缀
+ * 占位替换：{{学科名}} / {{副标题}} / {{学科图标}} / STORAGE_FAV、STORAGE_WRONG、STORAGE_PROGRESS、STORAGE_DONE 前缀
  */
 'use strict'
 const fs = require('fs')
@@ -213,6 +213,9 @@ rep(/const STORAGE_WRONG = '[^']*'/, () => "const STORAGE_WRONG = '" + slug + "_
 if (/const STORAGE_PROGRESS = '[^']*'/.test(tpl)) {
   rep(/const STORAGE_PROGRESS = '[^']*'/, () => "const STORAGE_PROGRESS = '" + slug + "_progress'")
 }
+if (/const STORAGE_DONE = '[^']*'/.test(tpl)) {
+  rep(/const STORAGE_DONE = '[^']*'/, () => "const STORAGE_DONE = '" + slug + "_done'")
+}
 
 const isV3 = tpl.includes('v3 Soft UI') || tpl.includes('--elev-card')
 if (dataHits < 2) {
@@ -306,7 +309,7 @@ const report = [
   '扩展组件: JS ' + creative.jsCount + ' 个 | CSS ' + creative.cssCount + ' 个' + (hasCreative ? '（统一样式已挂载）' : ''),
   'choice: ' + toChoice.length + ' | multi: ' + toMulti.length + ' | truefalse: ' + toTruefalse.length + ' | fill: ' + toFill.length + ' | terminology: ' + toTerminology.length + ' | essay: ' + toEssay.length,
   skipped.length ? '跳过题(非模板六类): ' + skipped.join(', ') : '无跳过题',
-  'localStorage 键: ' + slug + '_favorites / ' + slug + '_wrongbook' + (isV3 ? ' / ' + slug + '_progress' : ''),
+  'localStorage 键: ' + slug + '_favorites / ' + slug + '_wrongbook' + (isV3 ? ' / ' + slug + '_progress / ' + slug + '_done' : ''),
   '公式: math ' + mathCount + ' 条（KaTeX ' + (katexLoaded ? 'MathML' : '未载入') + '）| 结构式: chem ' + chemCount + ' 条（SVG）| 电路图: circuit ' + circuitCount + ' 条（透明 SVG）',
   unresolvedRefs.length ? '未解析占位符: ' + unresolvedRefs.join(', ') : '未解析占位符: 无'
 ].join('\n')

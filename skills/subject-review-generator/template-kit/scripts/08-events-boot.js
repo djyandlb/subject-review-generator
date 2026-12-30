@@ -41,6 +41,45 @@ function handleFavoritesToggle() {
 }
 function handleSidebarClick(e) {
   const target = e.target;
+  const qcatHeader = target.closest('.sidebar-qcat-header');
+  if (qcatHeader) {
+    state.sidebarMode = 'question';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
+    const qcatDiv = qcatHeader.closest('.sidebar-qcat');
+    const qcid = qcatDiv ? qcatDiv.dataset.qcatId : '';
+    if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
+    if (String(state.activeQuestionChapterId || '') === String(qcid) && state.questionTab !== 'wrongbook') {
+      if (state.expandedQuestionCategories.has(qcid)) state.expandedQuestionCategories.delete(qcid);
+      else state.expandedQuestionCategories.add(qcid);
+    } else {
+      state.expandedQuestionCategories.add(qcid);
+    }
+    state.activeQuestionChapterId = qcid;
+    if (state.questionTab === 'wrongbook') state.questionTab = 'all';
+    if (window.innerWidth <= 767) closeMobileSidebar();
+    renderAll();
+    return;
+  }
+  const qsub = target.closest('.sidebar-qsub');
+  if (qsub) {
+    e.stopPropagation();
+    if (qsub.classList.contains('is-empty-sub')) return;
+    state.sidebarMode = 'question';
+    state.activeCreativeTab = null;
+    if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
+    syncModeToggleUI();
+    state.activeQuestionChapterId = qsub.dataset.qcatId || null;
+    state.questionTab = qsub.dataset.qsubType || 'all';
+    if (state.activeQuestionChapterId) {
+      if (!state.expandedQuestionCategories) state.expandedQuestionCategories = new Set();
+      state.expandedQuestionCategories.add(state.activeQuestionChapterId);
+    }
+    if (window.innerWidth <= 767) closeMobileSidebar();
+    renderAll();
+    return;
+  }
   const header = target.closest('.sidebar-category-header');
   if (header) {
     const wasOtherMode = state.sidebarMode !== 'knowledge';
@@ -88,9 +127,9 @@ function handleSidebarClick(e) {
     state.activeCreativeTab = null;
     if (dom.btnEnhance) dom.btnEnhance.classList.remove('active');
     syncModeToggleUI();
-    state.questionTab = qtab.dataset.qt;
-    if (state.questionTab === 'wrongbook') {
-      state.activeCategoryId = null;
+    state.questionTab = qtab.dataset.qt || 'all';
+    if (state.questionTab === 'wrongbook' || state.questionTab === 'all') {
+      state.activeQuestionChapterId = null;
     }
     if (window.innerWidth <= 767) closeMobileSidebar();
     renderAll();
@@ -100,6 +139,18 @@ function handleSidebarClick(e) {
 function handleMainClick(e) {
   const starBtn = e.target.closest('[data-star-concept]');
   if (starBtn) { e.stopPropagation(); handleFavoriteConcept(starBtn.dataset.starConcept); return; }
+  const qStarBtn = e.target.closest('[data-star-question]');
+  if (qStarBtn) { e.stopPropagation(); handleFavoriteQuestion(qStarBtn.dataset.starQuestion, qStarBtn); return; }
+  const qFilterBtn = e.target.closest('[data-qfilter-type]');
+  if (qFilterBtn) {
+    state.questionTab = qFilterBtn.dataset.qfilterType || 'all';
+    renderAll();
+    return;
+  }
+  const chapQuizBtn = e.target.closest('[data-quiz-chap]');
+  if (chapQuizBtn) { openQuizModal({ chapterId: chapQuizBtn.dataset.quizChap }); return; }
+  const wrongQuizBtn = e.target.closest('[data-quiz-wrong]');
+  if (wrongQuizBtn) { openQuizModal({ source: 'wrong' }); return; }
   const card = e.target.closest('.concept-card');
   if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); return; }
   const opt = e.target.closest('.question-option');
@@ -119,6 +170,7 @@ function handleMainClick(e) {
       o.style.pointerEvents = 'none';
     });
     /* 主区点选判错同样要收进错题本，否则只有弹窗刷题的错题会被记录 */
+    markQuestionDone(q.id);
     if (chosen !== correct) addToWrongBook(q.id);
     const reveal = qItem.querySelector('.question-answer-reveal');
     if (reveal) reveal.classList.add('show');
@@ -140,6 +192,7 @@ function handleMainClick(e) {
       if (valTrue === chosenTrue && chosenTrue !== answerTrue) b.classList.add('selected-wrong');
       b.style.pointerEvents = 'none';
     });
+    markQuestionDone(q.id);
     if (chosenTrue !== answerTrue) addToWrongBook(q.id);
     const reveal = qItem.querySelector('.question-answer-reveal');
     if (reveal) reveal.classList.add('show');
@@ -177,6 +230,7 @@ function handleMainClick(e) {
       tf.className = 'multi-result-tip ' + (isCorrect ? 'is-correct' : 'is-wrong');
       tf.textContent = tip;
     }
+    markQuestionDone(q.id);
     if (!isCorrect) addToWrongBook(q.id);
     checkBtn.disabled = true;
     return;
@@ -345,6 +399,7 @@ function init() {
   initDom();
   loadFavorites();
   loadWrongBook();
+  loadDoneQuestions();
   loadProgress();
   syncModeToggleUI();
   updateFavCount();
@@ -412,4 +467,5 @@ function init() {
   initTableHorizontalScroll();
   renderAll();
   resumeStudyFocus();
+  autoCloudSyncPullOnBoot();
 }

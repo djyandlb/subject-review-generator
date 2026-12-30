@@ -222,7 +222,7 @@
 }
 .modal-overlay.show{display:flex;animation:fade-in var(--duration-normal) var(--ease) both}
 .modal{
-  width:90%;max-width:620px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;
+  width:90%;max-width:660px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;
   background:var(--bg-card);border-radius:var(--radius-lg);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
   box-shadow:var(--elev-4);
@@ -282,6 +282,144 @@
 .quiz-score{text-align:center;padding:36px var(--space-4);animation:switch-in var(--duration-normal) var(--ease) both}
 .quiz-score-value{font-size:2.75rem;font-weight:700;font-family:var(--font-heading);color:var(--color-accent);text-shadow:0 8px 24px rgba(var(--accent-rgb),0.2)}
 .quiz-score-label{font-size:1rem;color:var(--text-light);margin-top:var(--space-2)}
+
+/* ---------- v4 习题章节手风琴 / 题目章节标签 / 新版 Soft UI 刷题弹窗 ---------- */
+.sidebar-qcat.is-empty-qcat .sidebar-category-header{opacity:.62}
+.sidebar-qsub{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sidebar-qsub .qsub-count{
+  font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:999px;
+  background:rgba(var(--header-rgb),0.06);color:var(--text-muted);font-variant-numeric:tabular-nums;
+}
+.sidebar-qsub.active .qsub-count{background:rgba(var(--accent-rgb),0.16);color:var(--color-accent)}
+.sidebar-qsub.is-empty-sub{opacity:.55;cursor:default;pointer-events:none;font-size:.76rem}
+
+.question-header-top{display:flex;flex-direction:column;gap:10px;width:100%}
+.qtype-filter-bar{
+  display:flex;flex-wrap:wrap;gap:7px;align-items:center;
+}
+.qtype-pill{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;
+  font-size:.78rem;font-weight:600;color:var(--text-light);
+  background:var(--bg-card);border:1px solid var(--color-border-soft);
+  box-shadow:var(--elev-1);cursor:pointer;transition:all var(--transition-fast);
+}
+.qtype-pill:hover{border-color:rgba(var(--accent-rgb),0.32);color:var(--color-accent)}
+.qtype-pill.active{
+  color:var(--color-on-header);border-color:transparent;
+  background:linear-gradient(135deg,var(--color-accent),var(--color-primary));
+  box-shadow:0 4px 12px rgba(var(--accent-rgb),0.26);
+}
+.qtype-pill-num{font-size:.72rem;opacity:.85;font-variant-numeric:tabular-nums}
+.btn-chap-quiz{
+  margin-left:10px;padding:3px 11px;border-radius:999px;font-size:.74rem;font-weight:600;
+  color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 11%,var(--bg-card));
+  border:1px solid rgba(var(--accent-rgb),0.24);cursor:pointer;transition:all var(--transition-fast);
+}
+.btn-chap-quiz:hover{background:var(--color-accent);color:var(--color-on-header)}
+.btn-wb-clear,.btn-wb-remove{
+  margin-left:8px;padding:3px 11px;border:1px solid rgba(220,38,38,.4);color:#dc2626;
+  border-radius:999px;font-size:.74rem;font-weight:600;cursor:pointer;background:transparent;
+}
+.btn-wb-remove{margin-left:0;margin-top:8px}
+
+.qcard-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;
+}
+.qcard-meta-tags{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.qcard-type-tag,.qcard-chap-tag,.qcard-done-tag{
+  display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:600;
+}
+.qcard-type-tag{background:color-mix(in srgb,var(--color-accent) 12%,var(--bg-card));color:var(--color-accent)}
+.qcard-chap-tag{background:var(--bg-soft);color:var(--text-muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qcard-done-tag{background:var(--color-correct-bg);color:var(--color-correct-text)}
+.qcard-star{width:28px;height:28px;min-width:28px;border-radius:8px;font-size:.92rem;flex-shrink:0}
+
+/* 新版 Soft UI 刷题配置弹窗 */
+.qm-setup{display:flex;flex-direction:column;gap:14px}
+.qm-section{
+  padding:12px 13px;border-radius:var(--radius-md);
+  background:var(--bg-soft);border:1px solid var(--color-border-soft);
+}
+.qm-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.qm-sec-title{font-size:.8rem;font-weight:700;color:var(--color-primary);letter-spacing:.02em}
+.qm-sec-tools{display:flex;gap:6px}
+.qm-mini-btn{
+  padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:600;color:var(--text-light);
+  background:var(--bg-card);border:1px solid var(--color-border-soft);cursor:pointer;
+  transition:all var(--transition-fast);
+}
+.qm-mini-btn:hover{border-color:rgba(var(--accent-rgb),0.36);color:var(--color-accent)}
+.qm-chip-grid{display:flex;flex-wrap:wrap;gap:7px}
+.qm-chap-grid{max-height:132px;overflow-y:auto;padding-right:2px}
+.qm-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;
+  font-size:.77rem;font-weight:600;color:var(--text-light);
+  background:var(--bg-card);border:1px solid var(--color-border-soft);
+  box-shadow:var(--elev-1);cursor:pointer;transition:all var(--transition-fast);max-width:100%;
+}
+.qm-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.qm-chip-cnt{
+  font-size:.7rem;padding:1px 6px;border-radius:999px;
+  background:rgba(var(--header-rgb),0.07);color:var(--text-muted);font-variant-numeric:tabular-nums;
+}
+.qm-chip.is-on{
+  color:var(--color-primary);border-color:rgba(var(--accent-rgb),0.45);
+  background:color-mix(in srgb,var(--color-accent) 13%,var(--bg-card));
+  box-shadow:0 3px 10px rgba(var(--accent-rgb),0.15);
+}
+.qm-chip.is-on .qm-chip-cnt{background:var(--color-accent);color:var(--color-on-header)}
+.qm-chip.is-zero{opacity:.42}
+
+.qm-seg-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.qm-seg-btn{
+  padding:7px 8px;border-radius:10px;font-size:.77rem;font-weight:600;color:var(--text-light);
+  background:var(--bg-card);border:1px solid var(--color-border-soft);
+  box-shadow:var(--elev-1);cursor:pointer;transition:all var(--transition-fast);
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
+}
+.qm-seg-btn.is-on{
+  color:var(--color-on-header);border-color:transparent;
+  background:linear-gradient(135deg,var(--color-accent),var(--color-primary));
+  box-shadow:0 4px 12px rgba(var(--accent-rgb),0.26);
+}
+.qm-src-cnt{font-size:.7rem;opacity:.85;font-variant-numeric:tabular-nums}
+
+.qm-row-2{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
+.qm-count-row,.qm-mode-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qm-cnt-pill{
+  height:32px;padding:0 11px;border-radius:9px;font-size:.78rem;font-weight:600;
+  color:var(--text-light);background:var(--bg-card);border:1px solid var(--color-border-soft);
+  box-shadow:var(--elev-1);cursor:pointer;transition:all var(--transition-fast);
+}
+.qm-cnt-pill.is-on{
+  color:var(--color-on-header);border-color:transparent;
+  background:linear-gradient(135deg,var(--color-accent),var(--color-primary));
+}
+.qm-cnt-input{
+  width:64px;height:32px;padding:0 8px;border-radius:9px;font-size:.82rem;font-weight:600;text-align:center;
+  border:1px solid var(--color-border);background:var(--bg-card);color:var(--text-main);outline:none;
+  font-variant-numeric:tabular-nums;
+}
+.qm-cnt-input:focus{border-color:rgba(var(--accent-rgb),0.5);box-shadow:var(--focus-ring)}
+.qm-hit-info{font-size:.8rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.qm-foot-btns{display:flex;align-items:center;gap:8px}
+.qm-q-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.question-option.is-picked,.question-tf-btn.is-picked{
+  border-color:rgba(var(--accent-rgb),0.6);background:color-mix(in srgb,var(--color-accent) 14%,var(--bg-card));
+  color:var(--color-primary);font-weight:650;
+}
+.qm-self-row{margin-top:12px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.qm-wrong-list{margin-top:12px;text-align:left;max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.qm-wrong-card{
+  padding:9px 11px;border-radius:var(--radius-sm);background:var(--bg-soft);
+  border:1px solid var(--color-border-soft);font-size:.8rem;line-height:1.5;
+}
+.qm-wrong-stem{color:var(--text-main);font-weight:600;margin-bottom:3px}
+.qm-wrong-ans{color:var(--color-correct-text);font-weight:600;font-size:.77rem}
+@media (max-width: 640px) {
+  .qm-seg-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qm-row-2{grid-template-columns:1fr}
+}
 
 @keyframes switch-in{from{opacity:0}to{opacity:1}}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}

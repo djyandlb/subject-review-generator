@@ -64,6 +64,58 @@ function getQuestionBank() {
   return (typeof QUESTION_BANK !== 'undefined') ? QUESTION_BANK : { choice:[], multi:[], truefalse:[], terminology:[], fill:[], essay:[] };
 }
 
+/** 将任意题目精准归属到知识点章节 ID（与 KNOWLEDGE_CATEGORIES 100% 一一对应） */
+function resolveQuestionChapterId(q) {
+  if (!q) return '';
+  const cats = getCategories();
+  if (!cats.length) return String(q.chapter || '').trim();
+  const raw = String(q.chapter || q.categoryId || '').trim();
+  if (raw) {
+    for (let i = 0; i < cats.length; i++) {
+      if (String(cats[i].id) === raw) return String(cats[i].id);
+    }
+    for (let i = 0; i < cats.length; i++) {
+      if (String(cats[i].name || '').trim() === raw) return String(cats[i].id);
+    }
+    const prefix = raw.split(/\s+/)[0];
+    for (let i = 0; i < cats.length; i++) {
+      const cn = String(cats[i].name || '').trim();
+      if (cn.indexOf(raw) >= 0 || raw.indexOf(cn) >= 0 || (prefix && cn.split(/\s+/)[0] === prefix)) {
+        return String(cats[i].id);
+      }
+    }
+  }
+  if (q.cardId) {
+    const c = getConceptById(q.cardId);
+    if (c && c.chapterId) return String(c.chapterId);
+  }
+  return raw;
+}
+function getQuestionChapterName(qOrId) {
+  const cid = (qOrId && typeof qOrId === 'object') ? resolveQuestionChapterId(qOrId) : String(qOrId || '');
+  const cat = getCategoryById(cid);
+  return cat ? cat.name : (cid || '未分类章节');
+}
+function getAllQuestionsFlat() {
+  const bank = getQuestionBank();
+  const out = [];
+  const seen = new Set();
+  const pushType = function (t) {
+    const list = bank[t] || [];
+    for (let i = 0; i < list.length; i++) {
+      const q = list[i];
+      if (!q) continue;
+      const key = t + ':' + (q.id || i);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(Object.assign({}, q, { _type: t, _chapterId: resolveQuestionChapterId(q) }));
+    }
+  };
+  for (const t of QUESTION_TYPE_ORDER) pushType(t);
+  for (const t of Object.keys(bank)) { if (QUESTION_TYPE_ORDER.indexOf(t) < 0) pushType(t); }
+  return out;
+}
+
 /** 判断题答案归一化
  *  数据层历史写法有 '对'/'错'、'正确'/'错误'、'√'/'×'、'T'/'F'、true/false、1/0 多种，
  *  渲染与判分必须统一走这里，禁止直接拿 '对' 与布尔值比较。 */
@@ -168,6 +220,7 @@ function loadFavorites() {
 }
 function saveFavorites() {
   try { localStorage.setItem(STORAGE_FAV, JSON.stringify(state.favorites)); } catch (e) {}
+  scheduleCloudSyncPush();
 }
 function isFavorite(id) { return state.favorites.includes(id); }
 function toggleFavorite(id) {
@@ -206,10 +259,14 @@ function loadProgress() {
     if (typeof p.questionTab === 'string') state.questionTab = p.questionTab;
     if (p.activeCategoryId !== undefined) state.activeCategoryId = p.activeCategoryId;
     if (p.activeSubcategoryId !== undefined) state.activeSubcategoryId = p.activeSubcategoryId;
+    if (p.activeQuestionChapterId !== undefined) state.activeQuestionChapterId = p.activeQuestionChapterId;
     if (p.masteryFilter !== undefined) state.masteryFilter = p.masteryFilter;
     if (p.selectedDetail && typeof p.selectedDetail === 'object') state.selectedDetail = p.selectedDetail;
     if (Array.isArray(p.expandedCategories)) {
       state.expandedCategories = new Set(p.expandedCategories.filter(Boolean));
+    }
+    if (Array.isArray(p.expandedQuestionCategories)) {
+      state.expandedQuestionCategories = new Set(p.expandedQuestionCategories.filter(Boolean));
     }
     // Do not force-open chapters: collapsed/expanded is exactly what user left
   } catch (e) {}
@@ -222,12 +279,15 @@ function saveProgress() {
       questionTab: state.questionTab,
       activeCategoryId: state.activeCategoryId,
       activeSubcategoryId: state.activeSubcategoryId,
+      activeQuestionChapterId: state.activeQuestionChapterId,
       masteryFilter: state.masteryFilter,
       selectedDetail: state.selectedDetail,
       expandedCategories: Array.from(state.expandedCategories),
+      expandedQuestionCategories: Array.from(state.expandedQuestionCategories),
       updatedAt: Date.now()
     }));
   } catch (e) {}
+  scheduleCloudSyncPush();
 }
 function syncModeToggleUI() {
   document.querySelectorAll('.sidebar-mode-btn').forEach(function (b) {
@@ -324,6 +384,159 @@ function loadWrongBook() {
 }
 function saveWrongBook() {
   try { localStorage.setItem(STORAGE_WRONG, JSON.stringify(state.wrongBook)); } catch (e) {}
+  scheduleCloudSyncPush();
+}
+function getDoneStorageKey() {
+  if (typeof STORAGE_DONE === 'string' && STORAGE_DONE) return STORAGE_DONE;
+  return String(STORAGE_PROGRESS || 'review_progress').replace(/_progress$/, '_done');
+}
+function loadDoneQuestions() {
+  try {
+    const raw = localStorage.getItem(getDoneStorageKey());
+    state.doneQuestions = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(state.doneQuestions)) state.doneQuestions = [];
+  } catch (e) { state.doneQuestions = []; }
+}
+function saveDoneQuestions() {
+  try { localStorage.setItem(getDoneStorageKey(), JSON.stringify(state.doneQuestions)); } catch (e) {}
+  scheduleCloudSyncPush();
+}
+function markQuestionDone(qid) {
+  if (!qid) return;
+  if (!Array.isArray(state.doneQuestions)) state.doneQuestions = [];
+  if (state.doneQuestions.indexOf(qid) < 0) {
+    state.doneQuestions.push(qid);
+    saveDoneQuestions();
+  }
+}
+function isQuestionDone(qid) {
+  return Array.isArray(state.doneQuestions) && state.doneQuestions.indexOf(qid) >= 0;
+}
+function handleFavoriteQuestion(qid, btnEl) {
+  if (!qid) return;
+  toggleFavorite('q_' + qid);
+  const on = isFavorite('q_' + qid);
+  document.querySelectorAll('[data-star-question="' + qid + '"]').forEach(function (btn) {
+    btn.classList.toggle('favorited', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? '取消收藏本题' : '收藏本题';
+  });
+}
+
+/* ================= 学科页静默云端同步钩子（复用总集同步码） ================= */
+var _rvSyncPushTimer = null;
+function _rvIsSyncKey(k) {
+  if (!k) return false;
+  return /_(favorites|wrongbook|progress|done)$/.test(k) || k === 'rv-last-page' || k.indexOf('rvpos:') === 0 || k.indexOf('rvposd:') === 0;
+}
+function _rvGetSyncApi() {
+  if (typeof window.__RV_SYNC_API__ === 'string') return window.__RV_SYNC_API__;
+  return location.protocol === 'file:' ? '' : '/api/sync';
+}
+function _rvGzipBytes(str) {
+  if (typeof CompressionStream === 'function' && typeof TextEncoder === 'function') {
+    try {
+      var cs = new CompressionStream('gzip');
+      var w = cs.writable.getWriter();
+      w.write(new TextEncoder().encode(str));
+      w.close();
+      return new Response(cs.readable).arrayBuffer().then(function (b) { return { body: b, gzip: true }; });
+    } catch (e) {}
+  }
+  return Promise.resolve({ body: str, gzip: false });
+}
+function scheduleCloudSyncPush() {
+  var api = _rvGetSyncApi();
+  if (!api || !window.fetch) return;
+  var code = '';
+  try {
+    if (localStorage.getItem('rv_sync_auto') === '0') return;
+    code = (localStorage.getItem('rv_sync_code') || '').trim();
+  } catch (e) { return; }
+  if (!code) return;
+  clearTimeout(_rvSyncPushTimer);
+  _rvSyncPushTimer = setTimeout(function () {
+    var data = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!_rvIsSyncKey(k)) continue;
+        var raw = localStorage.getItem(k);
+        if (raw == null || raw === '') continue;
+        try { data[k] = JSON.parse(raw); } catch (e) { data[k] = raw; }
+      }
+    } catch (e) { return; }
+    _rvGzipBytes(JSON.stringify({ v: 1, ts: Date.now(), data: data })).then(function (enc) {
+      var h = { 'Content-Type': 'application/json', 'X-Sync-Code': code };
+      if (enc.gzip) h['Content-Encoding'] = 'gzip';
+      return fetch(api + '/push', { method: 'POST', headers: h, body: enc.body, cache: 'no-store', keepalive: true });
+    }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
+      if (d && d.etag) {
+        try {
+          localStorage.setItem('rv_sync_etag', d.etag);
+          localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
+        } catch (e) {}
+      }
+    }).catch(function () {});
+  }, 2400);
+}
+function autoCloudSyncPullOnBoot() {
+  var api = _rvGetSyncApi();
+  if (!api || !window.fetch) return;
+  var code = '', prevEtag = '';
+  try {
+    if (localStorage.getItem('rv_sync_auto') === '0') return;
+    code = (localStorage.getItem('rv_sync_code') || '').trim();
+    prevEtag = localStorage.getItem('rv_sync_etag') || '';
+  } catch (e) { return; }
+  if (!code) return;
+  var headers = { 'X-Sync-Code': code };
+  if (prevEtag) headers['If-None-Match'] = '"' + prevEtag + '"';
+  fetch(api + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function (r) {
+    if (r.status === 304 || !r.ok) return null;
+    var etag = (r.headers.get('ETag') || '').replace(/"/g, '');
+    var meta = {
+      rev: parseInt(r.headers.get('X-Sync-Rev') || '0', 10) || 0,
+      etag: etag,
+      updatedAt: parseInt(r.headers.get('X-Sync-Updated') || '0', 10) || Date.now(),
+      gzipBytes: parseInt(r.headers.get('X-Sync-Gzip-Bytes') || '0', 10) || 0,
+      rawBytes: parseInt(r.headers.get('X-Sync-Raw-Bytes') || '0', 10) || 0
+    };
+    return r.json().then(function (bundle) { return { bundle: bundle, meta: meta }; });
+  }).then(function (res) {
+    if (!res || !res.bundle || !res.bundle.data) return;
+    var remote = res.bundle.data;
+    Object.keys(remote).forEach(function (k) {
+      if (!_rvIsSyncKey(k)) return;
+      var rv = remote[k];
+      var lraw = null;
+      try { lraw = localStorage.getItem(k); } catch (e) {}
+      var lv = null;
+      if (lraw != null) { try { lv = JSON.parse(lraw); } catch (e) { lv = lraw; } }
+      if (/_(favorites|wrongbook|done)$/.test(k) && Array.isArray(rv)) {
+        var seen = {}, merged = [];
+        (Array.isArray(lv) ? lv : []).concat(rv).forEach(function (x) {
+          var sx = String(x);
+          if (!seen[sx]) { seen[sx] = 1; merged.push(x); }
+        });
+        try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+      } else if (/_progress$/.test(k) && rv && typeof rv === 'object') {
+        var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : 0;
+        var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : 1;
+        if (rt >= lt) { try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {} }
+      }
+    });
+    try {
+      if (res.meta.etag) localStorage.setItem('rv_sync_etag', res.meta.etag);
+      localStorage.setItem('rv_sync_meta', JSON.stringify(res.meta));
+    } catch (e) {}
+    loadFavorites();
+    loadWrongBook();
+    loadDoneQuestions();
+    updateFavCount();
+    if (typeof renderSidebar === 'function') renderSidebar();
+    if (typeof renderMain === 'function') renderMain();
+  }).catch(function () {});
 }
 function addToWrongBook(qid) {
   if (!qid) return;

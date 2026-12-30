@@ -6,8 +6,8 @@
 
 | 交付形态 | 负责技能 | 核心特点 |
 | --- | --- | --- |
-| **单科离线复习网页** | `subject-review-generator` + 工位子技能 | 双击即开单文件 HTML；内联 KaTeX MathML 公式、PubChem+ChEBI+RDKit 校验化学结构式、内置 Schemdraw 纯透明电路图、六类题型、错题本与可选 `RV_KIT` 互动组件 |
-| **多学科复习总集** | `rv-bundle-export` | 沿用复习页 Soft UI 设计，自动读取各科真实主题色与考点/题量，支持筛选搜索、柔和续读条、`refresh.ps1` 一键刷新与错题/清单打印导出 |
+| **单科离线复习网页** | `subject-review-generator` + 工位子技能 | 双击即开单文件 HTML；内联 KaTeX MathML 公式、PubChem+ChEBI+RDKit 校验化学结构式、内置 Schemdraw 纯透明电路图、与知识点 1:1 对应的章节手风琴习题、Soft UI 多维刷题模式（即时解析/模拟测验）、错题本与可选 `RV_KIT` 互动组件 |
+| **多学科复习总集 & 云同步** | `rv-bundle-export` | 沿用复习页 Soft UI 设计，自动读取各科真实主题色与考点/题量，支持筛选搜索、柔和续读条、`refresh.ps1` 一键刷新与打印导出；**按需可选**轻量 Go 跨设备同步后端（右上角「跨设备同步码」+ Gzip/ETag 304 省流 + `/admin` 无明文管理台） |
 | **原生 Android APK** | `rv-apk-packager` | 零 Gradle、零第三方库；支持**纯离线内置网页**与**在线链接壳**双模式（3 线程并发同步、ETag 304 省流、同源 Soft UI 工具面板、齐帧涟漪日夜动效、固定总集首页与逐层返回） |
 
 ---
@@ -45,7 +45,7 @@ bash install.sh ~/.claude/skills
 /rv-apk-packager 把 E:\复习总集 打包成在线链接壳 APK，地址 https://review.example.com/
 ```
 
-**极简协作节奏**：生成单科网页时，Agent 开场直接提取建模，仅在 `data.json` 通读完成后的**第 3 步头脑风暴**向你确认一次（是否增加学科互动组件、配色风格、是否需要 APK），确认后自动跑完全部构建、验题、四道脚本质检与视觉打磨。
+**极简协作节奏**：生成单科网页时，Agent 开场直接提取建模，仅在 `data.json` 通读完成后的**第 3 步头脑风暴**向你确认一次（是否增加学科互动组件、配色风格、是否需要创建跨设备云同步后端、是否需要 APK），确认后自动跑完全部构建、验题、四道脚本质检与视觉打磨。
 
 ### 3. 单科交付产物（生成于资料目录 `<学科名>/` 下）
 
@@ -91,10 +91,10 @@ bash install.sh ~/.claude/skills
 
 | 步骤 | 所属阶段 | 负责工位 | 核心动作与硬性闸门 |
 | :---: | --- | --- | --- |
-| **0** | 准备 | 读护栏 | 通读 `GUARDRAILS.md`（`#1–#84` + `P1–P3`）明确红线 |
+| **0** | 准备 | 读护栏 | 通读 `GUARDRAILS.md`（`#1–#86` + `P1–P3`）明确红线 |
 | **1** | 准备 | 初始化 | 建立 `data/{raw,processed,sample,temporary}` 与 `<学科名>/`，预置 v3 模板副本 |
 | **2** | 建模 | `rv-doc-extractor` + `rv-data-builder` | 多格式提取清洗 → 知识建模 → `check-extraction` / `check-categories` / `check-formulas` 全 PASS |
-| **3** | **确认点** | **头脑风暴（必停）** | 通读 `data.json` 后一次性确认：互动组件建议、配色风格、是否打包 Android APK 及形态/链接 |
+| **3** | **确认点** | **头脑风暴（必停）** | 通读 `data.json` 后一次性确认：互动组件建议、配色风格、是否需要跨设备云同步后端、是否打包 Android APK 及形态/链接 |
 | **4** | 精修 | `rv-content-refiner` | 正文微结构化（概述+小节短项）+ 原位增强块 + 化学式（RDKit）与电路图（Schemdraw）矢量出图 |
 | **5** | 题库 | `rv-quiz-designer` | `isKey` 100% 覆盖出六类题型，均衡选项分布并校验解析质量 |
 | **6** | 审题 | `rv-answer-verifier` | 逐题原文 + 联网双源核对，修正错误并产出 `answer-audit.md` |
@@ -158,7 +158,7 @@ node skills/rv-apk-packager/scripts/scaffold-apk.js --mode remote --source <总�
 
 ### 3. 持续成长文档
 
-- [`GUARDRAILS.md`](skills/subject-review-generator/docs/GUARDRAILS.md)：永久编号护栏清单（当前 **`#1–#84`** 与组件范式 **`P1–P3`**），只顺延追加、不删改历史编号。
+- [`GUARDRAILS.md`](skills/subject-review-generator/docs/GUARDRAILS.md)：永久编号护栏清单（当前 **`#1–#86`** 与组件范式 **`P1–P3`**），只顺延追加、不删改历史编号。
 - [`EVOLUTION.md`](skills/subject-review-generator/docs/EVOLUTION.md)：重大架构演进与真机踩坑复盘档案。
 - [`manifest.json`](skills/subject-review-generator/modules/manifest.json)：跨学科可复用模块注册表。
 

@@ -40,25 +40,71 @@ function renderKnowledgeSidebar() {
 function renderQuestionSidebar() {
   if (dom.sidebarTree) dom.sidebarTree.classList.add('hidden');
   if (dom.sidebarQuestionTabs) dom.sidebarQuestionTabs.classList.remove('hidden');
-  const bank = getQuestionBank();
+  const categories = getCategories();
+  const allQuestions = getAllQuestionsFlat();
   const wbCount = state.wrongBook.length;
-  /* 题型入口动态生成：从题库实际存在的题型生成入口（有几种题型几个入口，0 题自动隐藏） */
   const TYPE_META = {
     choice: { label: '选择题', icon: '📋' }, multi: { label: '多选题', icon: '🔢' },
     truefalse: { label: '判断题', icon: '✅' }, terminology: { label: '名词解释', icon: '📖' },
     fill: { label: '填空题', icon: '✍️' }, essay: { label: '简答题', icon: '📝' },
   };
-  const tabs = Object.keys(bank).filter(k => (bank[k] || []).length > 0).map(k => ({ id: k, count: (bank[k] || []).length, ...(TYPE_META[k] || { label: k, icon: '📋' }) }));
-  let html = '<div class="sidebar-heading">题型分类</div>';
-  for (const tab of tabs) {
-    const isActive = state.questionTab === tab.id;
-    html += '<div class="sidebar-qtab ' + (isActive ? 'active' : '') + '" data-qt="' + tab.id + '">';
-    html += '<span class="qtab-icon" aria-hidden="true">' + tab.icon + '</span>';
-    html += '<span class="qtab-label">' + tab.label + '</span>';
-    html += '<span class="qtab-count">' + tab.count + '</span>';
-    html += '</div>';
+
+  /* 预先按章节和题型统计计数，确保与知识点章节 100% 一一对应 */
+  const byChap = {};
+  for (let i = 0; i < allQuestions.length; i++) {
+    const q = allQuestions[i];
+    const cid = String(q._chapterId || '');
+    if (!byChap[cid]) byChap[cid] = { total: 0, byType: {} };
+    byChap[cid].total++;
+    byChap[cid].byType[q._type] = (byChap[cid].byType[q._type] || 0) + 1;
   }
-  // Wrong book tab
+
+  let html = '<div class="sidebar-heading">习题章节</div>';
+
+  /* 全部题目入口 */
+  const isAllActive = state.questionTab !== 'wrongbook' && !state.activeQuestionChapterId;
+  html += '<div class="sidebar-qtab ' + (isAllActive ? 'active' : '') + '" data-qt="all" data-qcat-id="">';
+  html += '<span class="qtab-icon" aria-hidden="true">📚</span>';
+  html += '<span class="qtab-label">全部题目</span>';
+  html += '<span class="qtab-count">' + allQuestions.length + '</span>';
+  html += '</div>';
+
+  /* 按知识点章节生成完全同款手风琴折叠树 */
+  const qExpanded = state.expandedQuestionCategories || new Set();
+  for (let i = 0; i < categories.length; i++) {
+    const cat = categories[i];
+    const cid = String(cat.id);
+    const stat = byChap[cid] || { total: 0, byType: {} };
+    const isActive = state.questionTab !== 'wrongbook' && String(state.activeQuestionChapterId || '') === cid;
+    const isExpanded = qExpanded.has(cid);
+    html += '<div class="sidebar-category sidebar-qcat ' + (isActive ? 'active' : '') + ' ' + (isExpanded ? 'expanded' : '') + (stat.total === 0 ? ' is-empty-qcat' : '') + '" data-qcat-id="' + cid + '">';
+    html += '<div class="sidebar-category-header sidebar-qcat-header">';
+    html += '<span class="sidebar-arrow">&#9654;</span>';
+    html += '<div class="sidebar-category-info">';
+    html += '<span class="sidebar-icon">' + (cat.icon || '📑') + '</span>';
+    html += '<span class="sidebar-name">' + cat.name + '</span>';
+    html += '<span class="sidebar-count">' + stat.total + '</span>';
+    html += '</div></div>';
+    html += '<div class="sidebar-subcategories">';
+    if (stat.total > 0) {
+      const subAllActive = isActive && (!state.questionTab || state.questionTab === 'all');
+      html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAllActive ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="all">';
+      html += '<span>全部题型</span><span class="qsub-count">' + stat.total + '</span></div>';
+      for (const t of QUESTION_TYPE_ORDER) {
+        const cnt = stat.byType[t] || 0;
+        if (!cnt) continue;
+        const meta = TYPE_META[t] || { label: t, icon: '📋' };
+        const subAct = isActive && state.questionTab === t;
+        html += '<div class="sidebar-subcategory sidebar-qsub ' + (subAct ? 'active' : '') + '" data-qcat-id="' + cid + '" data-qsub-type="' + t + '">';
+        html += '<span>' + meta.icon + ' ' + meta.label + '</span><span class="qsub-count">' + cnt + '</span></div>';
+      }
+    } else {
+      html += '<div class="sidebar-subcategory sidebar-qsub is-empty-sub"><span>本章节暂无习题</span></div>';
+    }
+    html += '</div></div>';
+  }
+
+  /* 错题本固定在底部 */
   const wbActive = state.questionTab === 'wrongbook';
   html += '<div class="sidebar-qtab-sep" aria-hidden="true"></div>';
   html += '<div class="sidebar-qtab sidebar-wrongbook ' + (wbActive ? 'active' : '') + '" data-qt="wrongbook">';

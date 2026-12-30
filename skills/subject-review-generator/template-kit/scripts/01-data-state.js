@@ -38,19 +38,23 @@ const QUESTION_BANK = {
 const STORAGE_FAV = 'microbio_favorites';
 const STORAGE_WRONG = 'microbio_wrongbook';
 const STORAGE_PROGRESS = 'microbio_progress';
-// 提示：使用前将 STORAGE_FAV / STORAGE_WRONG / STORAGE_PROGRESS 前缀改为本学科标识，避免多学科数据串用
+const STORAGE_DONE = 'microbio_done';
+// 提示：使用前将 STORAGE_FAV / STORAGE_WRONG / STORAGE_PROGRESS / STORAGE_DONE 前缀改为本学科标识，避免多学科数据串用
 
 const state = {
   sidebarMode: 'knowledge',
-  questionTab: 'choice',
+  questionTab: 'all',
   activeCategoryId: null,
   activeSubcategoryId: null,
+  activeQuestionChapterId: null,
   searchQuery: '',
   showFavoritesOnly: false,
   expandedCategories: new Set(),
+  expandedQuestionCategories: new Set(),
   masteryFilter: null,
   favorites: [],
   wrongBook: [],
+  doneQuestions: [],
   wrongPrunedCount: 0,
   sidebarOpen: false,
   selectedDetail: null,

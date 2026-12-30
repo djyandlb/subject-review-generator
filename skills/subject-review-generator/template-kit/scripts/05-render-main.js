@@ -193,47 +193,83 @@ function renderMainKnowledge(opts) {
 }
 function renderMainQuestions() {
   cancelKnowledgeTransition();
-  let questions, typeLabel;
-  if (state.questionTab === 'wrongbook') {
-    /* 覆盖全部题型：早年只遍历 choice/truefalse/terminology，多选题/填空/简答的错题永远查不到 */
+  let questions, mainTitle;
+  const activeChapId = state.activeQuestionChapterId || null;
+  const activeChap = activeChapId ? getCategoryById(activeChapId) : null;
+  const activeType = state.questionTab || 'all';
+
+  if (activeType === 'wrongbook') {
     questions = getWrongBookQuestions();
-    typeLabel = '错题本';
+    mainTitle = '错题本';
   } else {
-    questions = getFilteredQuestions(state.questionTab);
-    typeLabel = QUESTION_TYPE_LABEL[state.questionTab] || '题目';
+    questions = getFilteredQuestions(activeType, activeChapId);
+    const typeName = activeType === 'all' ? '全部题型' : (QUESTION_TYPE_LABEL[activeType] || '题目');
+    mainTitle = activeChap ? (activeChap.name + (activeType === 'all' ? '' : ' · ' + typeName)) : (activeType === 'all' ? '全部题目' : typeName);
   }
+
   let html = '';
   html += '<div class="question-list-header">';
-  html += '<div class="main-title">' + typeLabel + '</div>';
+  html += '<div class="question-header-top">';
+  html += '<div><div class="main-title">' + mainTitle + '</div>';
   const wbCount = state.wrongBook.length;
   html += '<div class="question-stats">共 <span>' + questions.length + '</span> 题';
-  if (state.questionTab === 'wrongbook' && wbCount > 0) {
-    html += ' <button onclick="clearWrongBook()" style="margin-left:12px;padding:4px 12px;border:1px solid #e74c3c;color:#e74c3c;border-radius:12px;font-size:.75rem;cursor:pointer;background:none;">清空错题本</button>';
+  if (activeChap && activeType !== 'wrongbook' && questions.length > 0) {
+    html += ' <button type="button" class="btn-chap-quiz" data-quiz-chap="' + activeChap.id + '">⚡ 刷本章习题</button>';
   }
-  html += '</div>';
-  html += '</div>';
+  if (activeType === 'wrongbook' && wbCount > 0) {
+    html += ' <button type="button" class="btn-chap-quiz" data-quiz-wrong="1">⚡ 重刷错题</button>';
+    html += ' <button type="button" class="btn-wb-clear" onclick="clearWrongBook()">清空错题本</button>';
+  }
+  html += '</div></div>';
+
+  /* 章节内 / 全部题型快捷筛选胶囊条（复用全站 Soft UI 胶囊视觉） */
+  if (activeType !== 'wrongbook') {
+    const scopeAll = getFilteredQuestions('all', activeChapId);
+    const typeCounts = {};
+    for (let i = 0; i < scopeAll.length; i++) {
+      typeCounts[scopeAll[i]._type] = (typeCounts[scopeAll[i]._type] || 0) + 1;
+    }
+    html += '<div class="qtype-filter-bar">';
+    html += '<button type="button" class="qtype-pill ' + (activeType === 'all' ? 'active' : '') + '" data-qfilter-type="all">全部 <span class="qtype-pill-num">' + scopeAll.length + '</span></button>';
+    for (const t of QUESTION_TYPE_ORDER) {
+      const cnt = typeCounts[t] || 0;
+      if (!cnt) continue;
+      html += '<button type="button" class="qtype-pill ' + (activeType === t ? 'active' : '') + '" data-qfilter-type="' + t + '">' + (QUESTION_TYPE_LABEL[t] || t) + ' <span class="qtype-pill-num">' + cnt + '</span></button>';
+    }
+    html += '</div>';
+  }
+  html += '</div></div>';
+
   if (questions.length === 0) {
     var _wbEmptyTip = '错题本为空，刷题后错题会自动收集到这里';
-    if (state.questionTab === 'wrongbook' && state.wrongPrunedCount > 0) {
+    if (activeType === 'wrongbook' && state.wrongPrunedCount > 0) {
       _wbEmptyTip = '原有 ' + state.wrongPrunedCount + ' 条错题记录对应的题目已不在当前题库（题库重建过），已自动清理';
     }
-    html += '<div class="empty-state"><div class="empty-state-icon">📕</div><div class="empty-state-text">' + (state.questionTab === 'wrongbook' ? _wbEmptyTip : '没有找到匹配的题目') + '</div></div>';
+    html += '<div class="empty-state"><div class="empty-state-icon">' + (activeType === 'wrongbook' ? '📕' : '📝') + '</div><div class="empty-state-text">' + (activeType === 'wrongbook' ? _wbEmptyTip : '当前章节暂无匹配的题目') + '</div></div>';
   } else {
-    // All question types render in the main area
     const labels = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
-      const qtype = q._type || state.questionTab;
-      /* 错题本是混合题型清单，每条都标出来源题型，否则分不清是选择还是多选 */
-      const srcTag = state.questionTab === 'wrongbook'
-        ? '<span class="wrongbook-src">' + (QUESTION_TYPE_LABEL[qtype] || qtype) + '</span>' : '';
-      const rmBtn = state.questionTab === 'wrongbook'
-        ? '<button onclick="event.stopPropagation();removeFromWrongBook(\'' + q.id + '\');renderSidebar();renderMain();" style="margin-top:8px;padding:4px 12px;background:none;border:1px solid #e74c3c;color:#e74c3c;border-radius:12px;cursor:pointer;font-size:.75rem;">✕ 从错题本移除</button>' : '';
+      const qtype = q._type || (activeType === 'all' ? 'choice' : activeType);
+      const chapName = getQuestionChapterName(q);
+      const qFav = isFavorite('q_' + q.id);
+      const qDone = isQuestionDone(q.id);
+      const metaHead = '<div class="qcard-meta">'
+        + '<div class="qcard-meta-tags">'
+        + '<span class="qcard-type-tag">' + (QUESTION_TYPE_LABEL[qtype] || qtype) + '</span>'
+        + (chapName ? '<span class="qcard-chap-tag">' + chapName + '</span>' : '')
+        + (qDone ? '<span class="qcard-done-tag">已做</span>' : '')
+        + '</div>'
+        + '<button type="button" class="concept-card-star qcard-star ' + (qFav ? 'favorited' : '') + '" data-star-question="' + q.id + '" title="' + (qFav ? '取消收藏本题' : '收藏本题') + '" aria-label="收藏本题" aria-pressed="' + (qFav ? 'true' : 'false') + '">★</button>'
+        + '</div>';
+      const rmBtn = activeType === 'wrongbook'
+        ? '<button type="button" class="btn-wb-remove" onclick="event.stopPropagation();removeFromWrongBook(\'' + q.id + '\');renderSidebar();renderMain();">✕ 从错题本移除</button>' : '';
 
       if (qtype === 'choice') {
         const aIdx = (typeof q.answer === 'number' && q.answer >= 0 && q.answer < (q.options || []).length) ? q.answer : 0;
         html += '<div class="question-item" data-qid="' + q.id + '" data-qtype="choice">';
-        html += '<div class="question-stem">' + srcTag + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
+        html += metaHead;
+        html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="question-options">';
         for (let j = 0; j < (q.options || []).length; j++) {
           html += '<span class="question-option" data-opt="' + j + '">' + labels[j] + '. ' + q.options[j] + '</span>';
@@ -244,7 +280,8 @@ function renderMainQuestions() {
         html += '</div>';
       } else if (qtype === 'truefalse') {
         html += '<div class="question-item" data-qid="' + q.id + '" data-qtype="truefalse">';
-        html += '<div class="question-stem">' + srcTag + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
+        html += metaHead;
+        html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '</div>';
         html += '<div class="question-tf">';
         html += '<button class="question-tf-btn tf-true" data-opt="0">✓ 正确</button>';
         html += '<button class="question-tf-btn tf-false" data-opt="1">✗ 错误</button>';
@@ -256,28 +293,32 @@ function renderMainQuestions() {
         var termMain = q.fullAnswer || q.answer || '';
         var termExtraExp = (q.explanation && q.explanation.trim() && q.explanation.trim() !== termMain.trim()) ? formatExplanation(q.explanation) : '';
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="terminology">';
-        html += '<div class="terminology-term">' + srcTag + '📖 ' + (q.term || q.stem || '术语') + '</div>';
+        html += metaHead;
+        html += '<div class="terminology-term">📖 ' + (q.term || q.stem || '术语') + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
         html += '<div class="terminology-answer">' + formatTermAnswer(termMain || q.explanation) + termExtraExp + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'fill') {
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="fill">';
-        html += '<div class="terminology-term">' + srcTag + '✍️ ' + q.stem + '</div>';
+        html += metaHead;
+        html += '<div class="terminology-term">✍️ ' + q.stem + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案与解析</div>';
         html += '<div class="terminology-answer"><strong>答案：</strong>' + formatMultilineAnswer(q.answer || '') + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'essay') {
         html += '<div class="terminology-item" data-qid="' + q.id + '" data-qtype="essay">';
-        html += '<div class="terminology-term">' + srcTag + '📝 ' + q.stem + '</div>';
+        html += metaHead;
+        html += '<div class="terminology-term">📝 ' + q.stem + '</div>';
         html += '<div class="terminology-hint">👆 点击显示答案要点与解析</div>';
         html += '<div class="terminology-answer"><strong>答案要点：</strong><div class="essay-answer-body">' + formatMultilineAnswer(q.answer || '') + '</div>' + (q.explanation ? formatExplanation(q.explanation) : '') + '</div>';
         html += rmBtn;
         html += '</div>';
       } else if (qtype === 'multi') {
         html += '<div class="question-item" data-qid="' + q.id + '" data-qtype="multi">';
-        html += '<div class="question-stem">' + srcTag + '<span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '<span style="font-size:.7rem;color:var(--text-muted);margin-left:6px;">（多选）</span></div>';
+        html += metaHead;
+        html += '<div class="question-stem"><span class="question-number">' + (i + 1) + '.</span> ' + q.stem + '<span style="font-size:.7rem;color:var(--text-muted);margin-left:6px;">（多选）</span></div>';
         html += '<div class="question-options multi-opts">';
         for (let j = 0; j < (q.options || []).length; j++) {
           html += '<label class="multi-opt"><input type="checkbox" value="' + j + '"><span>' + labels[j] + '. ' + q.options[j] + '</span></label>';

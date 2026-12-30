@@ -33,7 +33,7 @@ description: 出题。输入 /rv-quiz-designer + data.json，基于必背知识�
 - **依赖**：主编排第 4 步（`rv-content-refiner` 完成、`content` 已重构）
 
 ### 第 2 步 · 逐概念按章分批出题（🔴 必做）
-- **动作**：为每个必背概念生成**至少一道题**
+- **动作**：为每个必背概念生成**至少一道题**，且**每道题的 `chapter` 字段必须严格等于对应知识点章节的 `categories[].id`**（直接从 `data.json.categories` 拉取，严禁自造章节名、留空或写错 ID——前端「习题」侧边栏的手风琴章节树与刷题弹窗的按章多选筛选均直接与知识点章节 1:1 绑定）
 - **命令**：题型按概念性质多样化——能出选择出选择、能出判断出判断、多要点/易漏选出多选、精准术语/数值出填空、名词性出名词解释（`terminology`）、机制/对比/论述出简答（`essay`）；**禁止偷懒成单一题型**
 - **分段注入（防截断，章节级分批）**：**按章分批出题**（每章题目一批，完成即写回 `data.json`）；禁止一次生成全部题目，也勿碎片化到单题
 - **铁律**：`isKey` 全覆盖，优先客观题；简答必须走独立 `essay` 类型，名词解释必须走独立 `terminology` 类型，禁止混塞进 `fill`
@@ -126,7 +126,7 @@ node <同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>
 - **去重**：`dedup-questions.js <data.json>` 退出码 0
 - **选项均衡**：`balance-options.js <data.json>` 退出码 0（A/B/C/D 分布均衡，无扎堆 A、无 ≥4 连同项）
 - **解析清晰度与规范**：`check-explanation.js <data.json>` 退出码 0（整体简明清晰、无水话/敷衍排错、无大面积机械逐项罗列）
-- **必背覆盖**：每个 `isKey: true` 概念 ≥ 1 题（对照必背清单逐条核验）
+- **必背覆盖与章节对齐**：每个 `isKey: true` 概念 ≥ 1 题（对照必背清单逐条核验），且 **100% 题目的 `chapter` 严格命中 `categories[].id`**（零孤儿题）
 - **FAIL → 返回补写或重排，禁止带病交付答案审查**
 
 ## 协作

@@ -617,6 +617,124 @@ html.rv-night:not(.rv-night-subject) .card .card-foot{
 .rv-upd-tip{margin-top:12px;font-size:11px;line-height:1.5;color:var(--text-muted);text-align:center}
 html.rv-night .rv-upd-btn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:var(--text-main);box-shadow:none}
 html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08)}
+
+/* ---------- 右上角设置按钮 & 跨设备同步码弹窗 ---------- */
+.settings-btn{
+  position:relative;
+  display:inline-flex;align-items:center;justify-content:center;
+  width:38px;height:38px;border-radius:999px;flex:none;
+  color:var(--color-primary);
+  background:rgba(255,255,255,0.68);
+  border:1px solid rgba(255,255,255,0.88);
+  box-shadow:0 2px 8px rgba(15,39,68,0.07);
+  transition:transform .2s var(--ease-spring), box-shadow .18s var(--ease), background .18s var(--ease);
+}
+.settings-btn svg{width:18px;height:18px;transition:transform .32s var(--ease-spring)}
+.settings-btn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 6px 14px rgba(15,39,68,0.12)}
+.settings-btn:hover svg{transform:rotate(32deg)}
+.settings-btn:active{transform:translateY(0) scale(.96)}
+.settings-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.25)}
+.settings-btn .sync-dot{
+  position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;
+  background:#10b981;box-shadow:0 0 0 2px #fff;display:none;
+}
+.settings-btn.is-synced .sync-dot{display:block}
+html.rv-night .settings-btn{
+  background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);color:var(--text-main);box-shadow:none;
+}
+html.rv-night .settings-btn:hover{background:rgba(255,255,255,0.14)}
+html.rv-night .settings-btn .sync-dot{box-shadow:0 0 0 2px #152034}
+
+.rv-sync-card{width:min(92vw,428px);padding:22px 22px 20px}
+.rv-sync-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.rv-sync-close{
+  width:30px;height:30px;border-radius:999px;display:grid;place-items:center;
+  color:var(--text-muted);font-size:15px;transition:background .16s var(--ease), color .16s var(--ease);
+}
+.rv-sync-close:hover{background:rgba(15,39,68,0.07);color:var(--text-main)}
+.rv-sync-sub{font-size:12.5px;line-height:1.6;color:var(--text-muted);margin-bottom:14px}
+.rv-sync-stats{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;
+}
+.rv-sync-stat{
+  padding:9px 8px;border-radius:12px;text-align:center;
+  background:rgba(241,245,251,0.9);border:1px solid rgba(15,39,68,0.06);
+}
+.rv-sync-stat strong{display:block;font-family:var(--font-heading);font-size:16px;color:var(--color-header);font-variant-numeric:tabular-nums}
+.rv-sync-stat span{font-size:11px;color:var(--text-muted)}
+.rv-sync-codebox{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 13px;border-radius:13px;margin-bottom:10px;
+  background:rgba(241,245,251,0.95);border:1px solid rgba(37,99,235,0.22);
+  box-shadow:inset 1px 1px 4px rgba(15,39,68,0.06);
+}
+.rv-sync-code{
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15.5px;font-weight:700;
+  letter-spacing:0.06em;color:var(--color-header);user-select:all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.rv-sync-mini{
+  height:30px;padding:0 11px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap;flex:none;
+  color:var(--color-primary);background:#fff;border:1px solid rgba(15,39,68,0.10);
+  box-shadow:0 2px 6px rgba(15,39,68,0.06);transition:transform .14s var(--ease), background .14s var(--ease);
+}
+.rv-sync-mini:active{transform:scale(.96)}
+.rv-sync-meta{font-size:11.5px;color:var(--text-muted);margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums}
+.rv-sync-divider{
+  display:flex;align-items:center;gap:10px;margin:14px 0 12px;
+  font-size:11.5px;color:var(--text-muted);
+}
+.rv-sync-divider::before,.rv-sync-divider::after{content:'';flex:1;height:1px;background:rgba(15,39,68,0.09)}
+.rv-sync-input{
+  width:100%;height:42px;padding:0 13px;border-radius:12px;margin-bottom:10px;
+  border:1px solid rgba(15,39,68,0.12);background:rgba(241,245,251,0.92);
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px;letter-spacing:0.05em;
+  color:var(--text-main);outline:none;text-transform:uppercase;
+  box-shadow:inset 2px 2px 4px rgba(15,39,68,0.06);
+  transition:border-color .18s var(--ease), box-shadow .18s var(--ease), background .18s var(--ease);
+}
+.rv-sync-input:focus{background:#fff;border-color:rgba(var(--accent-rgb),0.45);box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.16)}
+.rv-sync-seg{
+  display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:11px;margin-bottom:12px;
+  background:rgba(15,39,68,0.06);
+}
+.rv-sync-seg button{
+  height:30px;border-radius:8px;font-size:12px;font-weight:600;color:var(--text-muted);
+  transition:background .16s var(--ease), color .16s var(--ease), box-shadow .16s var(--ease);
+}
+.rv-sync-seg button.is-active{
+  background:#fff;color:var(--color-header);box-shadow:0 2px 6px rgba(15,39,68,0.10);
+}
+.rv-sync-row{display:flex;gap:8px;margin-top:8px}
+.rv-sync-row .rv-upd-btn{height:38px;font-size:13px;border-radius:11px}
+.rv-sync-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:12px;padding:10px 12px;border-radius:12px;
+  background:rgba(241,245,251,0.85);border:1px solid rgba(15,39,68,0.06);font-size:12.5px;color:var(--text-light);
+}
+.rv-sync-sw{
+  position:relative;width:38px;height:22px;border-radius:999px;background:rgba(15,39,68,0.18);flex:none;
+  transition:background .18s var(--ease);
+}
+.rv-sync-sw::after{
+  content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 4px rgba(15,39,68,0.25);transition:transform .2s var(--ease-spring);
+}
+.rv-sync-sw.is-on{background:#10b981}
+.rv-sync-sw.is-on::after{transform:translateX(16px)}
+.rv-sync-danger{
+  margin-top:10px;width:100%;height:34px;border-radius:10px;font-size:12px;font-weight:600;
+  color:#dc2626;background:rgba(220,38,38,0.06);transition:background .15s var(--ease);
+}
+.rv-sync-danger:hover{background:rgba(220,38,38,0.12)}
+html.rv-night .rv-sync-stat,html.rv-night .rv-sync-codebox,html.rv-night .rv-sync-toggle{
+  background:rgba(255,255,255,0.055);border-color:rgba(255,255,255,0.10);
+}
+html.rv-night .rv-sync-stat strong,html.rv-night .rv-sync-code{color:var(--text-main)}
+html.rv-night .rv-sync-mini{background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.15);color:var(--text-main);box-shadow:none}
+html.rv-night .rv-sync-input{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.14);color:var(--text-main)}
+html.rv-night .rv-sync-seg{background:rgba(255,255,255,0.06)}
+html.rv-night .rv-sync-seg button.is-active{background:rgba(255,255,255,0.14);color:#fff;box-shadow:none}
+html.rv-night .rv-sync-divider::before,html.rv-night .rv-sync-divider::after{background:rgba(255,255,255,0.10)}
 @keyframes rv-upd-fade{from{opacity:0}to{opacity:1}}
 @keyframes rv-upd-pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media (prefers-reduced-motion:reduce){
@@ -646,6 +764,10 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
         <span>安卓下载</span>
       </a>
       <span class="date-chip" id="dateChip"></span>
+      <button type="button" class="settings-btn" id="btnHubSettings" title="跨设备同步与设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="sync-dot" aria-hidden="true"></span>
+      </button>
     </div>
   </header>
 
@@ -697,6 +819,57 @@ html.rv-night .rv-upd-card{border-color:rgba(255,255,255,.12);box-shadow:0 26px 
 </div>
 
 <div class="toast" id="toast" role="status"></div>
+
+<!-- 跨设备同步码设置弹窗 -->
+<div class="rv-upd-mask" id="rvSyncMask" hidden>
+  <div class="rv-upd-card rv-sync-card" role="dialog" aria-modal="true" aria-labelledby="rvSyncTitle">
+    <div class="rv-sync-head">
+      <h3 class="rv-upd-title" id="rvSyncTitle" style="margin:0">跨设备同步码</h3>
+      <button type="button" class="rv-sync-close" id="rvSyncClose" aria-label="关闭">✕</button>
+    </div>
+    <p class="rv-sync-sub">用 Gzip 压缩同步全部学科的收藏、错题本、刷题进度与阅读位置（仅几 KB，支持 304 零流量比对）。</p>
+
+    <div class="rv-sync-stats">
+      <div class="rv-sync-stat"><strong id="syncStatFav">0</strong><span>本机收藏</span></div>
+      <div class="rv-sync-stat"><strong id="syncStatWrong">0</strong><span>本机错题</span></div>
+      <div class="rv-sync-stat"><strong id="syncStatSubj">0</strong><span>有记录学科</span></div>
+    </div>
+
+    <!-- 未绑定视图 -->
+    <div id="syncUnboundPane">
+      <button type="button" class="rv-upd-btn primary" id="btnSyncCreate" style="width:100%">创建同步码并上传本地数据</button>
+      <div class="rv-sync-divider">或粘贴已有同步码拉取云端数据</div>
+      <input type="text" class="rv-sync-input" id="syncInputCode" placeholder="输入同步码，如 RV-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      <div class="rv-sync-seg" role="radiogroup" aria-label="拉取策略">
+        <button type="button" class="is-active" data-pull-mode="merge">智能合并（推荐）</button>
+        <button type="button" data-pull-mode="overwrite">云端覆盖本地</button>
+      </div>
+      <button type="button" class="rv-upd-btn ghost" id="btnSyncBindPull" style="width:100%">输入并拉取云端数据</button>
+    </div>
+
+    <!-- 已绑定视图 -->
+    <div id="syncBoundPane" hidden>
+      <div class="rv-sync-codebox">
+        <span class="rv-sync-code" id="syncCodeDisplay">RV-••••-••••-••••</span>
+        <div style="display:flex;gap:6px;flex:none">
+          <button type="button" class="rv-sync-mini" id="btnSyncEye">显示</button>
+          <button type="button" class="rv-sync-mini" id="btnSyncCopy">复制</button>
+        </div>
+      </div>
+      <div class="rv-sync-meta" id="syncMetaLine">尚未同步</div>
+      <div class="rv-sync-row">
+        <button type="button" class="rv-upd-btn primary" id="btnSyncPushNow">上传本机</button>
+        <button type="button" class="rv-upd-btn ghost" id="btnSyncPullMerge">拉取合并</button>
+        <button type="button" class="rv-upd-btn ghost" id="btnSyncPullOver">云端覆盖</button>
+      </div>
+      <div class="rv-sync-toggle">
+        <span>打开网页与学习时自动静默同步</span>
+        <button type="button" class="rv-sync-sw is-on" id="swSyncAuto" aria-pressed="true"></button>
+      </div>
+      <button type="button" class="rv-sync-danger" id="btnSyncUnbind">断开此设备同步码（不删本地数据）</button>
+    </div>
+  </div>
+</div>
 
 <!-- 版本更新提示弹窗（仅检测 version.json，不做任何网页端预加载） -->
 <div class="rv-upd-mask" id="rvUpdMask" hidden>
@@ -1042,6 +1215,375 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
   }
   window.__rvCheckUpdate = checkUpdate;
 
+  /* ================= 跨设备云端同步引擎（Gzip + ETag 304 + 智能合并） ================= */
+  var SYNC_API_BASE = (typeof window.__RV_SYNC_API__ === 'string') ? window.__RV_SYNC_API__ : (IS_FILE ? '' : '/api/sync');
+  var K_SYNC_CODE = 'rv_sync_code';
+  var K_SYNC_ETAG = 'rv_sync_etag';
+  var K_SYNC_META = 'rv_sync_meta';
+  var K_SYNC_AUTO = 'rv_sync_auto';
+  var syncPullMode = 'merge';
+  var syncCodeVisible = false;
+
+  function isReviewStorageKey(k){
+    if (!k) return false;
+    return /_(favorites|wrongbook|progress|done)$/.test(k) ||
+           k === 'rv-last-page' ||
+           k.indexOf('rvpos:') === 0 ||
+           k.indexOf('rvposd:') === 0;
+  }
+
+  function collectLocalSyncData(){
+    var data = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!isReviewStorageKey(k)) continue;
+        var raw = localStorage.getItem(k);
+        if (raw == null || raw === '') continue;
+        try { data[k] = JSON.parse(raw); } catch (e) { data[k] = raw; }
+      }
+    } catch (e) {}
+    return { v: 1, ts: Date.now(), data: data };
+  }
+
+  function computeLocalStats(){
+    var fav = 0, wrong = 0, subjs = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        var m = /^(.+)_(favorites|wrongbook|progress|done)$/.exec(k || '');
+        if (!m) continue;
+        var raw = localStorage.getItem(k);
+        if (!raw) continue;
+        var val = null;
+        try { val = JSON.parse(raw); } catch (e) {}
+        if (m[2] === 'favorites' && Array.isArray(val)) { fav += val.length; if (val.length) subjs[m[1]] = 1; }
+        else if (m[2] === 'wrongbook' && Array.isArray(val)) { wrong += val.length; if (val.length) subjs[m[1]] = 1; }
+        else if (m[2] === 'progress' && val && typeof val === 'object') { subjs[m[1]] = 1; }
+        else if (m[2] === 'done' && Array.isArray(val) && val.length) { subjs[m[1]] = 1; }
+      }
+    } catch (e) {}
+    return { fav: fav, wrong: wrong, subjs: Object.keys(subjs).length };
+  }
+
+  function applyRemoteSyncData(bundle, mode){
+    if (!bundle || typeof bundle !== 'object' || !bundle.data || typeof bundle.data !== 'object') return;
+    var remote = bundle.data;
+    if (mode === 'overwrite') {
+      try {
+        var toDel = [];
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (isReviewStorageKey(k)) toDel.push(k);
+        }
+        for (var j = 0; j < toDel.length; j++) localStorage.removeItem(toDel[j]);
+      } catch (e) {}
+      Object.keys(remote).forEach(function(k){
+        if (!isReviewStorageKey(k)) return;
+        var v = remote[k];
+        try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {}
+      });
+      return;
+    }
+    // Smart merge: union arrays for favorites/wrongbook/done; newest updatedAt for progress; fallback fill for positions
+    Object.keys(remote).forEach(function(k){
+      if (!isReviewStorageKey(k)) return;
+      var rv = remote[k];
+      var lraw = null;
+      try { lraw = localStorage.getItem(k); } catch (e) {}
+      var lv = null;
+      if (lraw != null) { try { lv = JSON.parse(lraw); } catch (e) { lv = lraw; } }
+
+      if (/_(favorites|wrongbook|done)$/.test(k) && Array.isArray(rv)) {
+        var set = {};
+        var merged = [];
+        (Array.isArray(lv) ? lv : []).concat(rv).forEach(function(item){
+          var s = String(item);
+          if (!set[s]) { set[s] = 1; merged.push(item); }
+        });
+        try { localStorage.setItem(k, JSON.stringify(merged)); } catch (e) {}
+      } else if (/_progress$/.test(k) && rv && typeof rv === 'object') {
+        var lt = (lv && typeof lv === 'object' && typeof lv.updatedAt === 'number') ? lv.updatedAt : 0;
+        var rt = (typeof rv.updatedAt === 'number') ? rv.updatedAt : 1;
+        if (rt >= lt) {
+          try { localStorage.setItem(k, JSON.stringify(rv)); } catch (e) {}
+        }
+      } else if (lraw == null || k === 'rv-last-page') {
+        try { localStorage.setItem(k, typeof rv === 'string' ? rv : JSON.stringify(rv)); } catch (e) {}
+      }
+    });
+  }
+
+  function gzipEncodeBytes(str){
+    if (typeof CompressionStream === 'function' && typeof TextEncoder === 'function') {
+      try {
+        var cs = new CompressionStream('gzip');
+        var writer = cs.writable.getWriter();
+        writer.write(new TextEncoder().encode(str));
+        writer.close();
+        return new Response(cs.readable).arrayBuffer().then(function(buf){ return { body: buf, gzip: true }; });
+      } catch (e) {}
+    }
+    return Promise.resolve({ body: str, gzip: false });
+  }
+
+  function formatSyncSize(bytes){
+    if (!bytes || bytes <= 0) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    return (bytes / 1024).toFixed(1) + ' KB';
+  }
+  function formatSyncTime(ts){
+    if (!ts) return '—';
+    try {
+      var d = new Date(ts);
+      var p = function(n){ return String(n).padStart(2, '0'); };
+      return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return '—'; }
+  }
+  function maskSyncCode(code){
+    if (!code) return '';
+    var parts = String(code).split('-');
+    if (parts.length === 4) return parts[0] + '-' + parts[1] + '-••••-' + parts[3];
+    return '••••••••••••';
+  }
+  function getSyncCode(){ try { return (localStorage.getItem(K_SYNC_CODE) || '').trim(); } catch (e) { return ''; } }
+  function isSyncAuto(){ try { return localStorage.getItem(K_SYNC_AUTO) !== '0'; } catch (e) { return true; } }
+
+  function saveSyncMeta(meta){
+    try {
+      if (meta && meta.etag) localStorage.setItem(K_SYNC_ETAG, meta.etag);
+      localStorage.setItem(K_SYNC_META, JSON.stringify(meta || {}));
+    } catch (e) {}
+  }
+  function readSyncMeta(){
+    try { return JSON.parse(localStorage.getItem(K_SYNC_META) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function syncSettingsUI(){
+    var code = getSyncCode();
+    var btn = $('#btnHubSettings');
+    if (btn) btn.classList.toggle('is-synced', !!code);
+    var st = computeLocalStats();
+    if ($('#syncStatFav')) $('#syncStatFav').textContent = String(st.fav);
+    if ($('#syncStatWrong')) $('#syncStatWrong').textContent = String(st.wrong);
+    if ($('#syncStatSubj')) $('#syncStatSubj').textContent = String(st.subjs);
+
+    var unbound = $('#syncUnboundPane'), bound = $('#syncBoundPane');
+    if (unbound) unbound.hidden = !!code;
+    if (bound) bound.hidden = !code;
+    if (code) {
+      $('#syncCodeDisplay').textContent = syncCodeVisible ? code : maskSyncCode(code);
+      $('#btnSyncEye').textContent = syncCodeVisible ? '隐藏' : '显示';
+      var meta = readSyncMeta();
+      var parts = [];
+      if (meta.rev) parts.push('版本 #' + meta.rev);
+      if (meta.gzipBytes) parts.push('云端 ' + formatSyncSize(meta.gzipBytes));
+      if (meta.updatedAt) parts.push('同步于 ' + formatSyncTime(meta.updatedAt));
+      $('#syncMetaLine').textContent = parts.length ? parts.join(' · ') : '已绑定同步码';
+      var sw = $('#swSyncAuto');
+      if (sw) {
+        var on = isSyncAuto();
+        sw.classList.toggle('is-on', on);
+        sw.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+  }
+
+  function pushToCloud(isCreate){
+    if (!SYNC_API_BASE) { toast('当前离线本地打开，无法连接云端同步服务'); return Promise.reject(new Error('offline')); }
+    var code = getSyncCode();
+    if (!isCreate && !code) return Promise.reject(new Error('no code'));
+    var jsonStr = JSON.stringify(collectLocalSyncData());
+    return gzipEncodeBytes(jsonStr).then(function(enc){
+      var headers = { 'Content-Type': 'application/json' };
+      if (enc.gzip) headers['Content-Encoding'] = 'gzip';
+      if (!isCreate) headers['X-Sync-Code'] = code;
+      return fetch(SYNC_API_BASE + (isCreate ? '/create' : '/push'), {
+        method: 'POST',
+        headers: headers,
+        body: enc.body,
+        cache: 'no-store'
+      });
+    }).then(function(r){
+      return r.json().then(function(d){
+        if (!r.ok) throw new Error((d && d.error) || ('同步失败 (' + r.status + ')'));
+        if (isCreate && d.code) {
+          try { localStorage.setItem(K_SYNC_CODE, d.code); } catch (e) {}
+          syncCodeVisible = true;
+        }
+        saveSyncMeta({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes });
+        syncSettingsUI();
+        return d;
+      });
+    });
+  }
+
+  function pullFromCloud(codeInput, mode, silent){
+    if (!SYNC_API_BASE) { if (!silent) toast('当前离线本地打开，无法连接云端同步服务'); return Promise.resolve(false); }
+    var code = String(codeInput || getSyncCode() || '').trim().toUpperCase();
+    if (!code) return Promise.reject(new Error('请输入同步码'));
+    var headers = { 'X-Sync-Code': code };
+    var prevEtag = '';
+    try { prevEtag = localStorage.getItem(K_SYNC_ETAG) || ''; } catch (e) {}
+    if (silent && prevEtag && code === getSyncCode()) {
+      headers['If-None-Match'] = '"' + prevEtag + '"';
+    }
+    return fetch(SYNC_API_BASE + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function(r){
+      if (r.status === 304) return { unchanged: true };
+      if (!r.ok) {
+        return r.json().catch(function(){ return {}; }).then(function(err){
+          throw new Error((err && err.error) || ('拉取失败 (' + r.status + ')'));
+        });
+      }
+      var meta = {
+        rev: parseInt(r.headers.get('X-Sync-Rev') || '0', 10) || 0,
+        etag: (r.headers.get('ETag') || '').replace(/"/g, ''),
+        updatedAt: parseInt(r.headers.get('X-Sync-Updated') || '0', 10) || Date.now(),
+        gzipBytes: parseInt(r.headers.get('X-Sync-Gzip-Bytes') || '0', 10) || 0,
+        rawBytes: parseInt(r.headers.get('X-Sync-Raw-Bytes') || '0', 10) || 0
+      };
+      return r.json().then(function(bundle){ return { bundle: bundle, meta: meta }; });
+    }).then(function(res){
+      if (res.unchanged) return false;
+      try { localStorage.setItem(K_SYNC_CODE, code); } catch (e) {}
+      applyRemoteSyncData(res.bundle, mode || 'merge');
+      saveSyncMeta(res.meta);
+      renderResumeBar();
+      syncSettingsUI();
+      if (mode === 'merge') {
+        // After merge, push merged superset back if local had extra items
+        pushToCloud(false).catch(function(){});
+      }
+      return true;
+    });
+  }
+
+  function openSyncModal(){
+    var mask = $('#rvSyncMask');
+    if (!mask) return;
+    syncSettingsUI();
+    mask.hidden = false;
+    void mask.offsetWidth;
+    mask.classList.add('is-show');
+  }
+  function closeSyncModal(){
+    var mask = $('#rvSyncMask');
+    if (!mask) return;
+    mask.classList.remove('is-show');
+    mask.hidden = true;
+  }
+
+  function bindSyncUI(){
+    var btnOpen = $('#btnHubSettings'), btnClose = $('#rvSyncClose'), mask = $('#rvSyncMask');
+    if (btnOpen) btnOpen.addEventListener('click', openSyncModal);
+    if (btnClose) btnClose.addEventListener('click', closeSyncModal);
+    if (mask) mask.addEventListener('click', function(e){ if (e.target === mask) closeSyncModal(); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && mask && !mask.hidden) closeSyncModal(); });
+
+    document.querySelectorAll('[data-pull-mode]').forEach(function(b){
+      b.addEventListener('click', function(){
+        syncPullMode = b.getAttribute('data-pull-mode') || 'merge';
+        document.querySelectorAll('[data-pull-mode]').forEach(function(x){ x.classList.toggle('is-active', x === b); });
+      });
+    });
+
+    var btnCreate = $('#btnSyncCreate');
+    if (btnCreate) btnCreate.addEventListener('click', function(){
+      btnCreate.disabled = true;
+      btnCreate.textContent = '正在压缩上传…';
+      pushToCloud(true).then(function(d){
+        toast('同步码已创建并上传（' + formatSyncSize(d.gzipBytes) + '）');
+      }).catch(function(e){
+        toast(e.message || '创建失败');
+      }).finally(function(){
+        btnCreate.disabled = false;
+        btnCreate.textContent = '创建同步码并上传本地数据';
+      });
+    });
+
+    var btnBind = $('#btnSyncBindPull');
+    if (btnBind) btnBind.addEventListener('click', function(){
+      var raw = ($('#syncInputCode') && $('#syncInputCode').value || '').trim();
+      if (!raw) { toast('请先粘贴同步码'); return; }
+      btnBind.disabled = true;
+      btnBind.textContent = '正在拉取云端数据…';
+      pullFromCloud(raw, syncPullMode, false).then(function(){
+        toast(syncPullMode === 'overwrite' ? '已用云端数据覆盖本机' : '已与云端数据智能合并完成');
+        if ($('#syncInputCode')) $('#syncInputCode').value = '';
+      }).catch(function(e){
+        toast(e.message || '拉取失败');
+      }).finally(function(){
+        btnBind.disabled = false;
+        btnBind.textContent = '输入并拉取云端数据';
+      });
+    });
+
+    var btnEye = $('#btnSyncEye');
+    if (btnEye) btnEye.addEventListener('click', function(){
+      syncCodeVisible = !syncCodeVisible;
+      syncSettingsUI();
+    });
+    var btnCopy = $('#btnSyncCopy');
+    if (btnCopy) btnCopy.addEventListener('click', function(){
+      var c = getSyncCode();
+      if (!c) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(c).then(function(){ toast('已复制同步码'); }).catch(function(){ toast('复制失败，请手动选中复制'); });
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = c; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('已复制同步码'); } catch (e) {}
+        ta.remove();
+      }
+    });
+
+    var btnPush = $('#btnSyncPushNow');
+    if (btnPush) btnPush.addEventListener('click', function(){
+      btnPush.disabled = true;
+      pushToCloud(false).then(function(d){ toast('已上传至云端（' + formatSyncSize(d.gzipBytes) + '）'); })
+        .catch(function(e){ toast(e.message || '上传失败'); })
+        .finally(function(){ btnPush.disabled = false; });
+    });
+    var btnMerge = $('#btnSyncPullMerge');
+    if (btnMerge) btnMerge.addEventListener('click', function(){
+      btnMerge.disabled = true;
+      pullFromCloud(getSyncCode(), 'merge', false).then(function(){ toast('已从云端拉取并智能合并'); })
+        .catch(function(e){ toast(e.message || '拉取失败'); })
+        .finally(function(){ btnMerge.disabled = false; });
+    });
+    var btnOver = $('#btnSyncPullOver');
+    if (btnOver) btnOver.addEventListener('click', function(){
+      btnOver.disabled = true;
+      pullFromCloud(getSyncCode(), 'overwrite', false).then(function(){ toast('已用云端备份覆盖本机数据'); })
+        .catch(function(e){ toast(e.message || '拉取失败'); })
+        .finally(function(){ btnOver.disabled = false; });
+    });
+    var swAuto = $('#swSyncAuto');
+    if (swAuto) swAuto.addEventListener('click', function(){
+      var next = !isSyncAuto();
+      try { localStorage.setItem(K_SYNC_AUTO, next ? '1' : '0'); } catch (e) {}
+      syncSettingsUI();
+      toast(next ? '已开启自动静默同步' : '已切换为手动同步');
+    });
+    var btnUnbind = $('#btnSyncUnbind');
+    if (btnUnbind) btnUnbind.addEventListener('click', function(){
+      try {
+        localStorage.removeItem(K_SYNC_CODE);
+        localStorage.removeItem(K_SYNC_ETAG);
+        localStorage.removeItem(K_SYNC_META);
+      } catch (e) {}
+      syncCodeVisible = false;
+      syncSettingsUI();
+      toast('已断开云端同步码，本地数据已保留');
+    });
+
+    syncSettingsUI();
+    if (getSyncCode() && isSyncAuto() && SYNC_API_BASE) {
+      pullFromCloud(getSyncCode(), 'merge', true).catch(function(){});
+    }
+  }
+
   function boot(){
     renderDate();
     loadSnapshot();
@@ -1049,6 +1591,7 @@ window.__HUB_SNAPSHOT__ = {"title":"复习总集","updatedAt":"","folders":[]};
     renderResumeBar();
     renderGrid();
     bindSearch();
+    bindSyncUI();
     watchApkShell();
     checkUpdate();
   }

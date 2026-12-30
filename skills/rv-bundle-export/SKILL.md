@@ -1,6 +1,6 @@
 ---
 name: rv-bundle-export
-description: 多学科复习总集整合与导出。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/），支持本地双击打开与线上托管；同时支持错题本/知识点清单打印导出。如需打包为 Android APK，可无缝衔接 rv-apk-packager。
+description: 多学科复习总集整合、跨设备云同步后端与打印导出。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/，含右上角设置 → 跨设备同步码弹窗），并内置零外部依赖 Go 轻量云同步后端（sync-server/，Gzip 压缩 + ETag 304 + /admin 首次设密无明文管理台，需在头脑风暴阶段询问用户是否创建）；同时支持错题本/知识点清单打印导出，并可无缝衔接 rv-apk-packager。
 ---
 > **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#84`，重点守 `#80` 与 `#84`）。
 
@@ -42,10 +42,14 @@ description: 多学科复习总集整合与导出。把多个不同科目的单�
 列出候选的学科目录（含 `index.html`），核对学科名与文件完整性（跳过已有 `__HUB_SNAPSHOT__` 的旧总集目录）。
 
 ### 2. 单轮精简确认（合集头脑风暴，不重复打扰）
-若用户尚未明确，**一次性**确认以下 3 项后即全程自动执行：
+若用户尚未明确，**一次性**确认以下 4 项后即全程自动执行：
 1. **总集标题与输出目录**（如 `2026-大三上复习资料` → `<父目录>/复习总集/`）
 2. **纳入的学科列表与展示顺序**
-3. **是否需要同步打包为 Android APK 客户端？**
+3. **是否需要创建跨设备云同步后端？（默认不需要，纯静态本地运行）**
+   - **硬规则**：必须先询问，严禁未确认就默认建后端；
+   - 选择「不需要」→ 构建总集时传 `--no-sync`，隐藏右上角同步设置按钮；
+   - 选择「需要」→ 确认部署域名（如 `https://review.example.com/`），使用本 skill 内置的 `./sync-server/`（零依赖 Go 后端，Gzip 压缩 + ETag 304 + `/admin` 首次弹窗设密无明文管理台）编译部署并配置 Nginx `/api/sync/` 与 `/admin/` 反向代理。
+4. **是否需要同步打包为 Android APK 客户端？**
    - 默认「不需要（纯网页总集）」；
    - 若需要 → 确认 APK 形态（**内置离线网页** vs **在线链接壳**）及在线链接 URL（如 `https://review2026.1chyang.top/`），生成总集后自动移交 `rv-apk-packager`。
 
@@ -57,12 +61,18 @@ node ./scripts/build-hub.js \
   --out "<总集输出目录>" \
   --title "<总集标题>" \
   --parent "<多学科父目录>" \
-  [--no-apk-btn]
+  [--no-apk-btn] [--no-sync]
 ```
 
-（若学科分散在不同盘符/目录，改用 `--sources "<目录1>,<目录2>,..."`；若随后要打包在线链接壳 APK，去掉 `--no-apk-btn` 并可传 `--apk-file "<名>.apk" --apk-ver "1.0.0"`。）
+（若学科分散在不同盘符/目录，改用 `--sources "<目录1>,<目录2>,..."`；若随后要打包在线链接壳 APK，去掉 `--no-apk-btn` 并可传 `--apk-file "<名>.apk" --apk-ver "1.0.0"`；若未启用跨设备同步后端，传 `--no-sync`。）
 
-### 4. 联动 APK 打包（仅当第 2 步确认需要时）
+### 4. 可选：部署跨设备云同步后端与 `/admin` 管理台（仅当第 2 步确认需要时）
+源码位于 `./sync-server/`（`main.go`、`auth.go`、`admin_web.go`、`web/admin.html`、`go.mod`、`review-sync.service`）：
+- **数据层**：同步码仅以 SHA-256 哈希分桶落盘为 `.json.gz`（Gzip Level 9）+ `.meta.json`，严禁明文保存同步码；支持 `Content-Encoding: gzip` 透传与 `If-None-Match` 304 零流量比对，内置单 IP 限流与 512 KB 体积上限。
+- **管理台 `/admin`**：采用 16 字节随机盐 + 10 万次 SHA-256 迭代哈希落盘 `/opt/review-sync/admin_password`（权限 `0600`，`O_CREATE|O_EXCL` 防并发覆盖），首次访问自动弹出「设置管理员密码」卡片，严禁在环境变量/源码/日志中留存任何明文密码；未认证访问 `/admin/api/*` 严格返回 `401`。
+- **Nginx 反代**：将 `location = /admin` 重定向至 `/admin/`，`location ^~ /admin/` 与 `location ^~ /api/sync/` 反代至 `http://127.0.0.1:18095` 并透传 `X-Forwarded-Proto`。
+
+### 5. 联动 APK 打包（仅当第 2 步确认需要时）
 将 `<总集输出目录>` 与刚生成的 `hub-meta.json` 直接交由 `<同级skill:rv-apk-packager>` 完成 APK 封装（继承已确认参数，不再重复提问）。
 
 ---
@@ -80,7 +90,8 @@ node ./scripts/build-hub.js \
 - [ ] `<总集目录>/index.html`、`404.html`、`refresh.ps1`、`刷新目录.bat`、`hub-meta.json` 齐全
 - [ ] `window.__HUB_SNAPSHOT__` JSON 合法且所有 `data/<学科>/index.html` 存在非空
 - [ ] `hub-meta.json` 与 `window.__HUB_SNAPSHOT__` 已为每个学科提取出真实 `headerColor` / `accentColor`（与各科内页主题一致），页面底部零开发者运维提示
-- [ ] 普通手机/桌面浏览器打开不被误判为 APK 端（不弹更新锁屏），顶栏 `.apk-btn` 与 `.date-chip` 等高对齐，更新时间精确到分钟
+- [ ] 普通手机/桌面浏览器打开不被误判为 APK 端（不弹更新锁屏），顶栏 `.apk-btn`、`.date-chip` 与 `.settings-btn` 严格等高对齐（`38px`），更新时间精确到分钟
+- [ ] 如启用跨设备同步后端：`/api/sync/healthz` 返回 `200`，Gzip 创建/拉取与 `If-None-Match` 304 正常，`/admin/` 首次打开显示设密弹窗且未登录 `/admin/api/overview` 返回 `401`；未启用时已传 `--no-sync` 隐藏设置按钮
 - [ ] 各科单文件 `index.html` 保持完全独立，双击仍可单独打开；网页端零预加载脚本
 - [ ] 如用户要求在线部署，提醒搭配 Nginx `gzip on` 与首页 `Cache-Control: no-cache`（详见 `rv-apk-packager/docs/DEPLOY-NGINX.md`）
 

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>复习同步后端 · 管理控制台</title>
+<style>
+:root{
+  --bg:#eef2f8;--card:#ffffff;--soft:#f4f7fc;--text:#0f172a;--text2:#475569;--muted:#64748b;
+  --primary:#0f2744;--accent:#2563eb;--accent-soft:rgba(37,99,235,.10);
+  --ok:#15803d;--ok-soft:rgba(22,163,74,.11);--danger:#dc2626;--danger-soft:rgba(220,38,38,.09);
+  --border:rgba(15,39,68,.09);
+  --shadow:0 1px 2px rgba(15,39,68,.05),0 10px 26px -6px rgba(15,39,68,.08),inset 0 1px 0 rgba(255,255,255,.95);
+  --shadow-btn:0 2px 6px rgba(15,39,68,.08),inset 0 1px 0 rgba(255,255,255,.9);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+[data-theme="dark"]{
+  --bg:#0e1522;--card:#152034;--soft:#101929;--text:#e6edf7;--text2:#9fb0c8;--muted:#7386a3;
+  --primary:#e6edf7;--accent:#4f8ff7;--accent-soft:rgba(79,143,247,.16);
+  --ok:#4ade80;--ok-soft:rgba(34,197,94,.14);--danger:#f87171;--danger-soft:rgba(248,113,113,.14);
+  --border:rgba(255,255,255,.10);
+  --shadow:0 10px 28px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);
+  --shadow-btn:0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.55;min-height:100vh}
+.hidden{display:none!important}
+.mono{font-family:var(--mono)}.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 20px 44px;display:flex;flex-direction:column;gap:16px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 18px;border-radius:16px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:11px}
+.mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,#2b4d7c,#102748);color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
+.btitle{font-size:15.5px;font-weight:700;color:var(--primary)}
+.bsub{font-size:11.5px;color:var(--muted)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:var(--shadow-btn);transition:transform .14s ease,filter .14s ease;text-decoration:none}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(150deg,#2b4d7c,#102748);color:#fff;border-color:transparent}
+.btn-danger{color:var(--danger);border-color:rgba(220,38,38,.25)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px;border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{padding:15px 17px;border-radius:16px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow)}
+.kpi-k{font-size:12px;color:var(--muted);margin-bottom:5px}
+.kpi-v{font-size:22px;font-weight:700;color:var(--primary)}
+.kpi-s{font-size:11.5px;color:var(--text2);margin-top:3px}
+.card{padding:18px;border-radius:16px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.card-title{font-size:14.5px;font-weight:700;color:var(--primary)}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:10px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:11.5px;color:var(--muted);font-weight:600}
+.pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.pill-ok{background:var(--ok-soft);color:var(--ok)}
+.mask{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,15,30,.52);backdrop-filter:blur(8px)}
+.modal{width:min(94vw,420px);padding:24px;border-radius:20px;background:var(--card);border:1px solid var(--border);box-shadow:0 26px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:14px}
+.modal.wide{width:min(94vw,680px)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;font-weight:600;color:var(--text2)}
+.input{height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--soft);color:var(--text);font-family:inherit;font-size:13.5px;outline:none}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.err{padding:8px 11px;border-radius:9px;background:var(--danger-soft);color:var(--danger);font-size:12px;font-weight:600}
+pre.json-view{margin:0;padding:12px;border-radius:12px;background:var(--soft);border:1px solid var(--border);max-height:55vh;overflow:auto;font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-all}
+.toast{position:fixed;right:20px;bottom:20px;z-index:400;padding:10px 14px;border-radius:11px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);font-weight:600;font-size:12.5px}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="app" class="wrap hidden">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">RV</div>
+      <div>
+        <div class="btitle">复习总集 · 云端同步控制台</div>
+        <div class="bsub">Gzip 压缩存储 · ETag 304 增量同步 · 零明文密钥架构</div>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="../" target="_blank" rel="noopener">复习总集首页</a>
+      <button class="btn" id="btnRefresh" type="button">刷新</button>
+      <button class="btn" id="btnTheme" type="button">日/夜</button>
+      <button class="btn" id="btnChangePwd" type="button">改密</button>
+      <button class="btn" id="btnLogout" type="button">退出</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><div class="kpi-k">云端同步槽位</div><div class="kpi-v num" id="kSlots">0</div><div class="kpi-s">按同步码 SHA-256 隔离存储</div></div>
+    <div class="kpi"><div class="kpi-k">磁盘压缩占用</div><div class="kpi-v num" id="kGzip">0 B</div><div class="kpi-s num" id="kRatio">原始 0 B</div></div>
+    <div class="kpi"><div class="kpi-k">累计同步版本</div><div class="kpi-v num" id="kRevs">0</div><div class="kpi-s">内容相同自动跳过落盘</div></div>
+    <div class="kpi"><div class="kpi-k">后端运行状态</div><div class="kpi-v num" id="kMem">-- MB</div><div class="kpi-s num" id="kUp">运行 --</div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-hd">
+      <div>
+        <div class="card-title">已存储同步槽位（仅显示哈希摘要，不落盘明文同步码）</div>
+      </div>
+      <div class="actions">
+        <span class="pill pill-ok" id="statusTag">服务在线</span>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>槽位哈希</th><th>版本</th><th>压缩体积 / 原始</th><th>数据摘要（学科 / 收藏 / 错题）</th><th>最近同步时间</th><th>操作</th></tr>
+        </thead>
+        <tbody id="slotBody">
+          <tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- 首登设密 / 登录弹窗 -->
+<div id="authMask" class="mask">
+  <form id="authForm" class="modal" autocomplete="off">
+    <div>
+      <h2 id="authTitle" style="font-size:18px;color:var(--primary)">正在检查安全状态...</h2>
+      <p id="authSub" style="font-size:12.5px;color:var(--muted);margin-top:4px">复习总集云端同步管理后台</p>
+    </div>
+    <div id="authErr" class="err hidden"></div>
+    <div class="field">
+      <label for="authPwd" id="authPwdLabel">管理员密码（8–128 位）</label>
+      <input class="input" id="authPwd" type="password" required placeholder="请输入管理员密码">
+    </div>
+    <div class="field hidden" id="authConfirmBox">
+      <label for="authPwd2">确认管理员密码</label>
+      <input class="input" id="authPwd2" type="password" placeholder="请再次输入密码">
+    </div>
+    <button type="submit" class="btn btn-primary" id="authSubmit" style="height:40px">继续</button>
+    <p style="font-size:11.5px;color:var(--muted);text-align:center">密码经随机盐 + 100,000 次 SHA-256 哈希落盘（0600），不保存明文。</p>
+  </form>
+</div>
+
+<!-- 改密弹窗 -->
+<div id="pwdMask" class="mask hidden">
+  <form id="pwdForm" class="modal" autocomplete="off">
+    <h3 style="font-size:17px;color:var(--primary)">修改管理员密码</h3>
+    <div id="pwdErr" class="err hidden"></div>
+    <div class="field"><label for="curPwd">当前密码</label><input class="input" id="curPwd" type="password" required></div>
+    <div class="field"><label for="newPwd">新密码（8–128 位）</label><input class="input" id="newPwd" type="password" minlength="8" maxlength="128" required></div>
+    <div class="field"><label for="newPwd2">确认新密码</label><input class="input" id="newPwd2" type="password" minlength="8" maxlength="128" required></div>
+    <div class="actions" style="justify-content:flex-end">
+      <button type="button" class="btn" id="btnPwdCancel">取消</button>
+      <button type="submit" class="btn btn-primary">保存新密码</button>
+    </div>
+  </form>
+</div>
+
+<!-- JSON 预览弹窗 -->
+<div id="viewMask" class="mask hidden">
+  <div class="modal wide">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="viewTitle" style="font-size:16px;color:var(--primary)">槽位内容预览</h3>
+      <button type="button" class="btn btn-sm" id="btnViewClose">关闭</button>
+    </div>
+    <pre class="json-view" id="viewPre"></pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let initialized = false;
+  const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); localStorage.setItem('rv_sync_admin_theme', t); };
+  applyTheme(localStorage.getItem('rv_sync_admin_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  $('btnTheme').onclick = () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+
+  function toast(msg) {
+    const el = document.createElement('div');
+    el.className = 'toast'; el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2400);
+  }
+  function fmtBytes(b) {
+    if (!b) return '0 B';
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(2) + ' MB';
+  }
+  function fmtTime(ms) {
+    if (!ms) return '—';
+    const d = new Date(ms), p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+  function fmtUptime(s) {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h > 0 ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch('./api' + path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (res.status === 401 && path !== '/login' && path !== '/password') {
+      await checkStatus();
+      throw new Error(data.error || '登录已失效');
+    }
+    if (!res.ok) throw new Error(data.error || ('请求失败 ' + res.status));
+    return data;
+  }
+
+  async function checkStatus() {
+    const st = await api('/status');
+    initialized = !!st.initialized;
+    if (st.authenticated) {
+      $('authMask').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      await loadOverview();
+    } else {
+      $('app').classList.add('hidden');
+      $('authMask').classList.remove('hidden');
+      $('authErr').classList.add('hidden');
+      $('authPwd').value = ''; $('authPwd2').value = '';
+      if (!initialized) {
+        $('authTitle').textContent = '首次设置管理员密码';
+        $('authSub').textContent = '设置完成后将自动登录控制台（仅保存加盐哈希）';
+        $('authPwdLabel').textContent = '设置新密码（8–128 位）';
+        $('authConfirmBox').classList.remove('hidden');
+        $('authPwd2').required = true;
+        $('authSubmit').textContent = '保存密码并进入后台';
+      } else {
+        $('authTitle').textContent = '管理员登录';
+        $('authSub').textContent = '请输入复习同步后端管理员密码';
+        $('authPwdLabel').textContent = '管理员密码';
+        $('authConfirmBox').classList.add('hidden');
+        $('authPwd2').required = false;
+        $('authSubmit').textContent = '登录';
+      }
+      setTimeout(() => $('authPwd').focus(), 40);
+    }
+  }
+
+  $('authForm').onsubmit = async e => {
+    e.preventDefault();
+    $('authErr').classList.add('hidden');
+    const pw = $('authPwd').value;
+    if (!initialized) {
+      if (pw.length < 8 || pw.length > 128) { $('authErr').textContent = '密码长度须为 8 至 128 位'; $('authErr').classList.remove('hidden'); return; }
+      if (pw !== $('authPwd2').value) { $('authErr').textContent = '两次输入的密码不一致'; $('authErr').classList.remove('hidden'); return; }
+    }
+    try {
+      await api(initialized ? '/login' : '/setup', { method: 'POST', body: JSON.stringify({ password: pw }) });
+      toast(initialized ? '登录成功' : '密码已设置并登录');
+      await checkStatus();
+    } catch (err) {
+      $('authErr').textContent = err.message; $('authErr').classList.remove('hidden');
+    }
+  };
+
+  $('btnLogout').onclick = async () => { try { await api('/logout', { method: 'POST' }); } catch {} toast('已安全退出'); await checkStatus(); };
+  $('btnChangePwd').onclick = () => { $('pwdErr').classList.add('hidden'); $('curPwd').value = $('newPwd').value = $('newPwd2').value = ''; $('pwdMask').classList.remove('hidden'); };
+  $('btnPwdCancel').onclick = () => $('pwdMask').classList.add('hidden');
+  $('pwdForm').onsubmit = async e => {
+    e.preventDefault();
+    $('pwdErr').classList.add('hidden');
+    if ($('newPwd').value !== $('newPwd2').value) { $('pwdErr').textContent = '两次新密码不一致'; $('pwdErr').classList.remove('hidden'); return; }
+    try {
+      await api('/password', { method: 'POST', body: JSON.stringify({ currentPassword: $('curPwd').value, newPassword: $('newPwd').value }) });
+      $('pwdMask').classList.add('hidden'); toast('密码已更新');
+    } catch (err) { $('pwdErr').textContent = err.message; $('pwdErr').classList.remove('hidden'); }
+  };
+  $('btnViewClose').onclick = () => $('viewMask').classList.add('hidden');
+
+  async function loadOverview() {
+    const ov = await api('/overview');
+    $('kSlots').textContent = String(ov.slotCount || 0);
+    $('kGzip').textContent = fmtBytes(ov.totalGzipBytes || 0);
+    const ratio = ov.totalRawBytes > 0 ? Math.round((1 - ov.totalGzipBytes / ov.totalRawBytes) * 100) : 0;
+    $('kRatio').textContent = `原始 ${fmtBytes(ov.totalRawBytes || 0)} · 节省 ${Math.max(0, ratio)}%`;
+    $('kRevs').textContent = String(ov.totalRevs || 0);
+    $('kMem').textContent = `${(ov.memMB || 0).toFixed(1)} MB`;
+    $('kUp').textContent = `已运行 ${fmtUptime(ov.uptimeSec || 0)}`;
+
+    const tb = $('slotBody');
+    const list = ov.slots || [];
+    if (!list.length) {
+      tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:26px">暂无云端同步记录。请在复习总集右上角「设置」中创建同步码。</td></tr>';
+      return;
+    }
+    tb.innerHTML = '';
+    list.forEach(s => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="mono">${s.hash.slice(0, 12)}…</td>
+        <td class="num"><span class="pill">#${s.rev}</span></td>
+        <td class="num">${fmtBytes(s.gzipBytes)} / ${fmtBytes(s.rawBytes)}</td>
+        <td class="num">${s.subjects} 科 · ${s.favorites} 收藏 · ${s.wrong} 错题</td>
+        <td class="num">${fmtTime(s.updatedAt)}</td>
+        <td>
+          <button class="btn btn-sm" data-view="${s.hash}">查看</button>
+          <button class="btn btn-sm btn-danger" data-del="${s.hash}">删除</button>
+        </td>`;
+      tr.querySelector('[data-view]').onclick = async () => {
+        try {
+          const d = await api('/slot?hash=' + encodeURIComponent(s.hash));
+          $('viewTitle').textContent = '槽位 ' + s.hash.slice(0, 12) + '… 内容预览';
+          $('viewPre').textContent = JSON.stringify(d.bundle, null, 2);
+          $('viewMask').classList.remove('hidden');
+        } catch (err) { toast(err.message); }
+      };
+      tr.querySelector('[data-del]').onclick = async () => {
+        if (!confirm('确认删除该云端同步槽位？删除后该同步码将无法再拉取云端数据。')) return;
+        try {
+          await api('/slot/delete', { method: 'POST', body: JSON.stringify({ hash: s.hash }) });
+          toast('已删除槽位');
+          await loadOverview();
+        } catch (err) { toast(err.message); }
+      };
+      tb.appendChild(tr);
+    });
+  }
+
+  $('btnRefresh').onclick = () => loadOverview().then(() => toast('已刷新')).catch(e => toast(e.message));
+  checkStatus().catch(e => { $('authTitle').textContent = '无法连接后端'; $('authErr').textContent = e.message; $('authErr').classList.remove('hidden'); });
+})();
+</script>
+</body>
+</html>
