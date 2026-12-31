@@ -354,7 +354,7 @@ function loadProgress() {
     if (p.activeQuestionChapterId !== undefined) state.activeQuestionChapterId = p.activeQuestionChapterId;
     if (p.masteryFilter !== undefined) state.masteryFilter = p.masteryFilter;
     if (typeof p.showFavoritesOnly === 'boolean') state.showFavoritesOnly = p.showFavoritesOnly;
-    if (p.selectedDetail && typeof p.selectedDetail === 'object') state.selectedDetail = p.selectedDetail;
+    state.selectedDetail = p.selectedDetail && typeof p.selectedDetail === 'object' ? p.selectedDetail : null;
     if (Array.isArray(p.expandedCategories)) {
       state.expandedCategories = new Set(p.expandedCategories.filter(Boolean));
     }
@@ -365,6 +365,7 @@ function loadProgress() {
   } catch (e) {}
 }
 function saveProgress() {
+  if (rvApplying) return;
   try {
     localStorage.setItem(STORAGE_PROGRESS, JSON.stringify({
       sidebarMode: state.sidebarMode,
@@ -455,14 +456,15 @@ function getSavedMainScroll(viewKey) {
   return {
     m: Math.max(0, Math.round(Number(item.m || 0))),
     w: Math.max(0, Math.round(Number(item.w || 0))),
+    anchor: item.anchor,
     n: Math.max(0, Math.round(Number(item.n || 0))),
     t: Number(item.t || 0) || 0
   };
 }
 function saveMainScrollForView(viewKey, opts) {
+  if (rvApplying || rvPending || Date.now() < _rvScrollGuardUntil) return;
   if (!viewKey) return;
   opts = opts || {};
-  if (!opts.force && Date.now() < _rvScrollGuardUntil) return;
   var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
   var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
   var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
@@ -474,28 +476,32 @@ function saveMainScrollForView(viewKey, opts) {
   var prev = dict.views[String(viewKey)];
   if (prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
   var entry = { m: m, w: w, t: Date.now() };
+  entry.anchor=rvAnchor(mainEl);
   if (n > 0) entry.n = n;
   dict.views[String(viewKey)] = entry;
   _rvWritePosDict(_rvMainScrollStoreKey(), 'views', dict, 80);
-  if (!opts.silentSync) scheduleCloudSyncPush(false);
+  if (!opts.silentSync) saveProgress();
 }
 function getSavedDetailScroll(detailKey) {
   if (!detailKey) return 0;
   var dict = _rvReadPosDict(_rvDetailScrollStoreKey(), 'cards');
   var item = dict.cards[String(detailKey)];
-  return (item && typeof item === 'object') ? Math.max(0, Math.round(Number(item.top || 0))) : 0;
+  if(item && Number.isFinite(item.ratio) && dom.detailBody)
+    return Math.round(item.ratio*Math.max(0,dom.detailBody.scrollHeight-dom.detailBody.clientHeight));
+  return item ? Number(item.top)||0 : 0;
 }
 function saveDetailScrollForKey(detailKey, opts) {
+  if (rvApplying || Date.now() < _rvDetailGuardUntil) return;
   if (!detailKey) return;
   opts = opts || {};
-  if (!opts.force && Date.now() < _rvDetailGuardUntil) return;
   var bodyEl = dom.detailBody || (typeof document !== 'undefined' ? document.getElementById('detailBody') : null);
   if (!bodyEl) return;
   var top = Math.max(0, Math.round(bodyEl.scrollTop || 0));
   var dict = _rvReadPosDict(_rvDetailScrollStoreKey(), 'cards');
   var prev = dict.cards[String(detailKey)];
   if (prev && prev.top === top) return;
-  dict.cards[String(detailKey)] = { top: top, t: Date.now() };
+  const extent=bodyEl.scrollHeight-bodyEl.clientHeight;
+  dict.cards[String(detailKey)] = { top: top, ratio:extent>0?top/extent:0, t: Date.now() };
   _rvWritePosDict(_rvDetailScrollStoreKey(), 'cards', dict, 120);
   if (!opts.silentSync) scheduleCloudSyncPush(false);
 }
@@ -515,6 +521,7 @@ function bindNativeScrollMemory() {
       if (Date.now() < _rvDetailGuardUntil) return;
       clearTimeout(detailTimer);
       detailTimer = setTimeout(function () {
+        detailTimer=null;
         if (state.selectedDetail && state.selectedDetail.id) {
           var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
           saveDetailScrollForKey(dk);
@@ -524,6 +531,7 @@ function bindNativeScrollMemory() {
       if (Date.now() < _rvScrollGuardUntil) return;
       clearTimeout(mainTimer);
       mainTimer = setTimeout(function () {
+        mainTimer=null;
         if (typeof getCurrentMainViewKey === 'function') {
           saveMainScrollForView(getCurrentMainViewKey());
         }
@@ -531,12 +539,15 @@ function bindNativeScrollMemory() {
     }
   }, { capture: true, passive: true });
   var flushAllPos = function () {
+    const pendingMain = !!mainTimer, pendingDetail = !!detailTimer;
+    if (!pendingMain && !pendingDetail) return;
     clearTimeout(mainTimer);
     clearTimeout(detailTimer);
-    if (typeof getCurrentMainViewKey === 'function') {
-      saveMainScrollForView(getCurrentMainViewKey(), { force: true, silentSync: true });
+    mainTimer = detailTimer = null;
+    if (pendingMain && typeof getCurrentMainViewKey === 'function') {
+      saveMainScrollForView(getCurrentMainViewKey());
     }
-    if (state.selectedDetail && state.selectedDetail.id) {
+    if (pendingDetail && state.selectedDetail && state.selectedDetail.id) {
       var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
       saveDetailScrollForKey(dk, { force: true, silentSync: true });
     }
@@ -948,6 +959,7 @@ function _rvApplyCloudBundle(bundle, meta) {
   }
 }
 function pullCloudSyncSilent() {
+  const input = rvInput;
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
@@ -968,7 +980,9 @@ function pullCloudSyncSilent() {
     return r.json().then(function (bundle) { return { bundle: bundle, meta: meta }; });
   }).then(function (res) {
     if (!res || !res.bundle) return false;
+    const before = rvSnapshot();
     _rvApplyCloudBundle(res.bundle, res.meta);
+    rvResumeRemote(before,input);
     return true;
   }).catch(function () { return false; });
 }

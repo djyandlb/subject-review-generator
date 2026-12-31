@@ -3016,7 +3016,7 @@ function loadProgress() {
     if (p.activeQuestionChapterId !== undefined) state.activeQuestionChapterId = p.activeQuestionChapterId;
     if (p.masteryFilter !== undefined) state.masteryFilter = p.masteryFilter;
     if (typeof p.showFavoritesOnly === 'boolean') state.showFavoritesOnly = p.showFavoritesOnly;
-    if (p.selectedDetail && typeof p.selectedDetail === 'object') state.selectedDetail = p.selectedDetail;
+    state.selectedDetail = p.selectedDetail && typeof p.selectedDetail === 'object' ? p.selectedDetail : null;
     if (Array.isArray(p.expandedCategories)) {
       state.expandedCategories = new Set(p.expandedCategories.filter(Boolean));
     }
@@ -3027,6 +3027,7 @@ function loadProgress() {
   } catch (e) {}
 }
 function saveProgress() {
+  if (rvApplying) return;
   try {
     localStorage.setItem(STORAGE_PROGRESS, JSON.stringify({
       sidebarMode: state.sidebarMode,
@@ -3117,14 +3118,15 @@ function getSavedMainScroll(viewKey) {
   return {
     m: Math.max(0, Math.round(Number(item.m || 0))),
     w: Math.max(0, Math.round(Number(item.w || 0))),
+    anchor: item.anchor,
     n: Math.max(0, Math.round(Number(item.n || 0))),
     t: Number(item.t || 0) || 0
   };
 }
 function saveMainScrollForView(viewKey, opts) {
+  if (rvApplying || rvPending || Date.now() < _rvScrollGuardUntil) return;
   if (!viewKey) return;
   opts = opts || {};
-  if (!opts.force && Date.now() < _rvScrollGuardUntil) return;
   var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
   var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
   var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
@@ -3136,28 +3138,32 @@ function saveMainScrollForView(viewKey, opts) {
   var prev = dict.views[String(viewKey)];
   if (prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
   var entry = { m: m, w: w, t: Date.now() };
+  entry.anchor=rvAnchor(mainEl);
   if (n > 0) entry.n = n;
   dict.views[String(viewKey)] = entry;
   _rvWritePosDict(_rvMainScrollStoreKey(), 'views', dict, 80);
-  if (!opts.silentSync) scheduleCloudSyncPush(false);
+  if (!opts.silentSync) saveProgress();
 }
 function getSavedDetailScroll(detailKey) {
   if (!detailKey) return 0;
   var dict = _rvReadPosDict(_rvDetailScrollStoreKey(), 'cards');
   var item = dict.cards[String(detailKey)];
-  return (item && typeof item === 'object') ? Math.max(0, Math.round(Number(item.top || 0))) : 0;
+  if(item && Number.isFinite(item.ratio) && dom.detailBody)
+    return Math.round(item.ratio*Math.max(0,dom.detailBody.scrollHeight-dom.detailBody.clientHeight));
+  return item ? Number(item.top)||0 : 0;
 }
 function saveDetailScrollForKey(detailKey, opts) {
+  if (rvApplying || Date.now() < _rvDetailGuardUntil) return;
   if (!detailKey) return;
   opts = opts || {};
-  if (!opts.force && Date.now() < _rvDetailGuardUntil) return;
   var bodyEl = dom.detailBody || (typeof document !== 'undefined' ? document.getElementById('detailBody') : null);
   if (!bodyEl) return;
   var top = Math.max(0, Math.round(bodyEl.scrollTop || 0));
   var dict = _rvReadPosDict(_rvDetailScrollStoreKey(), 'cards');
   var prev = dict.cards[String(detailKey)];
   if (prev && prev.top === top) return;
-  dict.cards[String(detailKey)] = { top: top, t: Date.now() };
+  const extent=bodyEl.scrollHeight-bodyEl.clientHeight;
+  dict.cards[String(detailKey)] = { top: top, ratio:extent>0?top/extent:0, t: Date.now() };
   _rvWritePosDict(_rvDetailScrollStoreKey(), 'cards', dict, 120);
   if (!opts.silentSync) scheduleCloudSyncPush(false);
 }
@@ -3177,6 +3183,7 @@ function bindNativeScrollMemory() {
       if (Date.now() < _rvDetailGuardUntil) return;
       clearTimeout(detailTimer);
       detailTimer = setTimeout(function () {
+        detailTimer=null;
         if (state.selectedDetail && state.selectedDetail.id) {
           var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
           saveDetailScrollForKey(dk);
@@ -3186,6 +3193,7 @@ function bindNativeScrollMemory() {
       if (Date.now() < _rvScrollGuardUntil) return;
       clearTimeout(mainTimer);
       mainTimer = setTimeout(function () {
+        mainTimer=null;
         if (typeof getCurrentMainViewKey === 'function') {
           saveMainScrollForView(getCurrentMainViewKey());
         }
@@ -3193,12 +3201,15 @@ function bindNativeScrollMemory() {
     }
   }, { capture: true, passive: true });
   var flushAllPos = function () {
+    const pendingMain = !!mainTimer, pendingDetail = !!detailTimer;
+    if (!pendingMain && !pendingDetail) return;
     clearTimeout(mainTimer);
     clearTimeout(detailTimer);
-    if (typeof getCurrentMainViewKey === 'function') {
-      saveMainScrollForView(getCurrentMainViewKey(), { force: true, silentSync: true });
+    mainTimer = detailTimer = null;
+    if (pendingMain && typeof getCurrentMainViewKey === 'function') {
+      saveMainScrollForView(getCurrentMainViewKey());
     }
-    if (state.selectedDetail && state.selectedDetail.id) {
+    if (pendingDetail && state.selectedDetail && state.selectedDetail.id) {
       var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
       saveDetailScrollForKey(dk, { force: true, silentSync: true });
     }
@@ -3610,6 +3621,7 @@ function _rvApplyCloudBundle(bundle, meta) {
   }
 }
 function pullCloudSyncSilent() {
+  const input = rvInput;
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
@@ -3630,7 +3642,9 @@ function pullCloudSyncSilent() {
     return r.json().then(function (bundle) { return { bundle: bundle, meta: meta }; });
   }).then(function (res) {
     if (!res || !res.bundle) return false;
+    const before = rvSnapshot();
     _rvApplyCloudBundle(res.bundle, res.meta);
+    rvResumeRemote(before,input);
     return true;
   }).catch(function () { return false; });
 }
@@ -4037,48 +4051,105 @@ function resetMainScrollTop() {
   if (dom.mainContent) dom.mainContent.scrollTop = 0;
   try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
 }
+// RV anchor v3. Keep the original pixel fields for older clients.
+let rvInput = 0, rvApplying = false, rvPending = false;
+if (window.history && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+for (const type of ['pointerdown','touchstart','wheel','keydown']) {
+  window.addEventListener(type, () => {
+    rvInput++;
+    _mainRestoreSeq++;
+    _detailRestoreSeq++;
+    rvPending = false;
+    _rvScrollGuardUntil = _rvDetailGuardUntil = 0;
+  }, {capture:true, passive:true});
+}
+function rvCards(box) {
+  return box.querySelectorAll('.concept-card[data-concept-id],.question-item[data-qid],.terminology-item[data-qid]');
+}
+function rvId(el) { return el.dataset.conceptId || el.dataset.qid; }
+function rvLine(box) {
+  const head = box.querySelector('.main-header');
+  const top = box.getBoundingClientRect().top + box.clientTop;
+  return head && getComputedStyle(head).position === 'sticky' ? top + head.offsetHeight : top;
+}
+function rvAnchor(box) {
+  if (!box || !box.scrollTop) return null;
+  const line = rvLine(box), cards = rvCards(box);
+  let lo=0, hi=cards.length;
+  while (lo<hi) {
+    const mid=(lo+hi)>>1;
+    if (cards[mid].getBoundingClientRect().bottom <= line) lo=mid+1;
+    else hi=mid;
+  }
+  if (!cards[lo]) return null;
+  const rect=cards[lo].getBoundingClientRect();
+  return {id:rvId(cards[lo]), fraction:Math.max(0,(line-rect.top)/Math.max(1,rect.height))};
+}
 function restoreMainScrollForView(viewKey) {
-  const saved = (typeof getSavedMainScroll === 'function') ? getSavedMainScroll(viewKey) : null;
-  if (!saved || (saved.m <= 0 && saved.w <= 0)) {
+  const seq=++_mainRestoreSeq, saved=getSavedMainScroll(viewKey), box=dom.mainContent;
+  rvPending=false;
+  if (!box || !saved || (!saved.anchor && !saved.m && !saved.w)) {
     resetMainScrollTop();
     return false;
   }
-  const seq = ++_mainRestoreSeq;
-  const abortOnUser = function () { _mainRestoreSeq++; };
-  if (typeof window !== 'undefined') {
-    window.addEventListener('wheel', abortOnUser, { passive: true, once: true });
-    window.addEventListener('touchstart', abortOnUser, { passive: true, once: true });
-  }
-  const applyOnce = function () {
-    if (seq !== _mainRestoreSeq || getCurrentMainViewKey() !== viewKey) return;
-    if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(240);
-    /* 习题分批懒加载：如果保存的阅读位置超出当前已渲染批次高度，先同步补齐批次再精确定位 */
-    if (state.sidebarMode === 'question' && _qLazyState && _qLazyState.rendered < _qLazyState.list.length) {
-      let guard = 0;
-      const targetN = Math.min(_qLazyState.list.length, saved.n || 0);
-      while (_qLazyState && _qLazyState.rendered < _qLazyState.list.length && guard++ < 40) {
-        const curH = dom.mainContent ? dom.mainContent.scrollHeight : 0;
-        const viewH = dom.mainContent ? dom.mainContent.clientHeight : 0;
-        const needMoreHeight = saved.m > 0 && curH < saved.m + viewH + 120;
-        const needMoreCount = targetN > 0 && _qLazyState.rendered < targetN;
-        if (!needMoreHeight && !needMoreCount) break;
-        appendMoreQuestions();
+  const anchor=saved.anchor;
+  const lazy=state.sidebarMode==='question' && _qLazyState;
+  const index=lazy && anchor ? lazy.list.findIndex(q=>String(q.id)===anchor.id) : -1;
+  const target=index>=0 ? index+5 : saved.n;
+  rvPending=true;
+  let corrections=0;
+  function step() {
+    if (seq!==_mainRestoreSeq) return;
+    if (viewKey!==getCurrentMainViewKey()) { rvPending=false; return; }
+    markMainScrollProgrammatic(120);
+    if (lazy && lazy===_qLazyState && lazy.rendered<lazy.list.length &&
+        (lazy.rendered<target || (index<0 && box.scrollHeight<saved.m+box.clientHeight))) {
+      const prev=lazy.rendered;
+      appendMoreQuestions();
+      if (lazy.rendered>prev) { requestAnimationFrame(step); return; }
+    }
+    const card=anchor && Array.from(rvCards(box)).find(el=>rvId(el)===anchor.id);
+    if (card) {
+      const r=card.getBoundingClientRect();
+      const delta=r.top-rvLine(box)+r.height*(Number(anchor.fraction)||0);
+      if(Math.abs(delta)>0.75) box.scrollTop+=delta;
+      // Offscreen questions use content-visibility with estimated heights.
+      if (++corrections<5 && (corrections<3 || Math.abs(delta)>0.75)) {
+        requestAnimationFrame(step); return;
       }
+    } else {
+      box.scrollTop=saved.m;
+      if (saved.w) window.scrollTo(0,saved.w);
     }
-    if (dom.mainContent) {
-      try { dom.mainContent.scrollTop = saved.m; } catch (e) {}
-    }
-    if (saved.w > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      try { window.scrollTo(0, saved.w); } catch (e) {}
-    }
-  };
-  applyOnce();
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(applyOnce);
+    rvPending=false;
   }
-  setTimeout(applyOnce, 90);
+  requestAnimationFrame(step);
   return true;
 }
+function rvResumeRemote(before, input) {
+  if (input!==rvInput || document.hidden || state.searchQuery) return;
+  const after=rvSnapshot();
+  if (before===after) return;
+  rvApplying=true;
+  try {
+    const old=getCurrentMainViewKey(), selected=JSON.stringify(state.selectedDetail);
+    loadProgress();
+    if (old!==getCurrentMainViewKey() || selected!==JSON.stringify(state.selectedDetail)) {
+      syncModeToggleUI();
+      renderAll();
+      if (!state.selectedDetail && _lastDetailKey) renderDetailPanel();
+      if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active',!!state.showFavoritesOnly);
+    }
+    if(old===getCurrentMainViewKey()) restoreMainScrollForView(old);
+    if(state.selectedDetail) restoreDetailScrollForKey(_lastDetailKey);
+  } finally { rvApplying=false; }
+}
+function rvSnapshot() {
+  return JSON.stringify([localStorage.getItem(STORAGE_PROGRESS),getSavedMainScroll(getCurrentMainViewKey()),
+    _lastDetailKey && getSavedDetailScroll(_lastDetailKey)]);
+}
+
+
 function renderMain() {
   const prevViewKey = _lastMainViewKey;
   const nextViewKey = getCurrentMainViewKey();
@@ -4255,7 +4326,7 @@ function renderMainKnowledge(opts) {
   const concepts = getFilteredConcepts();
   const headerEl = dom.mainContent && dom.mainContent.querySelector('.main-header');
   const hasShell = !!(headerEl && headerEl.querySelector('.mastery-filters'));
-  const canAnimate = opts.animate !== false && hasShell;
+  const canAnimate = !rvApplying && opts.animate !== false && hasShell;
   const restoreVk = opts.restoreViewKey || (opts.resetScroll ? getCurrentMainViewKey() : null);
   if (canAnimate) {
     transitionKnowledgeList(concepts, restoreVk);
@@ -4284,7 +4355,7 @@ function renderMainKnowledge(opts) {
   if (restoreVk) restoreMainScrollForView(restoreVk);
   requestAnimationFrame(function () {
     syncMasteryPill();
-    if (opts.enter !== false) {
+    if (opts.enter !== false && !restoreVk) {
       dom.mainContent.querySelectorAll('.concept-card, .empty-state').forEach(function (el, i) {
         el.classList.add('is-entering');
         if (el.classList.contains('concept-card')) {
@@ -4742,11 +4813,6 @@ function restoreDetailScrollForKey(detailKey) {
     return;
   }
   const seq = ++_detailRestoreSeq;
-  const abortOnUser = function () { _detailRestoreSeq++; };
-  if (dom.detailBody) {
-    dom.detailBody.addEventListener('wheel', abortOnUser, { passive: true, once: true });
-    dom.detailBody.addEventListener('touchstart', abortOnUser, { passive: true, once: true });
-  }
   const applyOnce = function () {
     if (seq !== _detailRestoreSeq || _lastDetailKey !== detailKey || !dom.detailBody) return;
     if (typeof markDetailScrollProgrammatic === 'function') markDetailScrollProgrammatic(240);
@@ -4754,7 +4820,7 @@ function restoreDetailScrollForKey(detailKey) {
   };
   applyOnce();
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyOnce);
-  setTimeout(applyOnce, 90);
+
 }
 function renderDetailPanel() {
   if (!state.selectedDetail) {
@@ -5997,10 +6063,11 @@ function init() {
   window.addEventListener('resize', handleWindowResize);
   window.addEventListener('resize', syncMasteryPill);
   window.addEventListener('resize', syncAllTableScrolls);
-  window.addEventListener('beforeunload', saveProgress);
+  // Save on actual state changes, never retimestamp stale tabs on exit.
   if (typeof bindNativeScrollMemory === 'function') bindNativeScrollMemory();
   initTableHorizontalScroll();
-  renderAll();
+  rvApplying=true;
+  try { renderAll(); } finally { rvApplying=false; }
   resumeStudyFocus();
   autoCloudSyncPullOnBoot();
 }

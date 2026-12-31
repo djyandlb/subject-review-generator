@@ -16,48 +16,105 @@ function resetMainScrollTop() {
   if (dom.mainContent) dom.mainContent.scrollTop = 0;
   try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
 }
+// RV anchor v3. Keep the original pixel fields for older clients.
+let rvInput = 0, rvApplying = false, rvPending = false;
+if (window.history && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+for (const type of ['pointerdown','touchstart','wheel','keydown']) {
+  window.addEventListener(type, () => {
+    rvInput++;
+    _mainRestoreSeq++;
+    _detailRestoreSeq++;
+    rvPending = false;
+    _rvScrollGuardUntil = _rvDetailGuardUntil = 0;
+  }, {capture:true, passive:true});
+}
+function rvCards(box) {
+  return box.querySelectorAll('.concept-card[data-concept-id],.question-item[data-qid],.terminology-item[data-qid]');
+}
+function rvId(el) { return el.dataset.conceptId || el.dataset.qid; }
+function rvLine(box) {
+  const head = box.querySelector('.main-header');
+  const top = box.getBoundingClientRect().top + box.clientTop;
+  return head && getComputedStyle(head).position === 'sticky' ? top + head.offsetHeight : top;
+}
+function rvAnchor(box) {
+  if (!box || !box.scrollTop) return null;
+  const line = rvLine(box), cards = rvCards(box);
+  let lo=0, hi=cards.length;
+  while (lo<hi) {
+    const mid=(lo+hi)>>1;
+    if (cards[mid].getBoundingClientRect().bottom <= line) lo=mid+1;
+    else hi=mid;
+  }
+  if (!cards[lo]) return null;
+  const rect=cards[lo].getBoundingClientRect();
+  return {id:rvId(cards[lo]), fraction:Math.max(0,(line-rect.top)/Math.max(1,rect.height))};
+}
 function restoreMainScrollForView(viewKey) {
-  const saved = (typeof getSavedMainScroll === 'function') ? getSavedMainScroll(viewKey) : null;
-  if (!saved || (saved.m <= 0 && saved.w <= 0)) {
+  const seq=++_mainRestoreSeq, saved=getSavedMainScroll(viewKey), box=dom.mainContent;
+  rvPending=false;
+  if (!box || !saved || (!saved.anchor && !saved.m && !saved.w)) {
     resetMainScrollTop();
     return false;
   }
-  const seq = ++_mainRestoreSeq;
-  const abortOnUser = function () { _mainRestoreSeq++; };
-  if (typeof window !== 'undefined') {
-    window.addEventListener('wheel', abortOnUser, { passive: true, once: true });
-    window.addEventListener('touchstart', abortOnUser, { passive: true, once: true });
-  }
-  const applyOnce = function () {
-    if (seq !== _mainRestoreSeq || getCurrentMainViewKey() !== viewKey) return;
-    if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(240);
-    /* 习题分批懒加载：如果保存的阅读位置超出当前已渲染批次高度，先同步补齐批次再精确定位 */
-    if (state.sidebarMode === 'question' && _qLazyState && _qLazyState.rendered < _qLazyState.list.length) {
-      let guard = 0;
-      const targetN = Math.min(_qLazyState.list.length, saved.n || 0);
-      while (_qLazyState && _qLazyState.rendered < _qLazyState.list.length && guard++ < 40) {
-        const curH = dom.mainContent ? dom.mainContent.scrollHeight : 0;
-        const viewH = dom.mainContent ? dom.mainContent.clientHeight : 0;
-        const needMoreHeight = saved.m > 0 && curH < saved.m + viewH + 120;
-        const needMoreCount = targetN > 0 && _qLazyState.rendered < targetN;
-        if (!needMoreHeight && !needMoreCount) break;
-        appendMoreQuestions();
+  const anchor=saved.anchor;
+  const lazy=state.sidebarMode==='question' && _qLazyState;
+  const index=lazy && anchor ? lazy.list.findIndex(q=>String(q.id)===anchor.id) : -1;
+  const target=index>=0 ? index+5 : saved.n;
+  rvPending=true;
+  let corrections=0;
+  function step() {
+    if (seq!==_mainRestoreSeq) return;
+    if (viewKey!==getCurrentMainViewKey()) { rvPending=false; return; }
+    markMainScrollProgrammatic(120);
+    if (lazy && lazy===_qLazyState && lazy.rendered<lazy.list.length &&
+        (lazy.rendered<target || (index<0 && box.scrollHeight<saved.m+box.clientHeight))) {
+      const prev=lazy.rendered;
+      appendMoreQuestions();
+      if (lazy.rendered>prev) { requestAnimationFrame(step); return; }
+    }
+    const card=anchor && Array.from(rvCards(box)).find(el=>rvId(el)===anchor.id);
+    if (card) {
+      const r=card.getBoundingClientRect();
+      const delta=r.top-rvLine(box)+r.height*(Number(anchor.fraction)||0);
+      if(Math.abs(delta)>0.75) box.scrollTop+=delta;
+      // Offscreen questions use content-visibility with estimated heights.
+      if (++corrections<5 && (corrections<3 || Math.abs(delta)>0.75)) {
+        requestAnimationFrame(step); return;
       }
+    } else {
+      box.scrollTop=saved.m;
+      if (saved.w) window.scrollTo(0,saved.w);
     }
-    if (dom.mainContent) {
-      try { dom.mainContent.scrollTop = saved.m; } catch (e) {}
-    }
-    if (saved.w > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      try { window.scrollTo(0, saved.w); } catch (e) {}
-    }
-  };
-  applyOnce();
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(applyOnce);
+    rvPending=false;
   }
-  setTimeout(applyOnce, 90);
+  requestAnimationFrame(step);
   return true;
 }
+function rvResumeRemote(before, input) {
+  if (input!==rvInput || document.hidden || state.searchQuery) return;
+  const after=rvSnapshot();
+  if (before===after) return;
+  rvApplying=true;
+  try {
+    const old=getCurrentMainViewKey(), selected=JSON.stringify(state.selectedDetail);
+    loadProgress();
+    if (old!==getCurrentMainViewKey() || selected!==JSON.stringify(state.selectedDetail)) {
+      syncModeToggleUI();
+      renderAll();
+      if (!state.selectedDetail && _lastDetailKey) renderDetailPanel();
+      if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active',!!state.showFavoritesOnly);
+    }
+    if(old===getCurrentMainViewKey()) restoreMainScrollForView(old);
+    if(state.selectedDetail) restoreDetailScrollForKey(_lastDetailKey);
+  } finally { rvApplying=false; }
+}
+function rvSnapshot() {
+  return JSON.stringify([localStorage.getItem(STORAGE_PROGRESS),getSavedMainScroll(getCurrentMainViewKey()),
+    _lastDetailKey && getSavedDetailScroll(_lastDetailKey)]);
+}
+
+
 function renderMain() {
   const prevViewKey = _lastMainViewKey;
   const nextViewKey = getCurrentMainViewKey();
@@ -234,7 +291,7 @@ function renderMainKnowledge(opts) {
   const concepts = getFilteredConcepts();
   const headerEl = dom.mainContent && dom.mainContent.querySelector('.main-header');
   const hasShell = !!(headerEl && headerEl.querySelector('.mastery-filters'));
-  const canAnimate = opts.animate !== false && hasShell;
+  const canAnimate = !rvApplying && opts.animate !== false && hasShell;
   const restoreVk = opts.restoreViewKey || (opts.resetScroll ? getCurrentMainViewKey() : null);
   if (canAnimate) {
     transitionKnowledgeList(concepts, restoreVk);
@@ -263,7 +320,7 @@ function renderMainKnowledge(opts) {
   if (restoreVk) restoreMainScrollForView(restoreVk);
   requestAnimationFrame(function () {
     syncMasteryPill();
-    if (opts.enter !== false) {
+    if (opts.enter !== false && !restoreVk) {
       dom.mainContent.querySelectorAll('.concept-card, .empty-state').forEach(function (el, i) {
         el.classList.add('is-entering');
         if (el.classList.contains('concept-card')) {

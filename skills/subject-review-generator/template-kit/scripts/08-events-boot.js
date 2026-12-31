@@ -501,10 +501,11 @@ function init() {
   window.addEventListener('resize', handleWindowResize);
   window.addEventListener('resize', syncMasteryPill);
   window.addEventListener('resize', syncAllTableScrolls);
-  window.addEventListener('beforeunload', saveProgress);
+  // Save on actual state changes, never retimestamp stale tabs on exit.
   if (typeof bindNativeScrollMemory === 'function') bindNativeScrollMemory();
   initTableHorizontalScroll();
-  renderAll();
+  rvApplying=true;
+  try { renderAll(); } finally { rvApplying=false; }
   resumeStudyFocus();
   autoCloudSyncPullOnBoot();
 }

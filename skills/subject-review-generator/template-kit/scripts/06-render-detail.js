@@ -198,11 +198,6 @@ function restoreDetailScrollForKey(detailKey) {
     return;
   }
   const seq = ++_detailRestoreSeq;
-  const abortOnUser = function () { _detailRestoreSeq++; };
-  if (dom.detailBody) {
-    dom.detailBody.addEventListener('wheel', abortOnUser, { passive: true, once: true });
-    dom.detailBody.addEventListener('touchstart', abortOnUser, { passive: true, once: true });
-  }
   const applyOnce = function () {
     if (seq !== _detailRestoreSeq || _lastDetailKey !== detailKey || !dom.detailBody) return;
     if (typeof markDetailScrollProgrammatic === 'function') markDetailScrollProgrammatic(240);
@@ -210,7 +205,7 @@ function restoreDetailScrollForKey(detailKey) {
   };
   applyOnce();
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyOnce);
-  setTimeout(applyOnce, 90);
+
 }
 function renderDetailPanel() {
   if (!state.selectedDetail) {
