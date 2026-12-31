@@ -188,7 +188,7 @@ function handleMainClick(e) {
   const wrongQuizBtn = e.target.closest('[data-quiz-wrong]');
   if (wrongQuizBtn) { openQuizModal({ source: 'wrong' }); return; }
   const card = e.target.closest('.concept-card');
-  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); saveProgress(); return; }
+  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); saveProgress(); scheduleCloudSyncPush(true); return; }
   const opt = e.target.closest('.question-option');
   if (opt && !opt.classList.contains('quiz-opt')) {
     const qItem = opt.closest('.question-item');

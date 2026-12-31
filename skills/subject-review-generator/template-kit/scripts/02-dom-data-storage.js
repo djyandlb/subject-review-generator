@@ -963,10 +963,8 @@ function pullCloudSyncSilent() {
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
-  var prevEtag = '';
-  try { prevEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
   var headers = { 'X-Sync-Code': code };
-  if (prevEtag) headers['If-None-Match'] = '"' + prevEtag + '"';
+  // Always retrieve the current merged snapshot, including after a concurrent push.
   return fetch(api + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function (r) {
     if (r.status === 304 || !r.ok) return null;
     var etag = (r.headers.get('ETag') || '').replace(/"/g, '');

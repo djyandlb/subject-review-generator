@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	maxRawPayloadBytes  = 1024 * 1024 // 1 MB uncompressed cap
-	maxWirePayloadBytes = 512 * 1024  // 512 KB compressed cap
+	maxRawPayloadBytes  = 1024 * 1024                       // 1 MB uncompressed cap
+	maxWirePayloadBytes = 512 * 1024                        // 512 KB compressed cap
 	codeAlphabet        = "23456789ABCDEFGHJKMNPQRSTUVWXYZ" // 31 unambiguous chars (~59.4 bits entropy for 12 chars)
 	rateLimitPerMin     = 120
 	maxSSEPerSlot       = 32
@@ -489,6 +489,18 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat(metaPath); errors.Is(err, os.ErrNotExist) {
 		s.mu.Unlock()
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "该同步码不存在，请检查是否输入有误或先创建新同步码"})
+		return
+	}
+	_, previous, loadErr := s.loadSlot(h)
+	if loadErr != nil {
+		s.mu.Unlock()
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "load failed"})
+		return
+	}
+	gzBytes, rawLen, etag, err = mergeSyncSnapshots(previous, gzBytes)
+	if err != nil {
+		s.mu.Unlock()
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "merge failed"})
 		return
 	}
 	meta, changed, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)

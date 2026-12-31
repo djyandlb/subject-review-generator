@@ -17,7 +17,7 @@ function resetMainScrollTop() {
   try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
 }
 // RV anchor v3. Keep the original pixel fields for older clients.
-let rvInput = 0, rvApplying = false, rvPending = false;
+let rvInput = 0, rvApplying = false, rvPending = false, rvAppliedProgress = null;
 if (window.history && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
 for (const type of ['pointerdown','touchstart','wheel','keydown']) {
   window.addEventListener(type, () => {
@@ -51,13 +51,20 @@ function rvAnchor(box) {
   return {id:rvId(cards[lo]), fraction:Math.max(0,(line-rect.top)/Math.max(1,rect.height))};
 }
 function restoreMainScrollForView(viewKey) {
-  const seq=++_mainRestoreSeq, saved=getSavedMainScroll(viewKey), box=dom.mainContent;
+  const seq=++_mainRestoreSeq, saved=getSavedMainScroll(viewKey)||{m:0,w:0,n:0,t:0}, box=dom.mainContent;
   rvPending=false;
-  if (!box || !saved || (!saved.anchor && !saved.m && !saved.w)) {
+  if (!box || (!saved.anchor && !saved.m && !saved.w && !state.selectedDetail)) {
     resetMainScrollTop();
     return false;
   }
-  const anchor=saved.anchor;
+  let anchor=saved.anchor;
+  if (state.sidebarMode==='knowledge' && state.selectedDetail && state.selectedDetail.type==='concept') {
+    const selected=Array.from(rvCards(box)).find(el=>rvId(el)===String(state.selectedDetail.id));
+    if (selected && (!anchor || anchor.id!==String(state.selectedDetail.id))) {
+      const progress=JSON.parse(localStorage.getItem(STORAGE_PROGRESS)||'{}');
+      if (!anchor || Number(progress.updatedAt||0)>=saved.t) anchor={id:String(state.selectedDetail.id),fraction:0};
+    }
+  }
   const lazy=state.sidebarMode==='question' && _qLazyState;
   const index=lazy && anchor ? lazy.list.findIndex(q=>String(q.id)===anchor.id) : -1;
   const target=index>=0 ? index+5 : saved.n;
@@ -94,11 +101,12 @@ function restoreMainScrollForView(viewKey) {
 function rvResumeRemote(before, input) {
   if (input!==rvInput || document.hidden || state.searchQuery) return;
   const after=rvSnapshot();
-  if (before===after) return;
+  if (before===after && localStorage.getItem(STORAGE_PROGRESS) === rvAppliedProgress) return;
   rvApplying=true;
   try {
     const old=getCurrentMainViewKey(), selected=JSON.stringify(state.selectedDetail);
     loadProgress();
+    rvAppliedProgress=localStorage.getItem(STORAGE_PROGRESS);
     if (old!==getCurrentMainViewKey() || selected!==JSON.stringify(state.selectedDetail)) {
       syncModeToggleUI();
       renderAll();
