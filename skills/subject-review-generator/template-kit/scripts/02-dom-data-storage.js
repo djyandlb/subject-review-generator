@@ -474,13 +474,13 @@ function saveMainScrollForView(viewKey, opts) {
   }
   var dict = _rvReadPosDict(_rvMainScrollStoreKey(), 'views');
   var prev = dict.views[String(viewKey)];
-  if (prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
+  if (!opts.anchorCard && prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
   var entry = { m: m, w: w, t: Date.now() };
-  entry.anchor=rvAnchor(mainEl);
+  entry.anchor=rvAnchor(mainEl,opts.anchorCard);
   if (n > 0) entry.n = n;
   dict.views[String(viewKey)] = entry;
   _rvWritePosDict(_rvMainScrollStoreKey(), 'views', dict, 80);
-  if (!opts.silentSync) saveProgress();
+  if (!opts.silentSync) scheduleCloudSyncPush(false);
 }
 function getSavedDetailScroll(detailKey) {
   if (!detailKey) return 0;
@@ -1048,7 +1048,7 @@ function autoCloudSyncPullOnBoot() {
     /* 滚动停顿后同步阅读位置到云端（由原生 bindNativeScrollMemory 负责写入，这里仅兜底保活） */
     var _scrollSyncTimer = null;
     document.addEventListener('scroll', function () {
-      if (Date.now() < _rvScrollGuardUntil && Date.now() < _rvDetailGuardUntil) return;
+      if (rvPending || Date.now() < _rvScrollGuardUntil || Date.now() < _rvDetailGuardUntil) return;
       clearTimeout(_scrollSyncTimer);
       _scrollSyncTimer = setTimeout(function () {
         scheduleCloudSyncPush(false);

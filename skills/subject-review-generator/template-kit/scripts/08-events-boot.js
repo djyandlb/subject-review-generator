@@ -188,7 +188,7 @@ function handleMainClick(e) {
   const wrongQuizBtn = e.target.closest('[data-quiz-wrong]');
   if (wrongQuizBtn) { openQuizModal({ source: 'wrong' }); return; }
   const card = e.target.closest('.concept-card');
-  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; renderDetailPanel(); saveProgress(); scheduleCloudSyncPush(true); return; }
+  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; saveMainScrollForView(getCurrentMainViewKey(),{anchorCard:card}); renderDetailPanel(); saveProgress(); scheduleCloudSyncPush(true); return; }
   const opt = e.target.closest('.question-option');
   if (opt && !opt.classList.contains('quiz-opt')) {
     const qItem = opt.closest('.question-item');
@@ -504,8 +504,18 @@ function init() {
   // Save on actual state changes, never retimestamp stale tabs on exit.
   if (typeof bindNativeScrollMemory === 'function') bindNativeScrollMemory();
   initTableHorizontalScroll();
-  rvApplying=true;
-  try { renderAll(); } finally { rvApplying=false; }
-  resumeStudyFocus();
+  rvBooting=rvApplying=true;
+  try {
+    renderSidebar();
+    renderMain();
+    rvAppliedProgress=localStorage.getItem(STORAGE_PROGRESS);
+  } finally { rvBooting=rvApplying=false; }
+  const bootInput=rvInput, bootDetail=JSON.stringify(state.selectedDetail);
+  if (state.selectedDetail) requestAnimationFrame(function () {
+    if (bootInput===rvInput && bootDetail===JSON.stringify(state.selectedDetail)) {
+      rvApplying=true;
+      try { renderDetailPanel(); } finally { rvApplying=false; }
+    }
+  });
   autoCloudSyncPullOnBoot();
 }

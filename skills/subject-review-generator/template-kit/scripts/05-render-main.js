@@ -13,11 +13,14 @@ function getCurrentMainViewKey() {
 if (typeof window !== 'undefined') window.__rvGetMainViewKey = getCurrentMainViewKey;
 function resetMainScrollTop() {
   if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(220);
-  if (dom.mainContent) dom.mainContent.scrollTop = 0;
-  try { if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, 0); } catch (e) {}
+  const box=dom.mainContent, seq=++_mainRestoreSeq;
+  requestAnimationFrame(function () {
+    if (seq!==_mainRestoreSeq || !box) return;
+    if (box.scrollTop) box.scrollTop=0;
+  });
 }
 // RV anchor v3. Keep the original pixel fields for older clients.
-let rvInput = 0, rvApplying = false, rvPending = false, rvAppliedProgress = null;
+let rvInput = 0, rvApplying = false, rvPending = false, rvBooting = false, rvAppliedProgress = null;
 if (window.history && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
 for (const type of ['pointerdown','touchstart','wheel','keydown']) {
   window.addEventListener(type, () => {
@@ -29,7 +32,7 @@ for (const type of ['pointerdown','touchstart','wheel','keydown']) {
   }, {capture:true, passive:true});
 }
 function rvCards(box) {
-  return box.querySelectorAll('.concept-card[data-concept-id],.question-item[data-qid],.terminology-item[data-qid]');
+  return box.querySelectorAll('.concept-card[data-concept-id],.concept-slot[data-concept-id],.question-item[data-qid],.terminology-item[data-qid]');
 }
 function rvId(el) { return el.dataset.conceptId || el.dataset.qid; }
 function rvLine(box) {
@@ -37,8 +40,10 @@ function rvLine(box) {
   const top = box.getBoundingClientRect().top + box.clientTop;
   return head && getComputedStyle(head).position === 'sticky' ? top + head.offsetHeight : top;
 }
-function rvAnchor(box) {
-  if (!box || !box.scrollTop) return null;
+function rvAnchor(box, preferredCard) {
+  if (!box) return null;
+  if (preferredCard) return rvViewportAnchor(box,preferredCard);
+  if (!box.scrollTop) return null;
   const line = rvLine(box), cards = rvCards(box);
   let lo=0, hi=cards.length;
   while (lo<hi) {
@@ -47,22 +52,30 @@ function rvAnchor(box) {
     else hi=mid;
   }
   if (!cards[lo]) return null;
-  const rect=cards[lo].getBoundingClientRect();
-  return {id:rvId(cards[lo]), fraction:Math.max(0,(line-rect.top)/Math.max(1,rect.height))};
+  return rvViewportAnchor(box,cards[lo]);
+}
+function rvViewportAnchor(box,card) {
+  const line=rvLine(box), rect=card.getBoundingClientRect();
+  return {
+    id:rvId(card),
+    fraction:(line-rect.top)/Math.max(1,rect.height),
+    viewportOffset:(rect.top-line)/Math.max(1,box.clientHeight),
+    width:box.clientWidth,
+    height:box.clientHeight
+  };
 }
 function restoreMainScrollForView(viewKey) {
   const seq=++_mainRestoreSeq, saved=getSavedMainScroll(viewKey)||{m:0,w:0,n:0,t:0}, box=dom.mainContent;
   rvPending=false;
   if (!box || (!saved.anchor && !saved.m && !saved.w && !state.selectedDetail)) {
-    resetMainScrollTop();
+    if (_lastMainViewKey !== viewKey || !rvBooting) resetMainScrollTop();
     return false;
   }
   let anchor=saved.anchor;
-  if (state.sidebarMode==='knowledge' && state.selectedDetail && state.selectedDetail.type==='concept') {
+  if (!anchor && state.sidebarMode==='knowledge' && state.selectedDetail && state.selectedDetail.type==='concept') {
     const selected=Array.from(rvCards(box)).find(el=>rvId(el)===String(state.selectedDetail.id));
     if (selected && (!anchor || anchor.id!==String(state.selectedDetail.id))) {
-      const progress=JSON.parse(localStorage.getItem(STORAGE_PROGRESS)||'{}');
-      if (!anchor || Number(progress.updatedAt||0)>=saved.t) anchor={id:String(state.selectedDetail.id),fraction:0};
+      if (!saved.m && !saved.w) anchor={id:String(state.selectedDetail.id),nearest:true};
     }
   }
   const lazy=state.sidebarMode==='question' && _qLazyState;
@@ -83,10 +96,19 @@ function restoreMainScrollForView(viewKey) {
     const card=anchor && Array.from(rvCards(box)).find(el=>rvId(el)===anchor.id);
     if (card) {
       const r=card.getBoundingClientRect();
-      const delta=r.top-rvLine(box)+r.height*(Number(anchor.fraction)||0);
+      const line=rvLine(box);
+      let delta;
+      if(anchor.nearest){
+        const bottom=box.getBoundingClientRect().bottom;
+        delta=r.top<line?r.top-line:r.bottom>bottom?r.bottom-bottom:0;
+      } else if(Number.isFinite(anchor.viewportOffset)){
+        delta=r.top-line-anchor.viewportOffset*box.clientHeight;
+      } else {
+        delta=r.top-line+r.height*(Number(anchor.fraction)||0);
+      }
       if(Math.abs(delta)>0.75) box.scrollTop+=delta;
       // Offscreen questions use content-visibility with estimated heights.
-      if (++corrections<5 && (corrections<3 || Math.abs(delta)>0.75)) {
+      if (lazy && ++corrections<5 && (corrections<3 || Math.abs(delta)>0.75)) {
         requestAnimationFrame(step); return;
       }
     } else {
@@ -105,16 +127,20 @@ function rvResumeRemote(before, input) {
   rvApplying=true;
   try {
     const old=getCurrentMainViewKey(), selected=JSON.stringify(state.selectedDetail);
+    const prior=JSON.parse(before);
     loadProgress();
     rvAppliedProgress=localStorage.getItem(STORAGE_PROGRESS);
-    if (old!==getCurrentMainViewKey() || selected!==JSON.stringify(state.selectedDetail)) {
+    if (old!==getCurrentMainViewKey()) {
       syncModeToggleUI();
       renderAll();
       if (!state.selectedDetail && _lastDetailKey) renderDetailPanel();
       if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active',!!state.showFavoritesOnly);
     }
-    if(old===getCurrentMainViewKey()) restoreMainScrollForView(old);
-    if(state.selectedDetail) restoreDetailScrollForKey(_lastDetailKey);
+    else {
+      if(selected!==JSON.stringify(state.selectedDetail)) renderDetailPanel();
+      if(JSON.stringify(prior[1])!==JSON.stringify(getSavedMainScroll(old))) restoreMainScrollForView(old);
+    }
+    if(state.selectedDetail && prior[2]!==getSavedDetailScroll(_lastDetailKey)) restoreDetailScrollForKey(_lastDetailKey);
   } finally { rvApplying=false; }
 }
 function rvSnapshot() {
@@ -157,12 +183,16 @@ function knowledgeTitleText() {
   const activeCat = state.activeCategoryId ? getCategoryById(state.activeCategoryId) : null;
   return activeCat ? activeCat.name : (state.showFavoritesOnly ? '⭐ 收藏的知识点' : (state.searchQuery ? '🔍 搜索结果' : '全部知识点'));
 }
-function buildConceptListHtml(concepts) {
+function buildConceptListHtml(concepts, lazy) {
   if (concepts.length === 0) {
     return '<div class="empty-state"><div class="empty-state-icon">🔬</div><div class="empty-state-text">没有找到匹配的知识点</div></div>';
   }
   let html = '<div class="concept-grid">';
-  for (const c of concepts) {
+  for (const [index,c] of concepts.entries()) {
+    if (lazy && index>=12 && (!state.selectedDetail || String(state.selectedDetail.id)!==String(c.id))) {
+      html += '<div class="concept-slot" data-concept-id="'+c.id+'" aria-hidden="true"></div>';
+      continue;
+    }
     const isFav = isFavorite('concept_' + c.id);
     const favClass = isFav ? 'favorited' : '';
     const masterClass = c.mastery === '掌握' ? ' is-master' : (c.mastery === '熟悉' ? ' is-familiar' : (c.mastery === '了解' ? ' is-understand' : ''));
@@ -179,6 +209,35 @@ function buildConceptListHtml(concepts) {
   }
   html += '</div>';
   return html;
+}
+function mountLazyConceptCards(concepts) {
+  const box=dom.mainContent, grid=box.querySelector('.concept-grid');
+  if (!grid || typeof IntersectionObserver!=='function') return;
+  const lookup=new Map(concepts.map(c=>[String(c.id),c]));
+  const pending=new Set();
+  let scheduled=false;
+  const observer=new IntersectionObserver(entries=>{
+    if (!grid.isConnected) {observer.disconnect();return;}
+    for (const entry of entries) if(entry.isIntersecting) pending.add(entry.target);
+    if (!scheduled && pending.size) {scheduled=true;requestAnimationFrame(hydrate);}
+  },{root:box, rootMargin:'240px 0px'});
+  function hydrate(){
+    scheduled=false;
+    if(!grid.isConnected){observer.disconnect();return;}
+    let count=0;
+    for (const slot of pending){
+      pending.delete(slot);observer.unobserve(slot);
+      const concept=lookup.get(slot.dataset.conceptId);
+      if(concept && slot.isConnected){
+        const container=document.createElement('div');
+        container.innerHTML=buildConceptListHtml([concept]);
+        slot.replaceWith(container.firstElementChild.firstElementChild);
+      }
+      if(++count===8)break;
+    }
+    if(pending.size){scheduled=true;requestAnimationFrame(hydrate);}
+  }
+  grid.querySelectorAll('.concept-slot').forEach(slot=>observer.observe(slot));
 }
 function syncMasteryPill() {
   const rail = dom.mainContent && dom.mainContent.querySelector('.mastery-filters');
@@ -322,10 +381,12 @@ function renderMainKnowledge(opts) {
     html += '<button class="mastery-tag ' + (opt.cls || '') + ' ' + (isActive ? 'active' : '') + '" data-mastery="' + (opt.value || '') + '">' + opt.label + '</button>';
   }
   html += '</div></div>';
-  html += buildConceptListHtml(concepts);
+  const lazy=typeof IntersectionObserver==='function' && concepts.length>40;
+  html += buildConceptListHtml(concepts,lazy);
   if (typeof markMainScrollProgrammatic === 'function') markMainScrollProgrammatic(220);
   dom.mainContent.innerHTML = html;
   if (restoreVk) restoreMainScrollForView(restoreVk);
+  if(lazy) mountLazyConceptCards(concepts);
   requestAnimationFrame(function () {
     syncMasteryPill();
     if (opts.enter !== false && !restoreVk) {
