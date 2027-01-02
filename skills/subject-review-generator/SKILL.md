@@ -187,7 +187,7 @@ node ./scripts/fill-template.js \
 
 ### 第 12 步 · 多学科总集、跨设备同步后端与 Android APK 封装（⚪可选，按第 3 步确认触发）
 **命令**：
-1. **多学科总集 / 打印导出（`rv-bundle-export`）**：需把多门学科整合为「复习总集」静态站点（`index.html` + `404.html` + `refresh.ps1` + `data/<学科>/`）或导出错题本/知识点打印清单时，调度 `<同级skill:rv-bundle-export>`（未启用同步后端时传 `--no-sync`）。
+1. **多学科总集整合（`rv-bundle-export`）**：需把多门学科整合为「复习总集」静态站点（`index.html` + `404.html` + `refresh.ps1` + `data/<学科>/`）时，调度 `<同级skill:rv-bundle-export>`（未启用同步后端时传 `--no-sync`）。
 2. **跨设备云同步后端与 `/admin` 管理台**：仅当第 3 步确认 `config.syncBackend.enabled === true` 时，按 `<同级skill:rv-bundle-export>/sync-server/` 轻量 Go 模板编译部署，并挂载 Nginx `/api/sync/` 与 `/admin/` 反向代理（`/admin` 首次打开弹窗自设密码，严禁预置明文密码）。
 3. **Android APK 客户端打包（`rv-apk-packager`）**：若第 3 步确认 `config.apk.enabled === true`，将单科目录（或刚生成的多学科总集目录）及 `config.apk` 直接移交 `<同级skill:rv-apk-packager>`，按已选的 `embedded`（纯离线内置网页）或 `remote`（在线链接壳）模式构建签名 APK（不再重复向用户提问）。
 4. 交付末尾提醒后续资料更新可走 `rv-updater`｜**依赖**：第 11 步
@@ -214,4 +214,4 @@ node ./scripts/fill-template.js \
 ## 协作子技能
 
 - 必调：`rv-doc-extractor`、`rv-data-builder`、`rv-content-refiner`、`rv-quiz-designer`、`rv-answer-verifier`、`rv-builder`、`rv-verifier`、`rv-polisher`
-- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`（多学科复习总集整合与打印导出）、`rv-apk-packager`（Android APK 双模式打包与升版）、`rv-updater`
+- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`（多学科复习总集整合与跨设备云同步后端）、`rv-apk-packager`（Android APK 双模式打包与升版）、`rv-updater`

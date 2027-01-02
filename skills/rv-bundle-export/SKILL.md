@@ -1,21 +1,20 @@
 ---
 name: rv-bundle-export
-description: 多学科复习总集整合、跨设备云同步后端与打印导出。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/，含右上角设置 → 跨设备同步码弹窗），并内置零外部依赖 Go 轻量云同步后端（sync-server/，Gzip 压缩 + ETag 304 + /admin 首次设密无明文管理台，需在头脑风暴阶段询问用户是否创建）；同时支持错题本/知识点清单打印导出，并可无缝衔接 rv-apk-packager。
+description: 多学科复习总集整合与跨设备云同步后端。把多个不同科目的单文件复习网页整合为统一 Soft UI 总集站点（index.html + 404.html + refresh.ps1 + data/<学科>/，含右上角设置 → 跨设备同步码弹窗），并内置零外部依赖 Go 轻量云同步后端（sync-server/，Gzip 压缩 + ETag 304 + /admin 首次设密无明文管理台，需在头脑风暴阶段询问用户是否创建），同时可无缝衔接 rv-apk-packager。
 ---
 > **护栏必读**：执行前先读 `<review-page-skill>/docs/GUARDRAILS.md`（第一部分核心护栏与 `#75`–`#86`，重点守 `#80`、`#84`、`#85`）。
 
-# 多学科复习总集整合与导出（rv-bundle-export）
+# 多学科复习总集整合与云同步后端（rv-bundle-export）
 
 ## 触发条件
 
 - 用户说「做个合集」「把这几个科目的复习网页整合到一起」「生成复习总集」「把多学科放一起看」
-- 用户说「导出错题本」「打印知识点清单」
+- 用户要求搭建或更新复习总集的跨设备云同步后端与 `/admin` 管理台
 - 由主编排 `subject-review-generator` 第 12 步按需调度
 
 ## 输入
 
-- **模式 A · 多学科总集整合（主路径）**：多个学科复习网页目录（各自含 `index.html` 与可选 `theme.css`），或包含多个学科子目录的父目录
-- **模式 B · 打印导出（次路径）**：单个或多个复习网页 `index.html` / `data.json`
+- 多个学科复习网页目录（各自含 `index.html` 与可选 `theme.css`），或包含多个学科子目录的父目录
 
 ## 标准总集输出结构
 
@@ -36,7 +35,7 @@ description: 多学科复习总集整合、跨设备云同步后端与打印导�
 
 ---
 
-## 工作流程 A：多学科复习总集整合
+## 工作流程：多学科复习总集整合
 
 ### 1. 扫描学科产物
 列出候选的学科目录（含 `index.html`），核对学科名与文件完整性（跳过已有 `__HUB_SNAPSHOT__` 的旧总集目录）。
@@ -78,14 +77,6 @@ node ./scripts/build-hub.js \
 
 ### 5. 联动 APK 打包（仅当第 2 步确认需要时）
 将 `<总集输出目录>` 与刚生成的 `hub-meta.json` 直接交由 `<同级skill:rv-apk-packager>` 完成 APK 封装（继承已确认参数，不再重复提问）。
-
----
-
-## 工作流程 B：错题本 / 知识点清单打印导出
-
-1. **错题本导出**：从目标 `index.html` 源码定位 `STORAGE_WRONG` 常量名，引导或从 `localStorage` 读取错题 ID → 生成自包含可打印 HTML（内联 `@media print` 样式）。
-2. **知识点清单导出**：读取 `data.json` 按章节输出 `title + summary + content` 的精简打印版单文件 HTML。
-3. **引导打印**：提示用户在浏览器 `Ctrl+P` → 另存为 PDF。
 
 ---
 
