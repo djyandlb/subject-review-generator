@@ -91,6 +91,8 @@ bash install.sh ~/.claude/skills
 
 ### 附加 2：自托管跨设备云同步服务器 & `/admin/` 管理台（`sync-server/`）
 
+> **前提条件**：此功能需要自有服务器（如轻量应用服务器 / VPS）才能够使用；若无服务器可跳过此项，单科网页与多学科总集依然完全离线可用。
+
 位于 [`skills/rv-bundle-export/sync-server/`](skills/rv-bundle-export/sync-server/)，仅需标准库编译即可独立运行的超轻量 Go 服务端（无数据库、无第三方依赖）：
 
 - **极简部署与安全设计**
