@@ -7,7 +7,6 @@
 [![在线样品预览](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%A0%B7%E5%93%81%E9%A2%84%E8%A7%88-subject--review--demo.pages.dev-0F2744?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://subject-review-demo.pages.dev/)
 [![核心技能](https://img.shields.io/badge/Core_Skills-13_%E9%9B%B6%E5%A4%96%E9%83%A8%E4%BE%9D%E8%B5%96-0E7490?style=for-the-badge)](#六架构与维护)
 [![工程护栏](https://img.shields.io/badge/Guardrails-86_%E6%9D%A1-0F766E?style=for-the-badge)](#一核心优势强约束与高准确度)
-
 <sub>以 14 步刚性流水线、86 条工程护栏与 16 道机器闸门强约束产出质量，杜绝漏考点、幻觉公式与劣质排版<br/>生成即可本地直开或发布至 Cloudflare Pages 等静态托管，并可按需扩展多学科总集、自托管跨端同步与原生 Android APK</sub>
 
 </div>
