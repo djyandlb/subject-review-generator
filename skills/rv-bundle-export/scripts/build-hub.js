@@ -214,33 +214,36 @@ function main() {
     folders
   };
   const snapJson = JSON.stringify(snap).replace(/<\//g, '<\\/');
+  const syncDisableLine = args.noSync ? "\n  window.__RV_SYNC_API__ = '';" : '';
   hubHtml = hubHtml.replace(
     /window\.__HUB_SNAPSHOT__\s*=\s*\{[\s\S]*?\};/,
-    `window.__HUB_SNAPSHOT__ = ${snapJson};`
+    () => `window.__HUB_SNAPSHOT__ = ${snapJson};${syncDisableLine}`
   );
-  hubHtml = hubHtml.replace(/<title>[^<]*<\/title>/i, `<title>${title}</title>`);
+  hubHtml = hubHtml.replace(/<title>[^<]*<\/title>/i, () => `<title>${title}</title>`);
 
   const apkFile = args['apk-file'] || '复习总集.apk';
   const apkVer = args['apk-ver'] || '';
   if (args.noApkBtn) {
-    hubHtml = hubHtml.replace(
-      /<a class="apk-btn"[\s\S]*?<\/a>/,
-      '<!-- apk-btn omitted (web-only hub) -->'
-    );
+    const apkBtnRe = /<a\b[^>]*\bclass="[^"]*\bapk-btn\b[^"]*"[^>]*>[\s\S]*?<\/a>/;
+    if (!apkBtnRe.test(hubHtml)) {
+      throw new Error('--no-apk-btn 未在模板中匹配到 .apk-btn 按钮，请检查 hub-kit/index.html.tmpl');
+    }
+    hubHtml = hubHtml.replace(apkBtnRe, '<!-- apk-btn omitted (web-only hub) -->');
   } else {
     const encodedApk = encodeURIComponent(apkFile);
     const tipTitle = apkVer ? `下载安卓客户端 ${apkFile}（v${apkVer}）` : `下载安卓客户端 ${apkFile}`;
     hubHtml = hubHtml
-      .replace(/href="%E5%A4%8D%E4%B9%A0%E6%80%BB%E9%9B%86\.apk"/, `href="${encodedApk}"`)
-      .replace(/download="复习总集\.apk"/, `download="${apkFile}"`)
-      .replace(/title="下载安卓客户端[^"]*"/, `title="${tipTitle}"`);
+      .replace(/href="%E5%A4%8D%E4%B9%A0%E6%80%BB%E9%9B%86\.apk"/, () => `href="${encodedApk}"`)
+      .replace(/download="复习总集\.apk"/, () => `download="${apkFile}"`)
+      .replace(/title="下载安卓客户端[^"]*"/, () => `title="${tipTitle}"`);
   }
 
   if (args.noSync) {
-    hubHtml = hubHtml.replace(
-      /<button class="settings-btn" id="btnHubSettings"[\s\S]*?<\/button>/,
-      '<!-- sync settings button omitted (no backend mode) -->'
-    );
+    const syncBtnRe = /<button\b[^>]*\bid="btnHubSettings"[^>]*>[\s\S]*?<\/button>/;
+    if (!syncBtnRe.test(hubHtml)) {
+      throw new Error('--no-sync 未在模板中匹配到 #btnHubSettings 按钮，请检查 hub-kit/index.html.tmpl');
+    }
+    hubHtml = hubHtml.replace(syncBtnRe, '<!-- sync settings button omitted (no backend mode) -->');
   }
 
   fs.writeFileSync(path.join(outDir, 'index.html'), hubHtml, 'utf8');
