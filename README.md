@@ -12,7 +12,7 @@
 [![核心技能](https://img.shields.io/badge/Core_Skills-13_%E9%9B%B6%E5%A4%96%E9%83%A8%E4%BE%9D%E8%B5%96-0E7490?style=for-the-badge)](#六架构与维护)
 [![工程护栏](https://img.shields.io/badge/Guardrails-86_%E6%9D%A1-0F766E?style=for-the-badge)](#一核心优势强约束与高准确度)
 
-<sub>样品站收录 7 门真实学科成品（药理学 · 药物化学矢量结构式 · 基因工程等）可直接体验；站点为纯静态演示，「安卓下载」与「跨设备同步码」仅作前端交互与模拟数据展示</sub>
+<sub>样品站收录 7 门真实学科成品可直接体验；站点为纯静态演示，「安卓下载」与「跨设备同步码」仅作前端交互与模拟数据展示</sub>
 
 </div>
 
