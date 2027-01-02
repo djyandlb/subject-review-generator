@@ -24,7 +24,6 @@
 |---|---|
 | 分子骨架与官方登记结构一致 | RDKit 从本地 SMILES 计算的 **InChIKey 27 位全等** 且 **标准 InChI 全串相等**（双层判据，防哈希碰撞） |
 | 两个权威库之间不打架 | ChEBI 有该条目时，其 InChI 必须与 PubChem 逐字符相等；不等即 `E_AUTHORITY_CONFLICT` 拒绝出图 |
-| 两个权威库之间不打架 | ChEBI 有该条目时，其 InChI 必须与 PubChem 逐字符相等；不等即 `E_AUTHORITY_CONFLICT` 拒绝出图 |
 | 分子式一致 | RDKit `CalcMolFormula` 与权威库 `MolecularFormula` 逐字比对 |
 | 结构本身化学合法 | `SanitizeMol` 通过、无超价原子、片段数与 `salt` 声明相符 |
 | 不存在「看起来像就画上去」 | 任一级不过即拒绝出图，脚本退出码 2，流程中断 |
