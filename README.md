@@ -4,8 +4,6 @@
 
 **将任意学科资料（PDF / Word / PPT / MD / TXT）转化为强约束校验、高准确度交互式复习网站的 AI Agent 技能家族**
 
-<br/>
-
 [![在线样品预览](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%A0%B7%E5%93%81%E9%A2%84%E8%A7%88-subject--review--demo.pages.dev-0F2744?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://subject-review-demo.pages.dev/)
 [![核心技能](https://img.shields.io/badge/Core_Skills-13_%E9%9B%B6%E5%A4%96%E9%83%A8%E4%BE%9D%E8%B5%96-0E7490?style=for-the-badge)](#六架构与维护)
 [![工程护栏](https://img.shields.io/badge/Guardrails-86_%E6%9D%A1-0F766E?style=for-the-badge)](#一核心优势强约束与高准确度)
