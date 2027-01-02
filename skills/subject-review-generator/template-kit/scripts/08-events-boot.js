@@ -223,9 +223,10 @@ function handleMainClick(e) {
       if (val === chosen && chosen !== correct) o.classList.add('selected-wrong');
       o.style.pointerEvents = 'none';
     });
-    /* 主区点选判错同样要收进错题本，否则只有弹窗刷题的错题会被记录 */
+    /* 主区点选判错同样要收进错题本，同时将该题设为当前锚点卡片以便跨端精准定位 */
     markQuestionDone(q.id);
     if (chosen !== correct) addToWrongBook(q.id);
+    if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: qItem });
     const reveal = qItem.querySelector('.question-answer-reveal');
     if (reveal) reveal.classList.add('show');
     return;
@@ -247,6 +248,7 @@ function handleMainClick(e) {
     });
     markQuestionDone(q.id);
     if (chosenTrue !== answerTrue) addToWrongBook(q.id);
+    if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: qItem });
     const reveal = qItem.querySelector('.question-answer-reveal');
     if (reveal) reveal.classList.add('show');
     return;
@@ -255,7 +257,10 @@ function handleMainClick(e) {
   if (termItem) {
     const answer = termItem.querySelector('.terminology-answer');
     if (answer) answer.classList.toggle('show');
-    if (termItem.dataset.qid) markQuestionDone(termItem.dataset.qid);
+    if (termItem.dataset.qid) {
+      markQuestionDone(termItem.dataset.qid);
+      if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: termItem });
+    }
     return;
   }
   const checkBtn = e.target.closest('.btn-check-multi');
@@ -285,6 +290,7 @@ function handleMainClick(e) {
     }
     markQuestionDone(q.id);
     if (!isCorrect) addToWrongBook(q.id);
+    if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: qItem });
     checkBtn.disabled = true;
     return;
   }

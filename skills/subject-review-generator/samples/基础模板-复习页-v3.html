@@ -3061,7 +3061,10 @@ if (typeof window !== 'undefined') window.__rvNativePosMem = true;
 
 function _rvPosPathKey() {
   try {
-    if (typeof location !== 'undefined' && location.pathname) return location.pathname;
+    if (typeof location !== 'undefined' && location.pathname) {
+      /* 统一规范化路径（消除不同浏览器/WebView 对中文路径百分号大小写或未编码导致的跨端键名失配） */
+      try { return encodeURI(decodeURIComponent(location.pathname)); } catch (e2) { return location.pathname; }
+    }
   } catch (e) {}
   return getDoneStorageKey();
 }
@@ -3123,9 +3126,11 @@ function getSavedMainScroll(viewKey) {
   return {
     m: Math.max(0, Math.round(Number(item.m || 0))),
     w: Math.max(0, Math.round(Number(item.w || 0))),
+    ratio: Number.isFinite(Number(item.ratio)) ? Math.max(0, Math.min(1, Number(item.ratio))) : null,
     anchor: item.anchor,
     n: Math.max(0, Math.round(Number(item.n || 0))),
-    t: Number(item.t || 0) || 0
+    t: Number(item.t || 0) || 0,
+    dev: item.dev || ''
   };
 }
 function saveMainScrollForView(viewKey, opts) {
@@ -3135,6 +3140,8 @@ function saveMainScrollForView(viewKey, opts) {
   if (!viewKey) return;
   var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
   var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
+  var maxScroll = mainEl ? Math.max(0, mainEl.scrollHeight - mainEl.clientHeight) : 0;
+  var ratio = maxScroll > 0 ? Math.max(0, Math.min(1, m / maxScroll)) : 0;
   var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
   var n = 0;
   if (String(viewKey).indexOf('q:') === 0 && typeof _qLazyState !== 'undefined' && _qLazyState && _qLazyState.rendered) {
@@ -3143,8 +3150,8 @@ function saveMainScrollForView(viewKey, opts) {
   var dict = _rvReadPosDict(_rvMainScrollStoreKey(), 'views');
   var prev = dict.views[String(viewKey)];
   if (!opts.anchorCard && prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
-  var entry = { m: m, w: w, t: Date.now() };
-  entry.anchor=rvAnchor(mainEl,opts.anchorCard);
+  var entry = { m: m, w: w, ratio: Math.round(ratio * 10000) / 10000, t: Date.now(), dev: _rvSyncClientId };
+  entry.anchor = rvAnchor(mainEl, opts.anchorCard);
   if (n > 0) entry.n = n;
   dict.views[String(viewKey)] = entry;
   _rvWritePosDict(_rvMainScrollStoreKey(), 'views', dict, 80);
@@ -4072,79 +4079,146 @@ function rvLine(box) {
 }
 function rvAnchor(box, preferredCard) {
   if (!box) return null;
-  if (preferredCard) return rvViewportAnchor(box,preferredCard);
+  if (preferredCard) return rvViewportAnchor(box, preferredCard, true);
+  /* 知识卡模式下，若当前选中的知识卡仍在可视区域内，优先以该选中卡作为锚点，避免微调滚轮冲掉选中卡 */
+  if (state.sidebarMode === 'knowledge' && state.selectedDetail && state.selectedDetail.type === 'concept') {
+    const selEl = box.querySelector('.concept-card[data-concept-id="' + state.selectedDetail.id + '"], .concept-slot[data-concept-id="' + state.selectedDetail.id + '"]');
+    if (selEl) {
+      const br = box.getBoundingClientRect();
+      const sr = selEl.getBoundingClientRect();
+      const line = rvLine(box);
+      if (sr.bottom > line + 8 && sr.top < br.bottom - 8) {
+        return rvViewportAnchor(box, selEl, true);
+      }
+    }
+  }
   if (!box.scrollTop) return null;
   const line = rvLine(box), cards = rvCards(box);
-  let lo=0, hi=cards.length;
-  while (lo<hi) {
-    const mid=(lo+hi)>>1;
-    if (cards[mid].getBoundingClientRect().bottom <= line) lo=mid+1;
-    else hi=mid;
+  /* 兼容桌面多列网格：不能只靠二分假设每行唯一，先找到第一个下边缘在可视区内的卡片 */
+  let pick = null;
+  for (let i = 0; i < cards.length; i++) {
+    const r = cards[i].getBoundingClientRect();
+    if (r.bottom > line + 8) { pick = cards[i]; break; }
   }
-  if (!cards[lo]) return null;
-  return rvViewportAnchor(box,cards[lo]);
+  if (!pick) return null;
+  return rvViewportAnchor(box, pick, false);
 }
-function rvViewportAnchor(box,card) {
-  const line=rvLine(box), rect=card.getBoundingClientRect();
+function rvViewportAnchor(box, card, isExplicit) {
+  const line = rvLine(box), br = box.getBoundingClientRect(), rect = card.getBoundingClientRect();
+  const availH = Math.max(120, br.bottom - line);
+  const rawOff = (rect.top - line) / availH;
   return {
-    id:rvId(card),
-    fraction:(line-rect.top)/Math.max(1,rect.height),
-    viewportOffset:(rect.top-line)/Math.max(1,box.clientHeight),
-    width:box.clientWidth,
-    height:box.clientHeight
+    id: rvId(card),
+    explicit: !!isExplicit,
+    fraction: (line - rect.top) / Math.max(1, rect.height),
+    viewportOffset: Math.max(0, Math.min(0.75, Math.round(rawOff * 1000) / 1000)),
+    width: box.clientWidth,
+    height: box.clientHeight
   };
 }
+function hydrateConceptSlotIfNeeded(slotEl) {
+  if (!slotEl || !slotEl.classList || !slotEl.classList.contains('concept-slot')) return slotEl;
+  const cid = slotEl.dataset.conceptId;
+  const concept = typeof getConceptById === 'function' ? getConceptById(cid) : null;
+  if (!concept) return slotEl;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = buildConceptListHtml([concept]);
+  const hydrated = tmp.firstElementChild && tmp.firstElementChild.firstElementChild;
+  if (hydrated) {
+    slotEl.replaceWith(hydrated);
+    return hydrated;
+  }
+  return slotEl;
+}
 function restoreMainScrollForView(viewKey) {
-  const seq=++_mainRestoreSeq, saved=getSavedMainScroll(viewKey)||{m:0,w:0,n:0,t:0}, box=dom.mainContent;
-  rvPending=false;
-  if (!box || (!saved.anchor && !saved.m && !saved.w && !state.selectedDetail)) {
+  const seq = ++_mainRestoreSeq, saved = getSavedMainScroll(viewKey) || { m: 0, w: 0, ratio: null, n: 0, t: 0, dev: '' }, box = dom.mainContent;
+  rvPending = false;
+  const hasSelectedConcept = (state.sidebarMode === 'knowledge' && state.selectedDetail && state.selectedDetail.type === 'concept' && !!state.selectedDetail.id);
+  if (!box || (!saved.anchor && !saved.m && !saved.w && saved.ratio === null && !hasSelectedConcept)) {
     if (_lastMainViewKey !== viewKey || !rvBooting) resetMainScrollTop();
     return false;
   }
-  let anchor=saved.anchor;
-  if (!anchor && state.sidebarMode==='knowledge' && state.selectedDetail && state.selectedDetail.type==='concept') {
-    const selected=Array.from(rvCards(box)).find(el=>rvId(el)===String(state.selectedDetail.id));
-    if (selected && (!anchor || anchor.id!==String(state.selectedDetail.id))) {
-      if (!saved.m && !saved.w) anchor={id:String(state.selectedDetail.id),nearest:true};
+
+  /* 第一铁律：跨端/重载永远以「卡片 ID」优先定位，保证目标卡片 100% 在当前屏幕可见，绝不盲用另一端的像素 scrollTop！ */
+  let anchor = saved.anchor || null;
+  if (hasSelectedConcept) {
+    const selId = String(state.selectedDetail.id);
+    const hasSelInView = !!Array.from(rvCards(box)).find(function (el) { return rvId(el) === selId; });
+    if (hasSelInView) {
+      let progUpdatedAt = 0;
+      try {
+        const pr = JSON.parse(localStorage.getItem(STORAGE_PROGRESS) || 'null');
+        progUpdatedAt = (pr && typeof pr.updatedAt === 'number') ? pr.updatedAt : 0;
+      } catch (e) {}
+      const sameDevice = !!(saved.dev && typeof _rvSyncClientId !== 'undefined' && saved.dev === _rvSyncClientId);
+      const isCrossDeviceOrNewerSelection = !sameDevice || progUpdatedAt >= (saved.t || 0) || !anchor || !anchor.id;
+      if (anchor && String(anchor.id) === selId) {
+        /* 锚点就是当前选中卡片：直接沿用其相对视口偏移 */
+      } else if (isCrossDeviceOrNewerSelection) {
+        /* 跨端打开（如电脑点地西泮→手机打开）或选中卡时间更新：强制优先锁死该选中卡片！ */
+        anchor = {
+          id: selId,
+          explicit: true,
+          viewportOffset: (anchor && Number.isFinite(anchor.viewportOffset)) ? anchor.viewportOffset : 0.22
+        };
+      }
     }
   }
-  const lazy=state.sidebarMode==='question' && _qLazyState;
-  const index=lazy && anchor ? lazy.list.findIndex(q=>String(q.id)===anchor.id) : -1;
-  const target=index>=0 ? index+5 : saved.n;
-  rvPending=true;
-  let corrections=0;
+
+  const lazy = state.sidebarMode === 'question' && _qLazyState;
+  const index = (lazy && anchor && anchor.id) ? lazy.list.findIndex(function (q) { return String(q.id) === String(anchor.id); }) : -1;
+  const target = index >= 0 ? index + 5 : saved.n;
+  rvPending = true;
+  let corrections = 0;
   function step() {
-    if (seq!==_mainRestoreSeq) return;
-    if (viewKey!==getCurrentMainViewKey()) { rvPending=false; return; }
-    markMainScrollProgrammatic(120);
-    if (lazy && lazy===_qLazyState && lazy.rendered<lazy.list.length &&
-        (lazy.rendered<target || (index<0 && box.scrollHeight<saved.m+box.clientHeight))) {
-      const prev=lazy.rendered;
+    if (seq !== _mainRestoreSeq) return;
+    if (viewKey !== getCurrentMainViewKey()) { rvPending = false; return; }
+    markMainScrollProgrammatic(160);
+    if (lazy && lazy === _qLazyState && lazy.rendered < lazy.list.length &&
+        (lazy.rendered < target || (index < 0 && saved.m > 0 && box.scrollHeight < saved.m + box.clientHeight))) {
+      const prev = lazy.rendered;
       appendMoreQuestions();
-      if (lazy.rendered>prev) { requestAnimationFrame(step); return; }
+      if (lazy.rendered > prev) { requestAnimationFrame(step); return; }
     }
-    const card=anchor && Array.from(rvCards(box)).find(el=>rvId(el)===anchor.id);
+    let card = (anchor && anchor.id) ? Array.from(rvCards(box)).find(function (el) { return rvId(el) === String(anchor.id); }) : null;
     if (card) {
-      const r=card.getBoundingClientRect();
-      const line=rvLine(box);
-      let delta;
-      if(anchor.nearest){
-        const bottom=box.getBoundingClientRect().bottom;
-        delta=r.top<line?r.top-line:r.bottom>bottom?r.bottom-bottom:0;
-      } else if(Number.isFinite(anchor.viewportOffset)){
-        delta=r.top-line-anchor.viewportOffset*box.clientHeight;
+      card = hydrateConceptSlotIfNeeded(card);
+      const br = box.getBoundingClientRect();
+      const line = rvLine(box);
+      const r = card.getBoundingClientRect();
+      const availH = Math.max(120, br.bottom - line);
+      let desiredOffsetPx;
+      if (anchor.nearest) {
+        desiredOffsetPx = Math.max(12, Math.min(availH - r.height - 16, r.top - line));
       } else {
-        delta=r.top-line+r.height*(Number(anchor.fraction)||0);
+        const offRatio = Number.isFinite(anchor.viewportOffset) ? anchor.viewportOffset : 0.22;
+        const maxTopPx = Math.max(12, availH - Math.min(r.height, availH * 0.72) - 16);
+        desiredOffsetPx = Math.max(12, Math.min(maxTopPx, offRatio * availH));
       }
-      if(Math.abs(delta)>0.75) box.scrollTop+=delta;
-      if (lazy && ++corrections<2 && Math.abs(delta)>2) {
+      const delta = r.top - (line + desiredOffsetPx);
+      if (Math.abs(delta) > 0.75) box.scrollTop += delta;
+      /* 再次校核：确保目标卡片顶底完全处于可视区，绝不因极端容器高度被挤出屏幕 */
+      const r2 = card.getBoundingClientRect();
+      if (r2.top < line + 4) {
+        box.scrollTop -= (line + 12 - r2.top);
+      } else if (r2.bottom > br.bottom - 4 && r2.height < availH - 8) {
+        box.scrollTop += (r2.bottom - (br.bottom - 12));
+      }
+      if (lazy && ++corrections < 2 && Math.abs(delta) > 2) {
         requestAnimationFrame(step); return;
       }
     } else {
-      box.scrollTop=saved.m;
-      if (saved.w) window.scrollTo(0,saved.w);
+      /* 找不到具体锚点卡片时：若跨屏宽度差异较大，按滚动条相对比例 ratio 定位，避免把 PC 像素硬套到长很多倍的手机列表 */
+      const sameWidth = anchor && anchor.width && Math.abs(anchor.width - box.clientWidth) < 120;
+      const maxScroll = Math.max(0, box.scrollHeight - box.clientHeight);
+      if (!sameWidth && saved.ratio !== null && maxScroll > 0) {
+        box.scrollTop = Math.round(saved.ratio * maxScroll);
+      } else {
+        box.scrollTop = saved.m;
+        if (saved.w) window.scrollTo(0, saved.w);
+      }
     }
-    rvPending=false;
+    rvPending = false;
   }
   requestAnimationFrame(step);
   return true;
@@ -4166,8 +4240,11 @@ function rvResumeRemote(before, input) {
       if (dom.btnFavorites) dom.btnFavorites.classList.toggle('active',!!state.showFavoritesOnly);
     }
     else {
-      if(selected!==JSON.stringify(state.selectedDetail)) renderDetailPanel();
-      if(JSON.stringify(prior[1])!==JSON.stringify(getSavedMainScroll(old))) restoreMainScrollForView(old);
+      const selChanged = selected !== JSON.stringify(state.selectedDetail);
+      if (selChanged) renderDetailPanel();
+      if (selChanged || JSON.stringify(prior[1]) !== JSON.stringify(getSavedMainScroll(old))) {
+        restoreMainScrollForView(old);
+      }
     }
     if(state.selectedDetail && prior[2]!==getSavedDetailScroll(_lastDetailKey)) restoreDetailScrollForKey(_lastDetailKey);
   } finally { rvApplying=false; }
@@ -5848,9 +5925,10 @@ function handleMainClick(e) {
       if (val === chosen && chosen !== correct) o.classList.add('selected-wrong');
       o.style.pointerEvents = 'none';
     });
-    /* 主区点选判错同样要收进错题本，否则只有弹窗刷题的错题会被记录 */
+    /* 主区点选判错同样要收进错题本，同时将该题设为当前锚点卡片以便跨端精准定位 */
     markQuestionDone(q.id);
     if (chosen !== correct) addToWrongBook(q.id);
+    if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: qItem });
     const reveal = qItem.querySelector('.question-answer-reveal');
     if (reveal) reveal.classList.add('show');
     return;
@@ -5872,6 +5950,7 @@ function handleMainClick(e) {
     });
     markQuestionDone(q.id);
     if (chosenTrue !== answerTrue) addToWrongBook(q.id);
+    if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: qItem });
     const reveal = qItem.querySelector('.question-answer-reveal');
     if (reveal) reveal.classList.add('show');
     return;
@@ -5880,7 +5959,10 @@ function handleMainClick(e) {
   if (termItem) {
     const answer = termItem.querySelector('.terminology-answer');
     if (answer) answer.classList.toggle('show');
-    if (termItem.dataset.qid) markQuestionDone(termItem.dataset.qid);
+    if (termItem.dataset.qid) {
+      markQuestionDone(termItem.dataset.qid);
+      if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: termItem });
+    }
     return;
   }
   const checkBtn = e.target.closest('.btn-check-multi');
@@ -5910,6 +5992,7 @@ function handleMainClick(e) {
     }
     markQuestionDone(q.id);
     if (!isCorrect) addToWrongBook(q.id);
+    if (typeof saveMainScrollForView === 'function') saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: qItem });
     checkBtn.disabled = true;
     return;
   }

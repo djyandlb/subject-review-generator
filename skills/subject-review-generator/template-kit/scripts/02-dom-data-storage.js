@@ -394,7 +394,10 @@ if (typeof window !== 'undefined') window.__rvNativePosMem = true;
 
 function _rvPosPathKey() {
   try {
-    if (typeof location !== 'undefined' && location.pathname) return location.pathname;
+    if (typeof location !== 'undefined' && location.pathname) {
+      /* 统一规范化路径（消除不同浏览器/WebView 对中文路径百分号大小写或未编码导致的跨端键名失配） */
+      try { return encodeURI(decodeURIComponent(location.pathname)); } catch (e2) { return location.pathname; }
+    }
   } catch (e) {}
   return getDoneStorageKey();
 }
@@ -456,9 +459,11 @@ function getSavedMainScroll(viewKey) {
   return {
     m: Math.max(0, Math.round(Number(item.m || 0))),
     w: Math.max(0, Math.round(Number(item.w || 0))),
+    ratio: Number.isFinite(Number(item.ratio)) ? Math.max(0, Math.min(1, Number(item.ratio))) : null,
     anchor: item.anchor,
     n: Math.max(0, Math.round(Number(item.n || 0))),
-    t: Number(item.t || 0) || 0
+    t: Number(item.t || 0) || 0,
+    dev: item.dev || ''
   };
 }
 function saveMainScrollForView(viewKey, opts) {
@@ -468,6 +473,8 @@ function saveMainScrollForView(viewKey, opts) {
   if (!viewKey) return;
   var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
   var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
+  var maxScroll = mainEl ? Math.max(0, mainEl.scrollHeight - mainEl.clientHeight) : 0;
+  var ratio = maxScroll > 0 ? Math.max(0, Math.min(1, m / maxScroll)) : 0;
   var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
   var n = 0;
   if (String(viewKey).indexOf('q:') === 0 && typeof _qLazyState !== 'undefined' && _qLazyState && _qLazyState.rendered) {
@@ -476,8 +483,8 @@ function saveMainScrollForView(viewKey, opts) {
   var dict = _rvReadPosDict(_rvMainScrollStoreKey(), 'views');
   var prev = dict.views[String(viewKey)];
   if (!opts.anchorCard && prev && prev.m === m && prev.w === w && (!n || prev.n === n)) return;
-  var entry = { m: m, w: w, t: Date.now() };
-  entry.anchor=rvAnchor(mainEl,opts.anchorCard);
+  var entry = { m: m, w: w, ratio: Math.round(ratio * 10000) / 10000, t: Date.now(), dev: _rvSyncClientId };
+  entry.anchor = rvAnchor(mainEl, opts.anchorCard);
   if (n > 0) entry.n = n;
   dict.views[String(viewKey)] = entry;
   _rvWritePosDict(_rvMainScrollStoreKey(), 'views', dict, 80);
