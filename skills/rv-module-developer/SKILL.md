@@ -56,7 +56,7 @@ description: 模块与扩展组件开发（成长型）。支持「通用模块�
 4. **自动审查（必做，入库关卡）**：`node <同级skill:subject-review-generator>/scripts/check-module.js <新模块.js>`——自动校验语法 / IIFE+RV.modules 注册名与文件名一致 / deps 存在 / 无 getElementById / 无学科术语 / 无外部资源 / **无硬编码 #hex 色值**（FAIL 级）。**FAIL 则拒绝入库，修到 PASS 为止**（事件契约/数据契约注释缺失为软警告）
 5. **自动登记（必做，永久入库）**：`node <同级skill:subject-review-generator>/scripts/gen-manifest.js`——扫描模块库自动把新模块写进 `manifest.json`（desc/deps/events/added 日期），幂等、旧登记日期保留。**此后任何 skill 生成网页时，assemble.js 自动按注册表校验并调用它**
 6. **注册冒烟**：`node -e "global.window=global;require('<同级skill:subject-review-generator>/modules/rv-core.js');require('./新模块.js');console.log(Object.keys(RV.modules))"`——验收：RV.modules 含该模块名，且其 deps 全部已注册（无 undefined）
-7. **（可选）** 调 `code-review` 审查代码质量
+7. **入库自查**：确认无全局变量泄漏、无重复事件监听、异常边界有兜底，遇到 Bug 先定位根因再修复并同步更新所有消费方
 
 > **成长闭环**：以上 4→5 步即「自动审查 + 自动保存」。模块一经入库，永久存在于 `modules/` + `manifest.json`，跨会话、跨学科可复用；即使某次组装没选中它，注册表里也始终记得它。
 
@@ -84,6 +84,5 @@ description: 模块与扩展组件开发（成长型）。支持「通用模块�
 
 ## 协作
 
-- 可调 `code-review` / `superpowers-systematic-debugging`（遇 bug）
 - 提取来源模板家族：家族根 `<review-page-skill>/samples/` 下的基础模板与成品网页（如 `基础模板-*.html` 及含 `RV-TEMPLATE` 标记的单文件页面）
 - 审查/登记：`<同级skill:subject-review-generator>/scripts/check-module.js` + `<同级skill:subject-review-generator>/scripts/gen-manifest.js`（本 skill 与 assemble.js 共用）

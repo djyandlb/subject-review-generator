@@ -80,5 +80,3 @@ description: 资料提取清洗工位。输入 /rv-doc-extractor + 资料文件�
 ## 协作
 
 - 下游：**`rv-data-builder`**（必交付：全部 `*_clean.txt` + parse-report.md）
-- 解析失败可调 `research` skill 辅助理解文档结构
-- 可调 `需求转译`（barry-liu-888-requirement-translator）复核提取方案

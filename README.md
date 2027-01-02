@@ -39,7 +39,7 @@ bash install.sh ~/.claude/skills
 
 `install.sh` 自动完成：
 1. 建立共享锚点 `review-page-skill/`（护栏文档 `docs/` 与基础模板 `samples/`）
-2. 安装 `skills/` 下全部 **13 个核心技能** 与 `vendor/` 下 **8 个配套技能**
+2. 安装 `skills/` 下全部 **13 个核心技能**（全部自包含，**零第三方外部技能依赖**）
 3. 检测 Node.js、KaTeX、Schemdraw，并自动配置内置离线 RDKit（Windows x64 / Python 3.13 免联网）
 4. 检测可选依赖：Go（构建跨端云同步后端时需要）、JDK + Android SDK（打包 Android APK 时需要）
 
@@ -249,37 +249,28 @@ subject-review-generator/
 ├── install.sh                                  # 一键安装与环境依赖自检脚本
 ├── scripts/
 │   └── net-probe.sh                            # 网络连通探测工具
-├── skills/                                     # 13 个核心技能
-│   ├── subject-review-generator/               # 主编排（template-kit / scripts / docs / modules / samples / vendor）
-│   ├── rv-doc-extractor/                       # 多格式资料提取清洗
-│   ├── rv-data-builder/                        # 知识点与题库数据建模
-│   ├── rv-content-refiner/                     # 正文微结构化、化学式与电路图出图
-│   ├── rv-quiz-designer/                       # 六类题型出题与解析质检
-│   ├── rv-answer-verifier/                     # 双源答案审查
-│   ├── rv-builder/                             # 主题变量与 RV_KIT 组件构建
-│   ├── rv-verifier/                            # 两阶段全量质检验收
-│   ├── rv-polisher/                            # 最终体验打磨与回归
-│   ├── rv-module-developer/                    # 通用模块沉淀入库
-│   ├── rv-bundle-export/                       # 多学科总集整合、打印导出与跨端同步后端
-│   │   ├── hub-kit/                            # 总集 Soft UI 模板（index.html.tmpl / 404.html / refresh.ps1）
-│   │   ├── scripts/build-hub.js                # 总集站点生成器
-│   │   └── sync-server/                        # 零依赖 Go 跨设备同步服务端 + Soft UI /admin/
-│   │       ├── main.go                         # 同步 API、分片槽位锁、SSE 广播与健康检查
-│   │       ├── merge_progress.go               # 字段级并发快照合并与 LRU 裁剪（含 *_test.go）
-│   │       ├── metrics.go                      # 256 槽位热缓存、24h 趋势与实时活动流水
-│   │       ├── auth.go                         # 首次弹窗设密与无明文加盐哈希鉴权
-│   │       ├── admin_web.go                    # /admin/ 管理接口、备份导出与维护工具
-│   │       ├── web/admin.html                  # 同源 Soft UI 实时监控控制台
-│   │       └── review-sync.service             # systemd 服务单元模板
-│   ├── rv-apk-packager/                        # 原生 Android APK 打包器（含 apk-kit/、night.css、pos-memory.js）
-│   └── rv-updater/                             # 增量更新与二次定制
-└── vendor/                                     # 8 个配套外部技能
-    ├── barry-liu-888-requirement-translator/
-    ├── code-review/
-    ├── doc-writer/
-    ├── recheck/
-    ├── research/
-    ├── superpowers-systematic-debugging/
-    ├── superpowers-writing-plans/
-    └── ui-ux-pro-max/
+└── skills/                                     # 13 个核心技能（零第三方外部技能依赖）
+    ├── subject-review-generator/               # 主编排（template-kit / scripts / docs / modules / samples / vendor）
+    ├── rv-doc-extractor/                       # 多格式资料提取清洗
+    ├── rv-data-builder/                        # 知识点与题库数据建模
+    ├── rv-content-refiner/                     # 正文微结构化、化学式与电路图出图
+    ├── rv-quiz-designer/                       # 六类题型出题与解析质检
+    ├── rv-answer-verifier/                     # 双源答案审查
+    ├── rv-builder/                             # 主题变量与 RV_KIT 组件构建
+    ├── rv-verifier/                            # 两阶段全量质检验收
+    ├── rv-polisher/                            # 最终体验打磨与回归
+    ├── rv-module-developer/                    # 通用模块沉淀入库
+    ├── rv-bundle-export/                       # 多学科总集整合、打印导出与跨端同步后端
+    │   ├── hub-kit/                            # 总集 Soft UI 模板（index.html.tmpl / 404.html / refresh.ps1）
+    │   ├── scripts/build-hub.js                # 总集站点生成器
+    │   └── sync-server/                        # 零依赖 Go 跨设备同步服务端 + Soft UI /admin/
+    │       ├── main.go                         # 同步 API、分片槽位锁、SSE 广播与健康检查
+    │       ├── merge_progress.go               # 字段级并发快照合并与 LRU 裁剪（含 *_test.go）
+    │       ├── metrics.go                      # 256 槽位热缓存、24h 趋势与实时活动流水
+    │       ├── auth.go                         # 首次弹窗设密与无明文加盐哈希鉴权
+    │       ├── admin_web.go                    # /admin/ 管理接口、备份导出与维护工具
+    │       ├── web/admin.html                  # 同源 Soft UI 实时监控控制台
+    │       └── review-sync.service             # systemd 服务单元模板
+    ├── rv-apk-packager/                        # 原生 Android APK 打包器（含 apk-kit/、night.css、pos-memory.js）
+    └── rv-updater/                             # 增量更新与二次定制
 ```

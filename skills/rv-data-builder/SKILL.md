@@ -205,5 +205,4 @@ description: 数据建模工位。输入 /rv-data-builder + 已提取清洗的�
 
 - 上游：`rv-doc-extractor`（必交付 `*_clean.txt` + parse-report.md；提取不完整退回）
 - 下游：**先交回主编排第 3 步头脑风暴（🛑 停下等用户确认 `config.brainstormConfirmed=true` 与 `config.theme`）** → 用户确认后再进 `rv-content-refiner`（内容结构化）
-- 解析失败可调 `research` skill；产出前可调 `需求转译`（barry-liu-888-requirement-translator）复核分类规则
 - 产出后必须交给 `rv-verifier`（阶段①数据校验）

@@ -182,7 +182,7 @@ node ./scripts/fill-template.js \
 **验收**：上述全部脚本退出码 0、全项 PASS；扩展组件若存在，确认样式已挂载、侧栏/卡片/表格/滑块视觉统一、无对比度缺陷｜**铁律**：**禁止任何跳过或豁免**；FAIL 立即退回第 8 步或交第 11 步修复后复验。
 
 ### 第 11 步 · rv-polisher（最终打磨与回归，🔴必做）
-**命令**：站在真实学习者视角彻查视觉观感、组件对齐、表格排版、微交互与边界 bug（可调 `recheck` / `de-slop` / `emil-design-eng`）→ 修复（必须走 CSS 变量，不破坏骨架）→ 重跑第 10 步全部验收脚本全 PASS｜**产物**：优化后的 `index.html` + `<学科名>/polish-report.md`｜**依赖**：第 10 步
+**命令**：站在真实学习者视角彻查视觉观感、组件对齐、表格排版、微交互与边界 bug → 修复（必须走 CSS 变量，不破坏骨架）→ 重跑第 10 步全部验收脚本全 PASS｜**产物**：优化后的 `index.html` + `<学科名>/polish-report.md`｜**依赖**：第 10 步
 **验收**：`polish-report.md` 完整且回归全 PASS｜**铁律**：打磨非推倒重来，不改三栏 Soft UI 骨架。
 
 ### 第 12 步 · 多学科总集、跨设备同步后端与 Android APK 封装（⚪可选，按第 3 步确认触发）
@@ -214,4 +214,4 @@ node ./scripts/fill-template.js \
 ## 协作子技能
 
 - 必调：`rv-doc-extractor`、`rv-data-builder`、`rv-content-refiner`、`rv-quiz-designer`、`rv-answer-verifier`、`rv-builder`、`rv-verifier`、`rv-polisher`
-- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`（多学科复习总集整合与打印导出）、`rv-apk-packager`（Android APK 双模式打包与升版）、`rv-updater`、`ui-ux-pro-max`、`emil-design-eng`、`de-slop`、`recheck`
+- 按需：`rv-module-developer`（沉淀跨学科通用模块入库）、`rv-bundle-export`（多学科复习总集整合与打印导出）、`rv-apk-packager`（Android APK 双模式打包与升版）、`rv-updater`

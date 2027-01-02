@@ -413,4 +413,4 @@ node ./scripts/check-formula-coverage.js xxx/data/processed/data.json      # 退
 - 上游：`rv-data-builder`（建模出 data.json 后交给本工位）
 - 下游：`rv-builder` / `fill-template.js`（注入模板渲染详情页）
 - 校验：`rv-verifier` 阶段①（内容结构校验）
-- 可调 `research`（不确定的领域概念辅助理解）
+- 不确定的专业概念直接使用内置联网检索核实，禁止臆测

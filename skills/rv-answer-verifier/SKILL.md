@@ -91,6 +91,5 @@ description: 答案审查。输入 /rv-answer-verifier + data.json，逐题「�
 
 ## 协作
 
-- 证据源 B 用 `WebSearch` / `WebFetch` 工具；批量检索可调 `research` skill
-- 表述复核可调 `需求转译`
+- 证据源 B 直接使用 Agent 内置联网检索 / 网页读取工具；结果冲突时按权威层级裁决（课程指定教材 / 国家标准 / PubChem·ChEBI 权威库 > 专业文献 > 普通问答页）
 - 产出后交给 `rv-verifier`（阶段①数据校验）质检

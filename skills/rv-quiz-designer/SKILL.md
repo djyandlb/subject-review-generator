@@ -131,5 +131,4 @@ node <同级skill:rv-data-builder>/scripts/check-explanation.js <data.json>
 
 ## 协作
 
-- 不熟悉领域可调 `research` skill 辅助理解资料
 - 产出后必须交给 `rv-answer-verifier` 做双源证据答案审查

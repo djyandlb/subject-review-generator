@@ -28,7 +28,17 @@ description: 网页构建工位（主编排第 8–9 步）。基于统一 v3 So
 
 ### 第 1 步 · 生成主题 `theme.css`（直接采用第 3 步 `config.theme`，不重复问用户）
 
-1. 按 `config.theme` 风格偏好（可调 `ui-ux-pro-max`）设计学科配色，写入 `xxx/<学科名>/theme.css`。
+1. 按 `config.theme` 风格偏好设计学科配色，写入 `xxx/<学科名>/theme.css`。优先选用克制低饱和 Soft UI 学科色板（正文/背景对比度 ≥ 4.5:1），常见参考：
+   | 学科域 | `--color-header` | `--color-primary` | `--color-accent` | 视觉气质 |
+   | --- | --- | --- | --- | --- |
+   | 临床医学 / 药理学 | `#0F2744` | `#1D4E89` | `#2E7D9E` | 冷静严谨 · 医疗藏青 |
+   | 药学 / 中药 / 药物化学 | `#12372A` | `#1F6F54` | `#2F8F6B` | 草本松绿 · 清爽克制 |
+   | 生命科学 / 基因工程 | `#0F353A` | `#146C78` | `#238F9B` | 分子青碧 · 现代科研 |
+   | 化学 / 材料科学 | `#1E2A4A` | `#3B5284` | `#5571A8` | 钴蓝灰调 · 清晰理性 |
+   | 工学 / 模电数电 / 物理 | `#1E293B` | `#334155` | `#0F766E` | 精密石板 · 仪表蓝绿 |
+   | 计算机 / 人工智能 | `#182235` | `#2B4C7E` | `#3D70B2` | 深海科技 · 简洁无霓虹 |
+   | 人文 / 历史 / 法学 | `#3B2322` | `#7A3B36` | `#A2574F` | 典籍绛褐 · 温润沉稳 |
+   | 经管 / 社科 / 综合 | `#1F2D3D` | `#2F5D8A` | `#C07A28` | 商务蓝金 · 层级分明 |
 2. **变量约束**：
    - 只覆盖需要变更的 `:root` 颜色与字体变量（如 `--color-primary`、`--color-accent`、`--color-header`、`--bg-page`、`--bg-sidebar`、`--bg-soft`、`--bg-card`、`--text-main`、`--text-light`、`--text-muted`、`--color-border`、`--color-border-soft`），**严禁删除 `--elev-*`、`--space-*`、`--transition-*` 与 13 个 `--cmp-*` 速览 token**。
    - 若修改了 `--color-accent` / `--color-header`，建议同步给出 `--accent-rgb` / `--header-rgb`（`patch-enhance.js` 亦会自动从 hex 派生兜底）。

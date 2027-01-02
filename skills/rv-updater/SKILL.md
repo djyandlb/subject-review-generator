@@ -55,4 +55,3 @@ extractor 全量解析产出完整 data.json；增量更新时**复用未变部�
 ## 协作
 
 - 复用：rv-doc-extractor（提取）/ rv-data-builder（建模）/ rv-answer-verifier / rv-builder / rv-module-developer / rv-verifier / assemble.js / fill-template.js
-- 可调 `需求转译` 明确变更需求

@@ -62,10 +62,9 @@ SKILL_DIR=/path/to/skills bash install.sh   # 或指定目标
 `install.sh` 会依次完成：
 
 1. 拷贝家族根（`docs/` + `samples/`）→ `$SKILL_DIR/review-page-skill/`
-2. 拷贝 12 个技能目录 → `$SKILL_DIR/`
-3. 拷贝 `vendor/` 下的第三方技能 → `$SKILL_DIR/`
-4. **检测 RDKit**：已装则跳过；未装则用 `vendor/wheels/` 里的本地 wheel 离线安装（`pip install --no-index --find-links`）
-5. 打印依赖自检结果（KaTeX 是否可 require、RDKit 能否 import）
+2. 拷贝全部 13 个核心技能目录 → `$SKILL_DIR/`（零外部第三方技能依赖）
+3. **检测 RDKit**：已装则跳过；未装则用 `subject-review-generator/vendor/wheels/` 里的本地 wheel 离线安装（`pip install --no-index --find-links`）
+4. 打印依赖自检结果（KaTeX 是否可 require、RDKit / Schemdraw / JDK 是否可用）
 
 全程不访问网络。
 

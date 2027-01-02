@@ -10,16 +10,14 @@
 #
 # 安装内容：
 #   ① 家族根 review-page-skill/  （docs 护栏 + samples 模板）——各子技能向上查找的解析锚点
-#   ② 13 个技能               → $SKILL_DIR/
-#   ③ vendor/ 第三方依赖技能  → $SKILL_DIR/
-#   ④ Python 依赖（RDKit 等） → 用内置离线 wheel 安装，全程不联网
+#   ② 13 个核心技能           → $SKILL_DIR/（零第三方外部技能依赖）
+#   ③ Python 依赖（RDKit 等） → 用内置离线 wheel 安装，全程不联网
 #
 # 安装后结构：
 #   $SKILL_DIR/
 #   ├── review-page-skill/          ← 家族根（docs/ 与 samples/）
 #   ├── subject-review-generator/   ← 主编排（含 vendor/katex 与 vendor/wheels）
-#   ├── rv-doc-extractor/  rv-data-builder/  ...  rv-apk-packager/  ← 12 个工位子技能
-#   └── recheck/  ui-ux-pro-max/  ...              ← 第三方依赖
+#   └── rv-doc-extractor/  rv-data-builder/  ...  rv-apk-packager/  ← 12 个工位子技能
 #
 # 设计原则：安装即用。装完不需要再 pip install、不需要 npm install、不需要配 CDN。
 
@@ -48,22 +46,14 @@ mkdir -p "$SKILL_DIR"
 mkdir -p "$SKILL_DIR/review-page-skill"
 cp -r "$FAMILY_SRC/docs"    "$SKILL_DIR/review-page-skill/"
 cp -r "$FAMILY_SRC/samples" "$SKILL_DIR/review-page-skill/"
-echo "[1/4] 家族根    -> $SKILL_DIR/review-page-skill/  (docs + samples)"
+echo "[1/3] 家族根    -> $SKILL_DIR/review-page-skill/  (docs + samples)"
 
-# 2) 13 个技能摊到顶层
+# 2) 13 个核心技能摊到顶层（全部自包含，无外部第三方技能依赖）
 cp -r "$REPO_DIR/skills"/* "$SKILL_DIR/"
-echo "[2/4] 技能本体  -> $SKILL_DIR/  ($(ls "$REPO_DIR/skills" | wc -l) 个)"
+echo "[2/3] 技能本体  -> $SKILL_DIR/  ($(ls "$REPO_DIR/skills" | wc -l) 个)"
 
-# 3) 第三方依赖技能
-if [ -d "$REPO_DIR/vendor" ]; then
-  cp -r "$REPO_DIR/vendor"/* "$SKILL_DIR/"
-  echo "[3/4] 第三方依赖 -> $SKILL_DIR/  ($(ls "$REPO_DIR/vendor" | wc -l) 个)"
-else
-  echo "[3/4] 未找到 vendor/ 目录，跳过第三方依赖"
-fi
-
-# 4) Python 依赖：RDKit（化学结构式渲染）——用内置 wheel 离线安装
-echo "[4/4] Python 依赖检测"
+# 3) Python 依赖：RDKit（化学结构式渲染）——用内置 wheel 离线安装
+echo "[3/3] Python 依赖检测"
 WHEELS="$SKILL_DIR/subject-review-generator/vendor/wheels"
 
 PY_BIN=""
@@ -129,4 +119,4 @@ echo "  依赖明细   $SKILL_DIR/review-page-skill/docs/DEPENDENCIES.md"
 echo "  免责声明   $SKILL_DIR/review-page-skill/docs/DISCLAIMER.md"
 echo "  默认模板   $SKILL_DIR/review-page-skill/samples/基础模板-复习页-v3.html"
 echo ""
-echo "卸载：删除 $SKILL_DIR 下的 review-page-skill/、各技能目录及 vendor/ 内的第三方目录"
+echo "卸载：删除 $SKILL_DIR 下的 review-page-skill/ 及 13 个核心技能目录"
