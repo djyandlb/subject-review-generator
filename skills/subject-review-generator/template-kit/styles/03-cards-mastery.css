@@ -102,7 +102,12 @@
   opacity:1;transform:none;
   transition:opacity 280ms var(--ease),box-shadow var(--transition-normal),border-color var(--transition-normal),background var(--transition-normal);
 }
-.concept-slot{min-width:0;height:100%;border-radius:var(--radius-md);background:var(--bg-card);}
+.concept-slot{
+  min-width:0;height:100%;box-sizing:border-box;cursor:pointer;
+  border-radius:var(--radius-md);background:var(--bg-card);
+  border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
+  box-shadow:var(--elev-card);
+}
 .concept-card.is-leaving{
   opacity:0;pointer-events:none;
 }

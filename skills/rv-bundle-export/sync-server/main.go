@@ -59,15 +59,23 @@ type sseClient struct {
 }
 
 type SyncServer struct {
-	dataDir string
-	auth    *AdminAuth
-	cache   *SlotCache
-	metrics *SyncMetrics
-	mu      sync.Mutex // guards metadata & per-code atomic updates
-	rateMu  sync.Mutex
-	rates   map[string]rateBucket
-	subMu   sync.Mutex
-	subs    map[string]map[*sseClient]struct{}
+	dataDir   string
+	auth      *AdminAuth
+	cache     *SlotCache
+	metrics   *SyncMetrics
+	slotLocks [64]sync.Mutex // sharded per-slot locks to avoid blocking unrelated slots
+	rateMu    sync.Mutex
+	rates     map[string]rateBucket
+	subMu     sync.Mutex
+	subs      map[string]map[*sseClient]struct{}
+}
+
+func (s *SyncServer) slotMutex(h string) *sync.Mutex {
+	var idx uint32
+	for i := 0; i < len(h) && i < 8; i++ {
+		idx = idx*31 + uint32(h[i])
+	}
+	return &s.slotLocks[idx%uint32(len(s.slotLocks))]
 }
 
 func envOr(key, fb string) string {
@@ -341,7 +349,7 @@ func readAndCompressPayload(r *http.Request) (gzBytes []byte, rawLen int, etag s
 	}
 
 	var out bytes.Buffer
-	gw, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
+	gw, _ := gzip.NewWriterLevel(&out, gzip.DefaultCompression)
 	if _, err := gw.Write(trimmed); err != nil {
 		return nil, 0, "", errors.New("压缩存储失败")
 	}
@@ -415,33 +423,33 @@ func (s *SyncServer) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.mu.Lock()
 	var code, h string
+	var meta SyncMeta
 	for tries := 0; tries < 8; tries++ {
 		c, gerr := generateSyncCode()
 		if gerr != nil {
-			s.mu.Unlock()
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "无法生成同步码"})
 			return
 		}
 		ch := codeHash(c)
+		mu := s.slotMutex(ch)
+		mu.Lock()
 		_, metaPath := s.pathsForHash(ch)
 		if _, err := os.Stat(metaPath); errors.Is(err, os.ErrNotExist) {
+			meta, _, err = s.writeBundleLocked(ch, gzBytes, rawLen, etag)
+			mu.Unlock()
+			if err != nil {
+				s.metrics.RecordEvent("CREATE", ch, http.StatusInternalServerError, time.Since(start), 0, 0, clientIP(r), "write failed")
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "写入云端存储失败"})
+				return
+			}
 			code, h = c, ch
 			break
 		}
+		mu.Unlock()
 	}
 	if code == "" {
-		s.mu.Unlock()
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "同步码分配冲突，请重试"})
-		return
-	}
-
-	meta, _, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
-	s.mu.Unlock()
-	if err != nil {
-		s.metrics.RecordEvent("CREATE", h, http.StatusInternalServerError, time.Since(start), 0, 0, clientIP(r), "write failed")
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "写入云端存储失败"})
 		return
 	}
 	s.metrics.RecordEvent("CREATE", h, http.StatusOK, time.Since(start), meta.RawBytes, meta.GzipBytes, clientIP(r), "rev #1")
@@ -483,28 +491,31 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	incomingETag := etag
 	h := codeHash(code)
-	s.mu.Lock()
+	mu := s.slotMutex(h)
+	mu.Lock()
 	_, metaPath := s.pathsForHash(h)
 	if _, err := os.Stat(metaPath); errors.Is(err, os.ErrNotExist) {
-		s.mu.Unlock()
+		mu.Unlock()
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "该同步码不存在，请检查是否输入有误或先创建新同步码"})
 		return
 	}
 	_, previous, loadErr := s.loadSlot(h)
 	if loadErr != nil {
-		s.mu.Unlock()
+		mu.Unlock()
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "load failed"})
 		return
 	}
 	gzBytes, rawLen, etag, err = mergeSyncSnapshots(previous, gzBytes)
 	if err != nil {
-		s.mu.Unlock()
+		mu.Unlock()
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "merge failed"})
 		return
 	}
+	mergedWithOther := etag != incomingETag
 	meta, changed, err := s.writeBundleLocked(h, gzBytes, rawLen, etag)
-	s.mu.Unlock()
+	mu.Unlock()
 	if err != nil {
 		s.metrics.RecordEvent("PUSH", h, http.StatusInternalServerError, time.Since(start), 0, 0, clientIP(r), "write failed")
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存云端数据失败"})
@@ -529,6 +540,7 @@ func (s *SyncServer) handlePush(w http.ResponseWriter, r *http.Request) {
 		"ok":        true,
 		"rev":       meta.Rev,
 		"etag":      meta.ETag,
+		"merged":    mergedWithOther,
 		"updatedAt": meta.UpdatedAt,
 		"rawBytes":  meta.RawBytes,
 		"gzipBytes": meta.GzipBytes,

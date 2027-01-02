@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -30,17 +32,88 @@ func decodeSyncSnapshot(gz []byte) (map[string]any, error) {
 	}
 	return doc, nil
 }
+
 func syncMap(v any) map[string]any {
 	if m, ok := v.(map[string]any); ok {
 		return m
 	}
 	return map[string]any{}
 }
+
 func syncTime(v any) float64 {
-	if n, ok := v.(float64); ok {
-		return n
+	switch x := v.(type) {
+	case float64:
+		return x
+	case int64:
+		return float64(x)
+	case int:
+		return float64(x)
+	case json.Number:
+		if f, err := x.Float64(); err == nil {
+			return f
+		}
+	case string:
+		if f, err := strconv.ParseFloat(strings.TrimSpace(x), 64); err == nil {
+			return f
+		}
 	}
 	return 0
+}
+
+func normalizePosEntries(obj map[string]any, field string) map[string]any {
+	out := map[string]any{}
+	if len(obj) == 0 {
+		return out
+	}
+	if m, ok := obj[field].(map[string]any); ok {
+		for k, v := range m {
+			out[k] = v
+		}
+		return out
+	}
+	// 兼容 v1 单槽位格式
+	if field == "views" {
+		if vk, ok := obj["vk"].(string); ok && vk != "" {
+			out[vk] = map[string]any{
+				"m": syncTime(obj["m"]),
+				"w": syncTime(obj["w"]),
+				"t": syncTime(obj["t"]),
+			}
+		}
+	} else if field == "cards" {
+		if id, ok := obj["id"].(string); ok && id != "" {
+			out[id] = map[string]any{
+				"top": syncTime(obj["top"]),
+				"t":   syncTime(obj["t"]),
+			}
+		}
+	}
+	return out
+}
+
+func trimPosEntries(entries map[string]any, maxKeep int) map[string]any {
+	if len(entries) <= maxKeep {
+		return entries
+	}
+	type pair struct {
+		k string
+		t float64
+	}
+	list := make([]pair, 0, len(entries))
+	for k, v := range entries {
+		list = append(list, pair{k: k, t: syncTime(syncMap(v)["t"])})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].t != list[j].t {
+			return list[i].t > list[j].t
+		}
+		return list[i].k < list[j].k
+	})
+	trimmed := make(map[string]any, maxKeep)
+	for i := 0; i < maxKeep; i++ {
+		trimmed[list[i].k] = entries[list[i].k]
+	}
+	return trimmed
 }
 
 func mergeSyncSnapshots(previous, incoming []byte) ([]byte, int, string, error) {
@@ -54,7 +127,14 @@ func mergeSyncSnapshots(previous, incoming []byte) ([]byte, int, string, error) 
 	}
 	a, b := syncMap(old["data"]), syncMap(next["data"])
 	at, bt := syncMap(a["rv_key_ts"]), syncMap(b["rv_key_ts"])
-	oldPageTime, newPageTime := syncTime(a["rv-last-page-ts"]), syncTime(b["rv-last-page-ts"])
+	oldPageTime := syncTime(a["rv-last-page-ts"])
+	if oldPageTime == 0 {
+		oldPageTime = syncTime(at["rv-last-page"])
+	}
+	newPageTime := syncTime(b["rv-last-page-ts"])
+	if newPageTime == 0 {
+		newPageTime = syncTime(bt["rv-last-page"])
+	}
 	for key, value := range b {
 		if key == "rv_key_ts" {
 			continue
@@ -62,24 +142,31 @@ func mergeSyncSnapshots(previous, incoming []byte) ([]byte, int, string, error) 
 		before, exists := a[key]
 		if strings.HasPrefix(key, "rvpos:") || strings.HasPrefix(key, "rvposd:") {
 			field := "views"
+			maxKeep := 80
 			if strings.HasPrefix(key, "rvposd:") {
 				field = "cards"
+				maxKeep = 120
 			}
 			oldPos, newPos := syncMap(before), syncMap(value)
-			if len(syncMap(newPos[field])) > 0 {
-				entries := syncMap(oldPos[field])
-				for id, item := range syncMap(newPos[field]) {
-					if _, ok := entries[id]; !ok || syncTime(syncMap(item)["t"]) >= syncTime(syncMap(entries[id])["t"]) {
-						entries[id] = item
-					}
+			entries := normalizePosEntries(oldPos, field)
+			incEntries := normalizePosEntries(newPos, field)
+			for id, item := range incEntries {
+				if _, ok := entries[id]; !ok || syncTime(syncMap(item)["t"]) >= syncTime(syncMap(entries[id])["t"]) {
+					entries[id] = item
 				}
-				if syncTime(newPos["t"]) >= syncTime(oldPos["t"]) {
-					oldPos = newPos
-				}
-				oldPos[field] = entries
-				a[key] = oldPos
-				continue
 			}
+			entries = trimPosEntries(entries, maxKeep)
+			mergedT := syncTime(oldPos["t"])
+			if nt := syncTime(newPos["t"]); nt > mergedT {
+				mergedT = nt
+			}
+			outPos := map[string]any{
+				"v": 2,
+				"t": mergedT,
+			}
+			outPos[field] = entries
+			a[key] = outPos
+			continue
 		}
 		oldTime, newTime := syncTime(at[key]), syncTime(bt[key])
 		if strings.HasSuffix(key, "_progress") {
@@ -111,7 +198,7 @@ func mergeSyncSnapshots(previous, incoming []byte) ([]byte, int, string, error) 
 		return nil, 0, "", fmt.Errorf("merged snapshot too large")
 	}
 	var buf bytes.Buffer
-	w, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	w, _ := gzip.NewWriterLevel(&buf, gzip.DefaultCompression)
 	if _, err = w.Write(raw); err != nil {
 		return nil, 0, "", err
 	}

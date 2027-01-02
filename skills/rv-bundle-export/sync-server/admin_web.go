@@ -525,12 +525,13 @@ func (s *SyncServer) handleAdminSlotDelete(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "无效槽位标识"})
 		return
 	}
-	s.mu.Lock()
+	mu := s.slotMutex(body.Hash)
+	mu.Lock()
 	gzPath, metaPath := s.pathsForHash(body.Hash)
 	_ = os.Remove(gzPath)
 	_ = os.Remove(metaPath)
 	s.cache.Delete(body.Hash)
-	s.mu.Unlock()
+	mu.Unlock()
 	kicked := s.kickSlotSSE(body.Hash)
 	s.metrics.RecordEvent("ADMIN_DEL", body.Hash, http.StatusOK, 0, 0, 0, clientIP(r), "kicked "+itoa64(int64(kicked)))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "kicked": kicked})
@@ -587,7 +588,6 @@ func (s *SyncServer) handleAdminMaintenance(w http.ResponseWriter, r *http.Reque
 		}
 		cutoff := time.Now().Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
 		pruned := 0
-		s.mu.Lock()
 		_ = filepath.Walk(s.dataDir, func(p string, info os.FileInfo, err error) error {
 			if err != nil || info.IsDir() || !strings.HasSuffix(info.Name(), ".meta.json") {
 				return nil
@@ -599,6 +599,9 @@ func (s *SyncServer) handleAdminMaintenance(w http.ResponseWriter, r *http.Reque
 			if s.slotOnlineCount(h) > 0 {
 				return nil
 			}
+			mu := s.slotMutex(h)
+			mu.Lock()
+			defer mu.Unlock()
 			rawMeta, rerr := os.ReadFile(p)
 			if rerr != nil {
 				return nil
@@ -622,7 +625,6 @@ func (s *SyncServer) handleAdminMaintenance(w http.ResponseWriter, r *http.Reque
 			}
 			return nil
 		})
-		s.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      true,
 			"pruned":  pruned,

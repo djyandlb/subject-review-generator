@@ -462,9 +462,10 @@ function getSavedMainScroll(viewKey) {
   };
 }
 function saveMainScrollForView(viewKey, opts) {
-  if (rvApplying || rvPending || Date.now() < _rvScrollGuardUntil) return;
-  if (!viewKey) return;
   opts = opts || {};
+  if (rvApplying || rvPending) return;
+  if (!opts.force && Date.now() < _rvScrollGuardUntil) return;
+  if (!viewKey) return;
   var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
   var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
   var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
@@ -491,9 +492,10 @@ function getSavedDetailScroll(detailKey) {
   return item ? Number(item.top)||0 : 0;
 }
 function saveDetailScrollForKey(detailKey, opts) {
-  if (rvApplying || Date.now() < _rvDetailGuardUntil) return;
-  if (!detailKey) return;
   opts = opts || {};
+  if (rvApplying) return;
+  if (!opts.force && Date.now() < _rvDetailGuardUntil) return;
+  if (!detailKey) return;
   var bodyEl = dom.detailBody || (typeof document !== 'undefined' ? document.getElementById('detailBody') : null);
   if (!bodyEl) return;
   var top = Math.max(0, Math.round(bodyEl.scrollTop || 0));
@@ -545,7 +547,7 @@ function bindNativeScrollMemory() {
     clearTimeout(detailTimer);
     mainTimer = detailTimer = null;
     if (pendingMain && typeof getCurrentMainViewKey === 'function') {
-      saveMainScrollForView(getCurrentMainViewKey());
+      saveMainScrollForView(getCurrentMainViewKey(), { force: true, silentSync: true });
     }
     if (pendingDetail && state.selectedDetail && state.selectedDetail.id) {
       var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
@@ -808,6 +810,11 @@ function _rvFlushCloudSyncNow(useBeacon) {
   }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
     if (d && d.etag) {
       _rvSyncLastHash = dataFingerprint;
+      if (d.merged) {
+        /* 服务端合并了另一台设备的较新数据：先不把本地 ETag 置成合并后的 ETag，立刻拉回权威合并快照 */
+        pullCloudSyncSilent(true);
+        return;
+      }
       try {
         localStorage.setItem('rv_sync_etag', d.etag);
         localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
@@ -958,13 +965,17 @@ function _rvApplyCloudBundle(bundle, meta) {
     syncFavoriteStars(state.selectedDetail.id, false);
   }
 }
-function pullCloudSyncSilent() {
+function pullCloudSyncSilent(forceFull) {
   const input = rvInput;
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
+  var prevEtag = '';
+  if (!forceFull) {
+    try { prevEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
+  }
   var headers = { 'X-Sync-Code': code };
-  // Always retrieve the current merged snapshot, including after a concurrent push.
+  if (prevEtag) headers['If-None-Match'] = '"' + prevEtag + '"';
   return fetch(api + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function (r) {
     if (r.status === 304 || !r.ok) return null;
     var etag = (r.headers.get('ETag') || '').replace(/"/g, '');

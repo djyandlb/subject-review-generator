@@ -690,7 +690,12 @@ img,svg{display:block}
   opacity:1;transform:none;
   transition:opacity 280ms var(--ease),box-shadow var(--transition-normal),border-color var(--transition-normal),background var(--transition-normal);
 }
-.concept-slot{min-width:0;height:100%;border-radius:var(--radius-md);background:var(--bg-card);}
+.concept-slot{
+  min-width:0;height:100%;box-sizing:border-box;cursor:pointer;
+  border-radius:var(--radius-md);background:var(--bg-card);
+  border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
+  box-shadow:var(--elev-card);
+}
 .concept-card.is-leaving{
   opacity:0;pointer-events:none;
 }
@@ -3126,9 +3131,10 @@ function getSavedMainScroll(viewKey) {
   };
 }
 function saveMainScrollForView(viewKey, opts) {
-  if (rvApplying || rvPending || Date.now() < _rvScrollGuardUntil) return;
-  if (!viewKey) return;
   opts = opts || {};
+  if (rvApplying || rvPending) return;
+  if (!opts.force && Date.now() < _rvScrollGuardUntil) return;
+  if (!viewKey) return;
   var mainEl = dom.mainContent || (typeof document !== 'undefined' ? document.querySelector('.app-main') : null);
   var m = mainEl ? Math.max(0, Math.round(mainEl.scrollTop || 0)) : 0;
   var w = (typeof window !== 'undefined') ? Math.max(0, Math.round(window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)) : 0;
@@ -3155,9 +3161,10 @@ function getSavedDetailScroll(detailKey) {
   return item ? Number(item.top)||0 : 0;
 }
 function saveDetailScrollForKey(detailKey, opts) {
-  if (rvApplying || Date.now() < _rvDetailGuardUntil) return;
-  if (!detailKey) return;
   opts = opts || {};
+  if (rvApplying) return;
+  if (!opts.force && Date.now() < _rvDetailGuardUntil) return;
+  if (!detailKey) return;
   var bodyEl = dom.detailBody || (typeof document !== 'undefined' ? document.getElementById('detailBody') : null);
   if (!bodyEl) return;
   var top = Math.max(0, Math.round(bodyEl.scrollTop || 0));
@@ -3209,7 +3216,7 @@ function bindNativeScrollMemory() {
     clearTimeout(detailTimer);
     mainTimer = detailTimer = null;
     if (pendingMain && typeof getCurrentMainViewKey === 'function') {
-      saveMainScrollForView(getCurrentMainViewKey());
+      saveMainScrollForView(getCurrentMainViewKey(), { force: true, silentSync: true });
     }
     if (pendingDetail && state.selectedDetail && state.selectedDetail.id) {
       var dk = String(state.selectedDetail.type || 'concept') + ':' + String(state.selectedDetail.id);
@@ -3472,6 +3479,11 @@ function _rvFlushCloudSyncNow(useBeacon) {
   }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
     if (d && d.etag) {
       _rvSyncLastHash = dataFingerprint;
+      if (d.merged) {
+        /* 服务端合并了另一台设备的较新数据：先不把本地 ETag 置成合并后的 ETag，立刻拉回权威合并快照 */
+        pullCloudSyncSilent(true);
+        return;
+      }
       try {
         localStorage.setItem('rv_sync_etag', d.etag);
         localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
@@ -3622,13 +3634,17 @@ function _rvApplyCloudBundle(bundle, meta) {
     syncFavoriteStars(state.selectedDetail.id, false);
   }
 }
-function pullCloudSyncSilent() {
+function pullCloudSyncSilent(forceFull) {
   const input = rvInput;
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
+  var prevEtag = '';
+  if (!forceFull) {
+    try { prevEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
+  }
   var headers = { 'X-Sync-Code': code };
-  // Always retrieve the current merged snapshot, including after a concurrent push.
+  if (prevEtag) headers['If-None-Match'] = '"' + prevEtag + '"';
   return fetch(api + '/pull', { method: 'GET', headers: headers, cache: 'no-store' }).then(function (r) {
     if (r.status === 304 || !r.ok) return null;
     var etag = (r.headers.get('ETag') || '').replace(/"/g, '');
@@ -5818,8 +5834,27 @@ function handleMainClick(e) {
   if (realQuizBtn) { openQuizModal({ source: 'real' }); return; }
   const wrongQuizBtn = e.target.closest('[data-quiz-wrong]');
   if (wrongQuizBtn) { openQuizModal({ source: 'wrong' }); return; }
-  const card = e.target.closest('.concept-card');
-  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; saveMainScrollForView(getCurrentMainViewKey(),{anchorCard:card}); renderDetailPanel(); saveProgress(); scheduleCloudSyncPush(true); return; }
+  const card = e.target.closest('.concept-card, .concept-slot[data-concept-id]');
+  if (card) {
+    const cid = card.dataset.conceptId;
+    let targetCard = card;
+    if (card.classList.contains('concept-slot')) {
+      const concept = getConceptById(cid);
+      if (concept) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = buildConceptListHtml([concept]);
+        const hydrated = tmp.firstElementChild && tmp.firstElementChild.firstElementChild;
+        if (hydrated) { card.replaceWith(hydrated); targetCard = hydrated; }
+      }
+    }
+    state.selectedDetail = { type: 'concept', id: cid };
+    state.detailHistory = [];
+    saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: targetCard });
+    renderDetailPanel();
+    saveProgress();
+    scheduleCloudSyncPush(true);
+    return;
+  }
   const opt = e.target.closest('.question-option');
   if (opt && !opt.classList.contains('quiz-opt')) {
     const qItem = opt.closest('.question-item');

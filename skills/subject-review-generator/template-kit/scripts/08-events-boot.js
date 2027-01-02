@@ -187,8 +187,27 @@ function handleMainClick(e) {
   if (realQuizBtn) { openQuizModal({ source: 'real' }); return; }
   const wrongQuizBtn = e.target.closest('[data-quiz-wrong]');
   if (wrongQuizBtn) { openQuizModal({ source: 'wrong' }); return; }
-  const card = e.target.closest('.concept-card');
-  if (card) { state.selectedDetail = { type: 'concept', id: card.dataset.conceptId }; state.detailHistory = []; saveMainScrollForView(getCurrentMainViewKey(),{anchorCard:card}); renderDetailPanel(); saveProgress(); scheduleCloudSyncPush(true); return; }
+  const card = e.target.closest('.concept-card, .concept-slot[data-concept-id]');
+  if (card) {
+    const cid = card.dataset.conceptId;
+    let targetCard = card;
+    if (card.classList.contains('concept-slot')) {
+      const concept = getConceptById(cid);
+      if (concept) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = buildConceptListHtml([concept]);
+        const hydrated = tmp.firstElementChild && tmp.firstElementChild.firstElementChild;
+        if (hydrated) { card.replaceWith(hydrated); targetCard = hydrated; }
+      }
+    }
+    state.selectedDetail = { type: 'concept', id: cid };
+    state.detailHistory = [];
+    saveMainScrollForView(getCurrentMainViewKey(), { force: true, anchorCard: targetCard });
+    renderDetailPanel();
+    saveProgress();
+    scheduleCloudSyncPush(true);
+    return;
+  }
   const opt = e.target.closest('.question-option');
   if (opt && !opt.classList.contains('quiz-opt')) {
     const qItem = opt.closest('.question-item');
