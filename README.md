@@ -228,6 +228,7 @@ node skills/rv-apk-packager/scripts/scaffold-apk.js \
 
 ```text
 subject-review-generator/
+├── LICENSE                                     # MIT 开源许可证
 ├── README.md
 ├── install.sh                                  # 一键安装与运行时自检脚本（零外部技能依赖）
 ├── scripts/
@@ -253,4 +254,5 @@ subject-review-generator/
 - [`GUARDRAILS.md`](skills/subject-review-generator/docs/GUARDRAILS.md)：86 条永久编号工程护栏（`#1–#86`）与扩展组件范式
 - [`EVOLUTION.md`](skills/subject-review-generator/docs/EVOLUTION.md)：架构演进与实战踩坑记录
 - [`DEPENDENCIES.md`](skills/subject-review-generator/docs/DEPENDENCIES.md)：内置运行时依赖（KaTeX / RDKit / Schemdraw）清单与自检说明
-- [`DISCLAIMER.md`](skills/subject-review-generator/docs/DISCLAIMER.md)：化学结构式双库边界与使用声明
+- [`DISCLAIMER.md`](skills/subject-review-generator/docs/DISCLAIMER.md)：法律责任、高风险领域、版权、自托管同步与 APK 使用边界声明
+- [`LICENSE`](LICENSE)：MIT 开源许可证（第三方内置依赖许可详见 `DEPENDENCIES.md` 与 `DISCLAIMER.md`）
