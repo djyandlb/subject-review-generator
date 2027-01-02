@@ -1,14 +1,18 @@
+<div align="center">
+
 # subject-review-generator
 
-将任意学科资料（PDF / Word / PPT / Markdown / TXT）转化为**离线单文件交互复习网页**的 AI Agent 技能家族，并按需提供**多学科复习总集、自托管跨设备云同步服务器（含 `/admin/` 管理台）与原生 Android APK 客户端**三项可选附加能力。
+**将任意学科资料（PDF / Word / PPT / MD / TXT）转化为离线单文件交互复习网页的 AI Agent 技能家族**
 
-> [!TIP]
-> **在线样品预览（生成效果直达）**：**[https://subject-review-demo.pages.dev/](https://subject-review-demo.pages.dev/)**
->
-> 收录 7 门真实学科成品（含药理学、药物化学矢量结构式、基因工程等），可直接体验多学科总集导航、v3 Soft UI 知识卡、历年真题置顶、45° 已完成角标与多维刷题模式。  
-> *注：样品站为纯静态演示，顶栏「安卓下载」与「跨设备同步码」仅作前端交互与模拟假数据展示，不连接后端服务器、不提供真实安装包下载。*
+[![在线样品预览](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%A0%B7%E5%93%81%E9%A2%84%E8%A7%88-subject--review--demo.pages.dev-0F2744?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://subject-review-demo.pages.dev/)
+[![核心技能](https://img.shields.io/badge/Core_Skills-13-0E7490?style=for-the-badge)](#四13-个核心技能与-14-步流水线)
+[![刚性流水线](https://img.shields.io/badge/Pipeline-14_Steps-0F766E?style=for-the-badge)](#2-14-步刚性流水线)
 
-> **核心原则**：唯一刚性 14 步流水线 · 统一 v3 Soft UI 视觉体系 · 零外部 CDN/字体依赖 · 跨学科可持续沉淀
+<sub>收录 7 门真实学科成品（药理学 · 药物化学结构式 · 基因工程等）可直接试玩 · 样品站为纯静态演示，「安卓下载」与「跨设备同步码」仅作前端模拟展示</sub>
+
+</div>
+
+<br/>
 
 | 交付形态 | 定位 | 负责技能 | 一句话亮点 |
 | --- | :---: | --- | --- |
