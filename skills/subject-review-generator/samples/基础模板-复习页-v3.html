@@ -392,7 +392,7 @@ img,svg{display:block}
   overscroll-behavior:contain;
   padding:var(--space-3) 0 var(--space-4);
 }
-.app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;
+.app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;overflow-anchor:none;
   background:transparent;z-index:1;position:relative;}
 .app-detail{min-height:0;grid-area:detail;display:flex;flex-direction:column;overflow:hidden;position:relative;z-index:2;
   background:linear-gradient(180deg,color-mix(in srgb,var(--bg-card) 48%,var(--bg-sidebar)) 0%,var(--bg-sidebar) 100%);
@@ -682,7 +682,6 @@ img,svg{display:block}
 .concept-card{
   position:relative;overflow:hidden;min-width:0;width:100%;max-width:100%;
   height:100%;cursor:pointer;box-sizing:border-box;
-  content-visibility:auto;contain-intrinsic-size:auto 168px;
   display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;
   padding:12px 14px;border-radius:var(--radius-md);background:var(--bg-card);
   border:1px solid color-mix(in srgb,var(--bg-card) 84%,var(--color-border-soft));
@@ -1059,7 +1058,7 @@ img,svg{display:block}
   color:var(--color-star);filter:drop-shadow(0 2px 6px rgba(234,179,8,0.45));
 }
 .app-detail-content{
-  padding:var(--space-4);flex:1;min-height:0;overflow-y:auto;
+  padding:var(--space-4);flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;
   border:none;border-radius:0;background:transparent;box-shadow:none;
   position:relative;
   animation:switch-in var(--duration-fast) var(--ease) both;
@@ -1413,8 +1412,7 @@ html.rv-night-subject .terminology-item.is-done::after{
 .chem-opt-svg svg{max-width:100%;max-height:110px;height:auto}
 @media (max-width: 560px){.question-options.chem-options{grid-template-columns:1fr}}
 .qm-seg-row.has-5{grid-template-columns:repeat(5,minmax(0,1fr))}
-/* 习题分批按需渲染与视口外跳过排版 */
-.question-item,.terminology-item{content-visibility:auto;contain-intrinsic-size:auto 230px}
+/* 习题已按 25 题分批按需挂载，不再启用 content-visibility 避免回滚估算高度跳动抽动 */
 .q-load-more{display:flex;justify-content:center;padding:16px 0 24px}
 .q-load-more-btn{
   padding:8px 18px;border-radius:999px;font-size:.8rem;font-weight:600;
@@ -3479,11 +3477,7 @@ function _rvFlushCloudSyncNow(useBeacon) {
   }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
     if (d && d.etag) {
       _rvSyncLastHash = dataFingerprint;
-      if (d.merged) {
-        /* 服务端合并了另一台设备的较新数据：先不把本地 ETag 置成合并后的 ETag，立刻拉回权威合并快照 */
-        pullCloudSyncSilent(true);
-        return;
-      }
+      /* 正在显示的页面只负责单向上传，绝不在推送后反手拉回覆盖当前视口或滚动位置 */
       try {
         localStorage.setItem('rv_sync_etag', d.etag);
         localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
@@ -3636,6 +3630,7 @@ function _rvApplyCloudBundle(bundle, meta) {
 }
 function pullCloudSyncSilent(forceFull) {
   const input = rvInput;
+  const bootPull = (typeof rvBootPullActive !== 'undefined') ? !!rvBootPullActive : false;
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
@@ -3660,7 +3655,7 @@ function pullCloudSyncSilent(forceFull) {
     if (!res || !res.bundle) return false;
     const before = rvSnapshot();
     _rvApplyCloudBundle(res.bundle, res.meta);
-    rvResumeRemote(before,input);
+    if (bootPull) rvResumeRemote(before, input);
     return true;
   }).catch(function () { return false; });
 }
@@ -3671,32 +3666,8 @@ function _rvDisconnectSyncEvents() {
   }
 }
 function _rvConnectSyncEvents() {
+  /* 学科页正在显示时仅单向上传，不再挂接运行期 SSE 推送拉取，避免使用中途触发回弹或跳转 */
   _rvDisconnectSyncEvents();
-  var api = _rvGetSyncApi();
-  var code = _rvGetSyncCode();
-  if (!api || !code || typeof EventSource !== 'function' || document.visibilityState === 'hidden') return;
-  try {
-    var url = api + '/events?code=' + encodeURIComponent(code) + '&client=' + encodeURIComponent(_rvSyncClientId);
-    _rvSyncES = new EventSource(url);
-    _rvSyncES.addEventListener('ready', function (ev) {
-      try {
-        var info = JSON.parse(ev.data || '{}');
-        var curEtag = '';
-        try { curEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
-        if (info.etag && info.etag !== curEtag) pullCloudSyncSilent();
-      } catch (e) {}
-    });
-    _rvSyncES.addEventListener('update', function (ev) {
-      try {
-        var info = JSON.parse(ev.data || '{}');
-        if (info.clientId && info.clientId === _rvSyncClientId) return;
-        var curEtag = '';
-        try { curEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
-        if (info.etag && info.etag === curEtag) return;
-        pullCloudSyncSilent();
-      } catch (e) {}
-    });
-  } catch (e) {}
 }
 function autoCloudSyncPullOnBoot() {
   /* 记录当前学科页为「上次复习」并同步时间戳 */
@@ -3715,17 +3686,13 @@ function autoCloudSyncPullOnBoot() {
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
         _rvFlushCloudSyncNow(true);
-        _rvDisconnectSyncEvents();
-      } else {
-        _rvConnectSyncEvents();
-        pullCloudSyncSilent();
       }
+      /* 切回前台不再自动下载覆盖当前正在看的页面，仅在打开或刷新时下载 */
     });
     window.addEventListener('pagehide', function () {
       _rvFlushCloudSyncNow(true);
-      _rvDisconnectSyncEvents();
     });
-    /* 滚动停顿后同步阅读位置到云端（由原生 bindNativeScrollMemory 负责写入，这里仅兜底保活） */
+    /* 滚动停顿后单向同步阅读位置到云端 */
     var _scrollSyncTimer = null;
     document.addEventListener('scroll', function () {
       if (rvPending || Date.now() < _rvScrollGuardUntil || Date.now() < _rvDetailGuardUntil) return;
@@ -3736,10 +3703,13 @@ function autoCloudSyncPullOnBoot() {
     }, { capture: true, passive: true });
   }
 
+  /* 仅在打开或刷新页面启动时执行一次云端下载；下载结束后立即锁死，后续使用期纯上传 */
+  rvBootPullActive = true;
   pullCloudSyncSilent().then(function () {
-    /* 若本次刚打开了学科页，把最新的 rv-last-page 与合并后的记录自动推给云端 */
-    scheduleCloudSyncPush();
-    _rvConnectSyncEvents();
+    rvBootPullActive = false;
+    scheduleCloudSyncPush(false);
+  }).catch(function () {
+    rvBootPullActive = false;
   });
 }
 function updateWrongBookBadgeInPlace() {
@@ -4071,7 +4041,7 @@ function resetMainScrollTop() {
   });
 }
 // RV anchor v3. Keep the original pixel fields for older clients.
-let rvInput = 0, rvApplying = false, rvPending = false, rvBooting = false, rvAppliedProgress = null;
+let rvInput = 0, rvApplying = false, rvPending = false, rvBooting = false, rvBootPullActive = false, rvUserScrolled = false, rvAppliedProgress = null;
 if (window.history && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
 for (const type of ['pointerdown','touchstart','wheel','keydown']) {
   window.addEventListener(type, () => {
@@ -4082,6 +4052,15 @@ for (const type of ['pointerdown','touchstart','wheel','keydown']) {
     _rvScrollGuardUntil = _rvDetailGuardUntil = 0;
   }, {capture:true, passive:true});
 }
+document.addEventListener('scroll', function (e) {
+  var tgt = e.target;
+  if (!tgt) return;
+  if (tgt === dom.mainContent || tgt === dom.detailBody || tgt === document || tgt === document.documentElement || (tgt.classList && tgt.classList.contains('app-main'))) {
+    if (!rvPending && Date.now() >= _rvScrollGuardUntil && Date.now() >= _rvDetailGuardUntil) {
+      rvUserScrolled = true;
+    }
+  }
+}, { capture: true, passive: true });
 function rvCards(box) {
   return box.querySelectorAll('.concept-card[data-concept-id],.concept-slot[data-concept-id],.question-item[data-qid],.terminology-item[data-qid]');
 }
@@ -4158,8 +4137,7 @@ function restoreMainScrollForView(viewKey) {
         delta=r.top-line+r.height*(Number(anchor.fraction)||0);
       }
       if(Math.abs(delta)>0.75) box.scrollTop+=delta;
-      // Offscreen questions use content-visibility with estimated heights.
-      if (lazy && ++corrections<5 && (corrections<3 || Math.abs(delta)>0.75)) {
+      if (lazy && ++corrections<2 && Math.abs(delta)>2) {
         requestAnimationFrame(step); return;
       }
     } else {
@@ -4172,7 +4150,7 @@ function restoreMainScrollForView(viewKey) {
   return true;
 }
 function rvResumeRemote(before, input) {
-  if (input!==rvInput || document.hidden || state.searchQuery) return;
+  if (input!==rvInput || rvUserScrolled || document.hidden || state.searchQuery) return;
   const after=rvSnapshot();
   if (before===after && localStorage.getItem(STORAGE_PROGRESS) === rvAppliedProgress) return;
   rvApplying=true;

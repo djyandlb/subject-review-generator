@@ -242,7 +242,7 @@
   overscroll-behavior:contain;
   padding:var(--space-3) 0 var(--space-4);
 }
-.app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;
+.app-main{min-height:0;grid-area:main;padding:var(--space-4) var(--space-5) var(--space-5);overflow-y:auto;overflow-anchor:none;
   background:transparent;z-index:1;position:relative;}
 .app-detail{min-height:0;grid-area:detail;display:flex;flex-direction:column;overflow:hidden;position:relative;z-index:2;
   background:linear-gradient(180deg,color-mix(in srgb,var(--bg-card) 48%,var(--bg-sidebar)) 0%,var(--bg-sidebar) 100%);

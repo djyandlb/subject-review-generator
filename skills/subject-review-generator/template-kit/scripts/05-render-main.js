@@ -20,7 +20,7 @@ function resetMainScrollTop() {
   });
 }
 // RV anchor v3. Keep the original pixel fields for older clients.
-let rvInput = 0, rvApplying = false, rvPending = false, rvBooting = false, rvAppliedProgress = null;
+let rvInput = 0, rvApplying = false, rvPending = false, rvBooting = false, rvBootPullActive = false, rvUserScrolled = false, rvAppliedProgress = null;
 if (window.history && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
 for (const type of ['pointerdown','touchstart','wheel','keydown']) {
   window.addEventListener(type, () => {
@@ -31,6 +31,15 @@ for (const type of ['pointerdown','touchstart','wheel','keydown']) {
     _rvScrollGuardUntil = _rvDetailGuardUntil = 0;
   }, {capture:true, passive:true});
 }
+document.addEventListener('scroll', function (e) {
+  var tgt = e.target;
+  if (!tgt) return;
+  if (tgt === dom.mainContent || tgt === dom.detailBody || tgt === document || tgt === document.documentElement || (tgt.classList && tgt.classList.contains('app-main'))) {
+    if (!rvPending && Date.now() >= _rvScrollGuardUntil && Date.now() >= _rvDetailGuardUntil) {
+      rvUserScrolled = true;
+    }
+  }
+}, { capture: true, passive: true });
 function rvCards(box) {
   return box.querySelectorAll('.concept-card[data-concept-id],.concept-slot[data-concept-id],.question-item[data-qid],.terminology-item[data-qid]');
 }
@@ -107,8 +116,7 @@ function restoreMainScrollForView(viewKey) {
         delta=r.top-line+r.height*(Number(anchor.fraction)||0);
       }
       if(Math.abs(delta)>0.75) box.scrollTop+=delta;
-      // Offscreen questions use content-visibility with estimated heights.
-      if (lazy && ++corrections<5 && (corrections<3 || Math.abs(delta)>0.75)) {
+      if (lazy && ++corrections<2 && Math.abs(delta)>2) {
         requestAnimationFrame(step); return;
       }
     } else {
@@ -121,7 +129,7 @@ function restoreMainScrollForView(viewKey) {
   return true;
 }
 function rvResumeRemote(before, input) {
-  if (input!==rvInput || document.hidden || state.searchQuery) return;
+  if (input!==rvInput || rvUserScrolled || document.hidden || state.searchQuery) return;
   const after=rvSnapshot();
   if (before===after && localStorage.getItem(STORAGE_PROGRESS) === rvAppliedProgress) return;
   rvApplying=true;

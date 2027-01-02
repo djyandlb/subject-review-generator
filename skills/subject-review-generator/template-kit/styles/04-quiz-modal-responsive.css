@@ -133,7 +133,7 @@
   color:var(--color-star);filter:drop-shadow(0 2px 6px rgba(234,179,8,0.45));
 }
 .app-detail-content{
-  padding:var(--space-4);flex:1;min-height:0;overflow-y:auto;
+  padding:var(--space-4);flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;
   border:none;border-radius:0;background:transparent;box-shadow:none;
   position:relative;
   animation:switch-in var(--duration-fast) var(--ease) both;
@@ -487,8 +487,7 @@ html.rv-night-subject .terminology-item.is-done::after{
 .chem-opt-svg svg{max-width:100%;max-height:110px;height:auto}
 @media (max-width: 560px){.question-options.chem-options{grid-template-columns:1fr}}
 .qm-seg-row.has-5{grid-template-columns:repeat(5,minmax(0,1fr))}
-/* 习题分批按需渲染与视口外跳过排版 */
-.question-item,.terminology-item{content-visibility:auto;contain-intrinsic-size:auto 230px}
+/* 习题已按 25 题分批按需挂载，不再启用 content-visibility 避免回滚估算高度跳动抽动 */
 .q-load-more{display:flex;justify-content:center;padding:16px 0 24px}
 .q-load-more-btn{
   padding:8px 18px;border-radius:999px;font-size:.8rem;font-weight:600;

@@ -810,11 +810,7 @@ function _rvFlushCloudSyncNow(useBeacon) {
   }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
     if (d && d.etag) {
       _rvSyncLastHash = dataFingerprint;
-      if (d.merged) {
-        /* 服务端合并了另一台设备的较新数据：先不把本地 ETag 置成合并后的 ETag，立刻拉回权威合并快照 */
-        pullCloudSyncSilent(true);
-        return;
-      }
+      /* 正在显示的页面只负责单向上传，绝不在推送后反手拉回覆盖当前视口或滚动位置 */
       try {
         localStorage.setItem('rv_sync_etag', d.etag);
         localStorage.setItem('rv_sync_meta', JSON.stringify({ rev: d.rev, etag: d.etag, updatedAt: d.updatedAt, gzipBytes: d.gzipBytes, rawBytes: d.rawBytes }));
@@ -967,6 +963,7 @@ function _rvApplyCloudBundle(bundle, meta) {
 }
 function pullCloudSyncSilent(forceFull) {
   const input = rvInput;
+  const bootPull = (typeof rvBootPullActive !== 'undefined') ? !!rvBootPullActive : false;
   var api = _rvGetSyncApi();
   var code = _rvGetSyncCode();
   if (!api || !code || !window.fetch) return Promise.resolve(false);
@@ -991,7 +988,7 @@ function pullCloudSyncSilent(forceFull) {
     if (!res || !res.bundle) return false;
     const before = rvSnapshot();
     _rvApplyCloudBundle(res.bundle, res.meta);
-    rvResumeRemote(before,input);
+    if (bootPull) rvResumeRemote(before, input);
     return true;
   }).catch(function () { return false; });
 }
@@ -1002,32 +999,8 @@ function _rvDisconnectSyncEvents() {
   }
 }
 function _rvConnectSyncEvents() {
+  /* 学科页正在显示时仅单向上传，不再挂接运行期 SSE 推送拉取，避免使用中途触发回弹或跳转 */
   _rvDisconnectSyncEvents();
-  var api = _rvGetSyncApi();
-  var code = _rvGetSyncCode();
-  if (!api || !code || typeof EventSource !== 'function' || document.visibilityState === 'hidden') return;
-  try {
-    var url = api + '/events?code=' + encodeURIComponent(code) + '&client=' + encodeURIComponent(_rvSyncClientId);
-    _rvSyncES = new EventSource(url);
-    _rvSyncES.addEventListener('ready', function (ev) {
-      try {
-        var info = JSON.parse(ev.data || '{}');
-        var curEtag = '';
-        try { curEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
-        if (info.etag && info.etag !== curEtag) pullCloudSyncSilent();
-      } catch (e) {}
-    });
-    _rvSyncES.addEventListener('update', function (ev) {
-      try {
-        var info = JSON.parse(ev.data || '{}');
-        if (info.clientId && info.clientId === _rvSyncClientId) return;
-        var curEtag = '';
-        try { curEtag = localStorage.getItem('rv_sync_etag') || ''; } catch (e) {}
-        if (info.etag && info.etag === curEtag) return;
-        pullCloudSyncSilent();
-      } catch (e) {}
-    });
-  } catch (e) {}
 }
 function autoCloudSyncPullOnBoot() {
   /* 记录当前学科页为「上次复习」并同步时间戳 */
@@ -1046,17 +1019,13 @@ function autoCloudSyncPullOnBoot() {
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
         _rvFlushCloudSyncNow(true);
-        _rvDisconnectSyncEvents();
-      } else {
-        _rvConnectSyncEvents();
-        pullCloudSyncSilent();
       }
+      /* 切回前台不再自动下载覆盖当前正在看的页面，仅在打开或刷新时下载 */
     });
     window.addEventListener('pagehide', function () {
       _rvFlushCloudSyncNow(true);
-      _rvDisconnectSyncEvents();
     });
-    /* 滚动停顿后同步阅读位置到云端（由原生 bindNativeScrollMemory 负责写入，这里仅兜底保活） */
+    /* 滚动停顿后单向同步阅读位置到云端 */
     var _scrollSyncTimer = null;
     document.addEventListener('scroll', function () {
       if (rvPending || Date.now() < _rvScrollGuardUntil || Date.now() < _rvDetailGuardUntil) return;
@@ -1067,10 +1036,13 @@ function autoCloudSyncPullOnBoot() {
     }, { capture: true, passive: true });
   }
 
+  /* 仅在打开或刷新页面启动时执行一次云端下载；下载结束后立即锁死，后续使用期纯上传 */
+  rvBootPullActive = true;
   pullCloudSyncSilent().then(function () {
-    /* 若本次刚打开了学科页，把最新的 rv-last-page 与合并后的记录自动推给云端 */
-    scheduleCloudSyncPush();
-    _rvConnectSyncEvents();
+    rvBootPullActive = false;
+    scheduleCloudSyncPush(false);
+  }).catch(function () {
+    rvBootPullActive = false;
   });
 }
 function updateWrongBookBadgeInPlace() {
